@@ -1,0 +1,20 @@
+
+from pathlib import Path
+
+# Diretório raiz do projeto
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Diretório dos documentos
+CHUNKS_DIR = BASE_DIR / "chunks"
+
+# Diretório do banco vetorial
+DATABASE_DIR = BASE_DIR / "database" / "chroma_db"
+
+# Configurações do ChromaDB
+COLLECTION_NAME = "assistente_corporativo"
+
+# Modelo de embeddings
+EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
+
+# Modelo de Reranking
+RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"

@@ -1,0 +1,20 @@
+
+# Ambiente virtual
+.venv/
+
+# Variáveis de ambiente e credenciais
+.env
+
+# Banco vetorial
+database/chroma_db/
+
+# Arquivos Python temporários
+__pycache__/
+*.py[cod]
+
+# Configurações locais do VS Code
+.vscode/
+
+# Arquivos de sistema
+.DS_Store
+Thumbs.db
