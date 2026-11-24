@@ -4,11 +4,11 @@
 
 Este projeto consiste no desenvolvimento de um assistente corporativo baseado em **RAG (Retrieval-Augmented Generation)**, com o objetivo de responder a dúvidas de colaboradores sobre a política de viagens e despesas corporativas de uma empresa fictícia.
 
-A solução utiliza os documentos disponibilizados como fonte de conhecimento. A proposta é recuperar os trechos mais relevantes para cada pergunta e, posteriormente, utilizar essas informações para gerar respostas fundamentadas na documentação.
+A solução utiliza os documentos disponibilizados como fonte de conhecimento. A proposta é recuperar os documentos mais relevantes para cada pergunta e, posteriormente, utilizar essas informações como contexto para gerar respostas fundamentadas na documentação.
 
-O desenvolvimento está sendo realizado em etapas, desde a preparação e indexação dos documentos até a recuperação semântica e o reranking dos resultados.
+O desenvolvimento está sendo realizado em etapas, desde a preparação e indexação dos documentos até a recuperação semântica, o reranking, a geração de respostas e a orquestração do fluxo com LangGraph.
 
-> **Importante:** o projeto está em desenvolvimento. Nesta versão, foram implementadas as etapas de entendimento do problema, indexação, recuperação semântica e reranking. A geração das respostas com LLM e a orquestração com LangGraph ainda serão desenvolvidas.
+> **Status do projeto:** as etapas 1 a 6 tiveram sua implementação inicial concluída. A etapa 6 ainda está em evolução: os testes identificaram uma limitação no critério atual de roteamento quando o Retriever retorna documentos, mesmo que eles não sejam relevantes para a pergunta.
 
 ## 2. Tecnologias utilizadas
 
@@ -16,9 +16,11 @@ O desenvolvimento está sendo realizado em etapas, desde a preparação e indexa
 |---|---|
 | Python | Linguagem principal do projeto |
 | Sentence Transformers | Geração de embeddings e reranking |
-| multilingual-e5-small | Modelo de embeddings semânticos |
-| ChromaDB | Banco de dados vetorial |
-| BAAI/bge-reranker-v2-m3 | Modelo Cross-Encoder para reranking |
+| `intfloat/multilingual-e5-small` | Modelo de embeddings semânticos |
+| ChromaDB | Banco de dados vetorial com armazenamento persistente |
+| `BAAI/bge-reranker-v2-m3` | Modelo Cross-Encoder para reranking |
+| Google Gemini | Modelo de linguagem para geração das respostas |
+| LangGraph | Orquestração do fluxo de recuperação, reranking e geração |
 | Git e GitHub | Controle de versão e disponibilização do projeto |
 
 ## 3. Desenvolvimento
@@ -27,17 +29,17 @@ O desenvolvimento está sendo realizado em etapas, desde a preparação e indexa
 
 O primeiro passo foi compreender o objetivo do desafio e definir como a arquitetura RAG poderia ser aplicada ao cenário proposto.
 
-O assistente deverá responder às perguntas dos colaboradores utilizando exclusivamente as informações presentes na política de viagens corporativas.
+O assistente deverá responder às perguntas dos colaboradores utilizando as informações presentes na política de viagens corporativas.
 
-A arquitetura RAG foi escolhida porque permite consultar uma base documental externa ao modelo de linguagem. Dessa forma, as respostas poderão ser construídas a partir de informações recuperadas dos documentos, reduzindo o risco de respostas inventadas ou sem fundamentação.
+A arquitetura RAG foi escolhida porque permite consultar uma base documental externa ao modelo de linguagem. Dessa forma, as respostas podem ser construídas a partir de informações recuperadas dos documentos, reduzindo o risco de respostas inventadas ou sem fundamentação.
 
-O fluxo geral planejado é:
+O fluxo geral planejado contempla:
 
 1. O usuário envia uma pergunta.
 2. A pergunta é transformada em um embedding.
-3. O banco vetorial recupera os documentos semanticamente relacionados.
+3. O banco vetorial recupera documentos semanticamente relacionados.
 4. Os documentos recuperados passam por uma etapa de reranking.
-5. Os trechos relevantes são utilizados como contexto para o modelo de linguagem.
+5. Os documentos mais relevantes são utilizados como contexto para o modelo de linguagem.
 6. O modelo gera uma resposta fundamentada na documentação.
 
 **Decisão importante:** os arquivos de chunks foram fornecidos pelo desafio. Portanto, não foi necessário implementar uma etapa de divisão dos documentos (*chunking*). Os arquivos disponibilizados são utilizados diretamente.
@@ -48,17 +50,11 @@ Nesta etapa foi implementado o processo de ingestão dos documentos, responsáve
 
 #### 2.1. Modelo de embeddings
 
-Foi escolhido o modelo:
-
-`intfloat/multilingual-e5-small`
+Foi escolhido o modelo `intfloat/multilingual-e5-small`.
 
 A escolha considera a necessidade de trabalhar com perguntas e documentos em português, utilizando representações vetoriais para identificar semelhanças semânticas entre os textos.
 
-Os embeddings são gerados por meio da biblioteca `Sentence Transformers`.
-
-No arquivo `src/embeddings.py`, foi criada a função `generate_embeddings()`, responsável por transformar os textos em vetores numéricos.
-
-Também foi utilizada a opção `normalize_embeddings=True`, que normaliza os vetores gerados.
+Os embeddings são gerados por meio da biblioteca Sentence Transformers. No arquivo `src/embeddings.py`, foi criada a função `generate_embeddings()`, responsável por transformar os textos em vetores numéricos. Também foi utilizada a opção `normalize_embeddings=True`, que normaliza os vetores gerados.
 
 O modelo utiliza prefixos específicos para diferenciar os tipos de texto:
 
@@ -67,19 +63,11 @@ O modelo utiliza prefixos específicos para diferenciar os tipos de texto:
 
 #### 2.2. Banco de dados vetorial
 
-Foi escolhido o **ChromaDB**, utilizando armazenamento persistente em disco.
+Foi escolhido o **ChromaDB**, utilizando armazenamento persistente em disco. Essa escolha permite manter os documentos e seus embeddings armazenados localmente, sem depender de um serviço externo para consultar a base vetorial.
 
-Essa escolha permite manter os documentos e seus embeddings armazenados localmente, sem depender de um serviço externo para consultar a base vetorial.
-
-O banco é armazenado no diretório:
-
-`database/chroma_db`
-
-A coleção utilizada no projeto é:
-
-`assistente_corporativo`
-
-A coleção foi configurada para utilizar distância por cosseno (`cosine`) na comparação dos vetores.
+- Diretório do banco: `database/chroma_db`
+- Nome da coleção: `assistente_corporativo`
+- Métrica de comparação: distância por cosseno (`cosine`)
 
 #### 2.3. Processo de ingestão
 
@@ -102,29 +90,21 @@ Os metadados armazenados incluem:
 - `source`: nome do arquivo original.
 - `title`: identificador e título extraídos do nome do arquivo.
 
-O identificador do documento também é utilizado como ID no ChromaDB.
+O identificador do documento também é utilizado como ID no ChromaDB. Dessa forma, cada vetor permanece associado ao seu texto original e aos respectivos metadados.
 
-Dessa forma, cada vetor permanece associado ao seu texto original e aos respectivos metadados.
+**Comportamento do `upsert()`:** quando a ingestão é executada, novos IDs são inseridos e registros com IDs já existentes são atualizados. A execução não é automática nem monitora a pasta continuamente; é necessário executar novamente o processo de ingestão para incorporar alterações. A exclusão de um arquivo da pasta também não remove automaticamente seu registro do ChromaDB. Uma rotina de sincronização será considerada em uma evolução futura.
 
-#### 2.4. Organização dos arquivos
+#### 2.4. Organização das configurações
 
 A configuração dos diretórios e modelos foi centralizada no arquivo `src/config.py`.
 
-Entre as configurações definidas estão:
-
-- Diretório raiz do projeto.
-- Diretório dos chunks.
-- Diretório do banco vetorial.
-- Nome da coleção do ChromaDB.
-- Modelo de embeddings.
+Entre as configurações definidas estão o diretório raiz do projeto, o diretório dos chunks, o diretório do banco vetorial, o nome da coleção do ChromaDB e o modelo de embeddings.
 
 Os caminhos são definidos utilizando `pathlib`, com base na localização do próprio arquivo de configuração. Isso evita depender de caminhos absolutos específicos da máquina utilizada para executar o projeto.
 
 ### Etapa 3 — Recuperação semântica (Retriever)
 
-Após a indexação, foi implementado o mecanismo responsável por localizar os documentos mais relevantes para cada pergunta.
-
-Essa funcionalidade foi desenvolvida no arquivo `src/retriever.py`.
+Após a indexação, foi implementado o mecanismo responsável por localizar os documentos mais relevantes para cada pergunta. Essa funcionalidade foi desenvolvida no arquivo `src/retriever.py`.
 
 #### 3.1. Conexão com o banco vetorial
 
@@ -140,9 +120,7 @@ A função `search_documents()` recebe a pergunta do usuário e executa as segui
 4. Executa a busca vetorial no ChromaDB.
 5. Retorna os documentos encontrados, seus identificadores, metadados e distâncias.
 
-A quantidade de documentos retornados pode ser configurada pelo parâmetro `top_k`.
-
-Por padrão, a função utiliza `top_k=3`.
+A quantidade de documentos retornados pode ser configurada pelo parâmetro `top_k`. Na implementação integrada ao fluxo, o Retriever é configurado para buscar inicialmente até 10 documentos.
 
 A distância retornada pelo ChromaDB representa o grau de diferença entre os vetores. Na busca por distância, valores menores indicam maior proximidade semântica.
 
@@ -150,17 +128,15 @@ A distância retornada pelo ChromaDB representa o grau de diferença entre os ve
 
 Foi utilizada uma pergunta que exige informações presentes em dois documentos diferentes:
 
-**Pergunta:**
-
-"Quais são os limites financeiros para hospedagem e alimentação durante uma viagem corporativa?"
+**Pergunta:** “Quais são os limites financeiros para hospedagem e alimentação durante uma viagem corporativa?”
 
 O resultado da busca semântica apresentou:
 
 | Posição | Documento recuperado | Distância |
 |---|---|---:|
-| 1 | 006_alimentacao.txt | 0,1019 |
-| 2 | 005_hospedagem.txt | 0,1063 |
-| 3 | 002_solicitacao_de_viagens.txt | 0,1082 |
+| 1 | `006_alimentacao.txt` | 0,1019 |
+| 2 | `005_hospedagem.txt` | 0,1063 |
+| 3 | `002_solicitacao_de_viagens.txt` | 0,1082 |
 
 O teste demonstrou que a busca semântica conseguiu recuperar os dois documentos necessários para responder à pergunta, mesmo estando separados em arquivos diferentes.
 
@@ -168,33 +144,21 @@ O teste demonstrou que a busca semântica conseguiu recuperar os dois documentos
 
 Após implementar a recuperação semântica, foi adicionada uma etapa de **reranking**, com o objetivo de melhorar a ordenação dos documentos recuperados.
 
-A busca vetorial identifica documentos semanticamente próximos da pergunta. Entretanto, proximidade vetorial não significa necessariamente que o documento seja o mais relevante para responder àquela pergunta específica.
-
-O reranking permite realizar uma segunda avaliação dos resultados, considerando conjuntamente a pergunta e o conteúdo de cada documento.
+A busca vetorial identifica documentos semanticamente próximos da pergunta. Entretanto, proximidade vetorial não significa necessariamente que o documento seja o mais relevante para responder àquela pergunta específica. O reranking permite realizar uma segunda avaliação dos resultados, considerando conjuntamente a pergunta e o conteúdo de cada documento.
 
 #### 4.1. Modelo Cross-Encoder
 
-Foi escolhido o modelo:
+Foi escolhido o modelo `BAAI/bge-reranker-v2-m3`.
 
-`BAAI/bge-reranker-v2-m3`
+Esse modelo utiliza a arquitetura Cross-Encoder para avaliar pares formados por pergunta e documento. Diferentemente do modelo de embeddings, que representa os textos em vetores para permitir a busca semântica, o Cross-Encoder analisa diretamente cada par de textos e produz uma pontuação de relevância.
 
-Esse modelo utiliza a arquitetura Cross-Encoder para avaliar pares formados por pergunta e documento.
-
-Diferentemente do modelo de embeddings, que representa os textos em vetores para permitir a busca semântica, o Cross-Encoder analisa diretamente cada par de textos e produz uma pontuação de relevância.
-
-Quanto maior a pontuação, maior a relevância atribuída pelo modelo ao documento em relação à pergunta.
-
-As pontuações do reranker são valores de relevância, não probabilidades.
+Quanto maior a pontuação, maior a relevância atribuída pelo modelo ao documento em relação à pergunta. As pontuações do reranker são valores de relevância, não probabilidades.
 
 #### 4.2. Implementação
 
 Foi criado o arquivo `src/reranker.py`, contendo a função `rerank_documents()`.
 
-Essa função recebe:
-
-- A pergunta do usuário.
-- A lista de documentos recuperados pelo Retriever.
-- A quantidade de documentos que deverão permanecer após a reordenação.
+Essa função recebe a pergunta do usuário, a lista de documentos recuperados pelo Retriever e a quantidade de documentos que deverão permanecer após a reordenação.
 
 O processamento ocorre da seguinte maneira:
 
@@ -206,9 +170,7 @@ O processamento ocorre da seguinte maneira:
 
 #### 4.3. Integração com o Retriever
 
-A função `search_and_rerank()` foi adicionada ao arquivo `src/retriever.py`.
-
-Ela integra as duas etapas:
+A função `search_and_rerank()` foi adicionada ao arquivo `src/retriever.py`. Ela integra as duas etapas:
 
 - **Retriever:** realiza a busca semântica no ChromaDB.
 - **Reranker:** reavalia e reordena os documentos encontrados.
@@ -230,74 +192,178 @@ Foram executados testes com perguntas de diferentes características para verifi
 
 **Teste 1 — Pergunta que exige múltiplos documentos**
 
-Pergunta:
-
-"Quais são os limites financeiros para hospedagem e alimentação durante uma viagem corporativa?"
+Pergunta: “Quais são os limites financeiros para hospedagem e alimentação durante uma viagem corporativa?”
 
 | Posição | Documento | Score do reranker |
 |---|---|---:|
-| 1 | 005_hospedagem.txt | 0,7399 |
-| 2 | 006_alimentacao.txt | 0,3647 |
-| 3 | 002_solicitacao_de_viagens.txt | 0,0791 |
+| 1 | `005_hospedagem.txt` | 0,7399 |
+| 2 | `006_alimentacao.txt` | 0,3647 |
+| 3 | `002_solicitacao_de_viagens.txt` | 0,0791 |
 
 Os dois documentos necessários permaneceram nas primeiras posições. O reranking alterou a ordem inicial, colocando hospedagem antes de alimentação.
 
 **Teste 2 — Pergunta específica sobre hospedagem**
 
-Pergunta:
-
-"Qual é o limite de reembolso para hospedagem?"
+Pergunta: “Qual é o limite de reembolso para hospedagem?”
 
 | Posição | Documento | Score do reranker |
 |---|---|---:|
-| 1 | 005_hospedagem.txt | 0,9995 |
-| 2 | 006_alimentacao.txt | 0,5152 |
-| 3 | 007_transporte_terrestre.txt | 0,0193 |
+| 1 | `005_hospedagem.txt` | 0,9995 |
+| 2 | `006_alimentacao.txt` | 0,5152 |
+| 3 | `007_transporte_terrestre.txt` | 0,0193 |
 
 O documento específico sobre hospedagem foi corretamente classificado na primeira posição, com pontuação elevada.
 
 **Teste 3 — Pergunta ampla sobre despesas reembolsáveis**
 
-Pergunta:
-
-"Quais despesas podem ser reembolsadas durante uma viagem corporativa?"
+Pergunta: “Quais despesas podem ser reembolsadas durante uma viagem corporativa?”
 
 | Posição | Documento | Score do reranker |
 |---|---|---:|
-| 1 | 006_alimentacao.txt | 0,9968 |
-| 2 | 007_transporte_terrestre.txt | 0,9825 |
-| 3 | 008_despesas_nao_reembolsaveis.txt | 0,8881 |
+| 1 | `006_alimentacao.txt` | 0,9968 |
+| 2 | `007_transporte_terrestre.txt` | 0,9825 |
+| 3 | `008_despesas_nao_reembolsaveis.txt` | 0,8881 |
 
 O resultado demonstrou que documentos com restrições e despesas não reembolsáveis também podem ser relevantes para perguntas abrangentes sobre reembolso.
 
 **Teste 4 — Pergunta sobre classe executiva**
 
-Pergunta:
-
-"Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?"
+Pergunta: “Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?”
 
 | Posição | Documento | Score do reranker |
 |---|---|---:|
-| 1 | 004_passagens_aereas.txt | 0,8681 |
-| 2 | 003_aprovacao_de_viagens.txt | 0,0016 |
-| 3 | 002_solicitacao_de_viagens.txt | 0,0009 |
+| 1 | `004_passagens_aereas.txt` | 0,8681 |
+| 2 | `003_aprovacao_de_viagens.txt` | 0,0016 |
+| 3 | `002_solicitacao_de_viagens.txt` | 0,0009 |
 
 O documento sobre passagens aéreas foi corretamente identificado como o mais relevante para a pergunta.
 
 #### 4.5. Conclusão dos testes
 
-Os testes demonstraram que o reranking conseguiu priorizar documentos diretamente relacionados às perguntas realizadas.
-
-Também foi possível observar que:
-
-- O reranking pode alterar a ordem dos documentos inicialmente recuperados.
-- Perguntas específicas tendem a destacar o documento que trata diretamente do assunto.
-- Perguntas abrangentes podem exigir documentos de diferentes categorias.
-- Documentos que apresentam restrições também podem ser relevantes para responder a uma pergunta.
+Os testes demonstraram que o reranking conseguiu priorizar documentos diretamente relacionados às perguntas realizadas. Também foi possível observar que o reranking pode alterar a ordem dos documentos inicialmente recuperados, que perguntas específicas tendem a destacar o documento que trata diretamente do assunto, que perguntas abrangentes podem exigir documentos de diferentes categorias e que documentos que apresentam restrições também podem ser relevantes para responder a uma pergunta.
 
 **Limitação:** o reranking somente consegue reordenar os documentos que foram recuperados inicialmente pelo Retriever. Portanto, se um documento importante não estiver entre os resultados da busca vetorial, o Cross-Encoder não conseguirá recuperá-lo por conta própria.
 
-## 4. Estrutura atual do projeto
+### Etapa 5 — Geração de respostas com LLM
+
+Nesta etapa foi implementada a geração de respostas utilizando um modelo de linguagem, com os documentos recuperados e reordenados pelo RAG como contexto.
+
+Foi criado o arquivo `src/generator.py`, responsável por preparar o contexto documental, enviar a pergunta e o contexto ao modelo de linguagem e retornar a resposta gerada.
+
+A integração utiliza a biblioteca `google-genai` e o modelo Gemini configurado no projeto (`gemini-3.5-flash-lite`). A chave de API é obtida por variável de ambiente, mantendo a credencial fora do código-fonte.
+
+A função `generate_answer()` recebe a pergunta e os documentos selecionados, monta o contexto com o conteúdo documental e solicita ao Gemini uma resposta fundamentada nesse material.
+
+O objetivo é orientar o modelo a responder com base na documentação fornecida e a informar quando não encontrar a informação necessária no contexto.
+
+**Teste realizado — Pergunta sobre classe executiva**
+
+Pergunta: “A aquisição de passagens em classe executiva é permitida?”
+
+Resposta gerada:
+
+> A aquisição de passagens em classe executiva não é permitida, salvo mediante autorização excepcional e formal da diretoria.
+
+Fonte indicada na resposta: `004_passagens_aereas.txt`.
+
+O teste demonstrou a integração entre recuperação, reranking e geração de resposta fundamentada em um documento da base.
+
+### Etapa 6 — Orquestração do fluxo com LangGraph
+
+Após implementar separadamente a recuperação, o reranking e a geração de respostas, foi criado o arquivo `src/graph.py` para orquestrar essas etapas utilizando LangGraph.
+
+#### 6.1. Estado compartilhado (GraphState)
+
+Foi definido um estado compartilhado chamado `GraphState`, utilizando `TypedDict`. Ele organiza as informações que circulam entre os nós do grafo, incluindo:
+
+- `query`: pergunta enviada pelo usuário.
+- `retrieved_documents`: documentos recuperados pelo Retriever.
+- `documents`: documentos após o reranking.
+- `answer`: resposta produzida pelo Generator ou pelo nó de tratamento.
+
+Cada nó recebe o estado atual e retorna um dicionário com os campos que devem ser atualizados. Dessa forma, os resultados de uma etapa ficam disponíveis para as etapas seguintes.
+
+#### 6.2. Nós do grafo
+
+A implementação inicial foi organizada em três nós principais:
+
+| Nó | Responsabilidade |
+|---|---|
+| `retrieve` | Recupera documentos no ChromaDB por busca semântica. |
+| `rerank` | Reordena os documentos recuperados utilizando o Cross-Encoder e seleciona os mais relevantes. |
+| `generate` | Envia a pergunta e os documentos selecionados ao Gemini para gerar a resposta. |
+
+A separação em três nós mantém cada responsabilidade independente, facilitando a leitura, os testes e a evolução do fluxo.
+
+#### 6.3. Roteamento condicional
+
+Foi implementada a função `route_after_retrieve()`, que verifica se a lista `retrieved_documents` contém documentos:
+
+- Quando a lista contém documentos, a função retorna `rerank`.
+- Quando a lista está vazia, a função retorna `no_documents`.
+
+Também foi criado o nó `no_documents_node()`, responsável por retornar uma mensagem informando que não foram encontrados documentos relevantes.
+
+O roteamento é conectado ao grafo por meio de `add_conditional_edges()`. O nó `no_documents` também é registrado no workflow e conectado ao `END`.
+
+**Limitação identificada:** a condição atual verifica somente se a lista de documentos está vazia. O ChromaDB pode retornar os documentos mais próximos mesmo quando eles não têm relação suficiente com a pergunta. Portanto, a existência de resultados não garante relevância.
+
+#### 6.4. Testes do fluxo orquestrado
+
+**Teste 1 — Pergunta com informação disponível na base**
+
+Pergunta: “A aquisição de passagens em classe executiva é permitida?”
+
+Resultado observado:
+
+- O Retriever recuperou 10 documentos.
+- O fluxo seguiu para o Reranker.
+- O Generator foi executado.
+- O Gemini respondeu que a aquisição de passagens em classe executiva não é permitida, salvo mediante autorização excepcional e formal da diretoria.
+- A resposta indicou como fonte `004_passagens_aereas.txt`.
+
+**Resultado:** caminho com documentos executado conforme esperado.
+
+**Teste 2 — Pergunta sem informação relacionada à base**
+
+Pergunta: “Qual foi a receita da Apple em 2025?”
+
+Resultado observado:
+
+- O Retriever retornou 10 documentos da base corporativa, embora não fossem relacionados à pergunta.
+- Como a lista `retrieved_documents` não estava vazia, a função `route_after_retrieve()` direcionou o fluxo para o Reranker.
+- O fluxo chegou ao Generator, que respondeu: “Não encontrei essa informação na documentação.”
+
+**Resultado:** a resposta do modelo foi adequada ao contexto, mas o caminho condicional de ausência de documentos não foi acionado. O teste evidenciou que o critério atual de roteamento é insuficiente para identificar resultados sem relevância.
+
+#### 6.5. Próxima evolução do roteamento
+
+Como evolução da implementação atual, será avaliado o uso da pontuação produzida pelo Cross-Encoder para decidir se os documentos recuperados possuem relevância suficiente para seguir à geração da resposta.
+
+A proposta é realizar a recuperação e o reranking antes da decisão condicional. Com isso, o fluxo poderá encaminhar documentos com pontuação adequada ao Generator ou direcionar perguntas sem contexto suficiente ao nó `no_documents`.
+
+Essa melhoria ainda não está implementada e será desenvolvida e testada em uma próxima iteração.
+
+## 4. Arquitetura atual do LangGraph
+
+O fluxo implementado atualmente verifica se o Retriever retornou uma lista vazia. Se houver documentos, segue para o Reranker e o Generator. Se a lista estiver vazia, direciona para o nó de ausência de documentos.
+
+```mermaid
+flowchart TD
+    A([START]) --> B[Retrieve - ChromaDB]
+    B --> C{Existem documentos recuperados?}
+    C -->|Sim| D[Rerank - Cross Encoder]
+    D --> E[Generate - Gemini]
+    E --> F([END])
+    C -->|Não| G[No Documents]
+    G --> F
+```
+
+O LangGraph é responsável por orquestrar o fluxo de execução do Assistente Corporativo, coordenando os nós por meio do estado compartilhado (`GraphState`). Cada nó executa uma responsabilidade específica e atualiza o estado, permitindo que as informações sejam compartilhadas entre as etapas.
+
+> **Observação:** o diagrama representa a implementação atual. A decisão baseada na pontuação do Reranker descrita na seção 6.5 é uma melhoria planejada, ainda não implementada.
+
+## 5. Estrutura atual do projeto
 
 A estrutura lógica implementada até o momento é:
 
@@ -319,40 +385,52 @@ Assistente-Corporativo/
 │   ├── embeddings.py
 │   ├── ingest.py
 │   ├── retriever.py
-│   └── reranker.py
+│   ├── reranker.py
+│   ├── generator.py
+│   └── graph.py
 │
+├── .env                  # Credenciais locais; não versionar
+├── .gitignore
 ├── README.md
 ├── README_DESAFIO.md
 └── requirements.txt
 ```
 
-O diretório `database/chroma_db` é criado durante a execução da ingestão, caso ainda não exista.
+O diretório `database/chroma_db` é criado durante a execução da ingestão, caso ainda não exista. O arquivo `.env` deve permanecer fora do repositório; as credenciais não devem ser publicadas no GitHub.
 
-## 5. Como executar as etapas implementadas
+## 6. Como executar
 
-Com o ambiente virtual ativado e as dependências instaladas, a ingestão dos documentos pode ser executada a partir da raiz do projeto:
+Os comandos abaixo devem ser executados a partir da raiz do projeto, com o ambiente virtual ativado e as dependências instaladas.
+
+### 6.1. Executar a ingestão dos documentos
 
 ```bash
 python -m src.ingest
 ```
 
-Para executar o teste de recuperação e reranking:
+A ingestão deve ser executada quando for necessário inserir ou atualizar documentos na base vetorial.
+
+### 6.2. Executar o teste de recuperação e reranking
 
 ```bash
 python -m src.retriever
 ```
 
-A primeira execução poderá levar mais tempo devido ao carregamento dos modelos.
+### 6.3. Executar o fluxo completo com LangGraph
 
-## 6. Próximas etapas
+```bash
+python -m src.graph
+```
 
-As próximas etapas previstas para o desenvolvimento são:
+A execução do fluxo utiliza a chave de API do Gemini configurada no ambiente. A primeira execução poderá levar mais tempo devido ao carregamento dos modelos.
 
-- [ ] **Etapa 5 — Geração de respostas:** integrar um modelo de linguagem (LLM), construir o contexto com os documentos recuperados e gerar respostas fundamentadas na política corporativa.
-- [ ] **Etapa 6 — LangGraph:** organizar o fluxo utilizando nós para recuperação, reranking e geração.
-- [ ] **Etapa 7 — Testes e avaliação:** testar perguntas diretas, perguntas que exigem múltiplos documentos e perguntas sem resposta disponível na documentação.
-- [ ] **Etapa 8 — Finalização:** revisar o código, documentar a instalação e execução completas e disponibilizar a versão final no GitHub.
+## 7. Próximas etapas
 
-## 7. Documentação do desafio
+- [ ] **Evolução do roteamento condicional:** utilizar a pontuação do Reranker para avaliar se há contexto suficientemente relevante antes de chamar o Generator.
+- [ ] **Testes e avaliação:** ampliar os testes com perguntas diretas, perguntas que exigem múltiplos documentos, perguntas sem resposta na documentação e perguntas ambíguas.
+- [ ] **Melhoria da ingestão:** avaliar sincronização de documentos, incluindo identificação de arquivos novos, alterados e removidos. Essa automação não faz parte da implementação atual.
+- [ ] **Finalização:** revisar o código, documentar a instalação e execução completas e disponibilizar a versão final no GitHub.
+
+## 8. Documentação do desafio
 
 O arquivo [`README_DESAFIO.md`](README_DESAFIO.md) mantém os requisitos originais do desafio, preservados separadamente da documentação de implementação deste projeto.

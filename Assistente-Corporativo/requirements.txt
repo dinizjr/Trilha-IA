@@ -6,3 +6,4 @@ langchain-huggingface
 sentence-transformers
 python-dotenv
 pytest
+google-genai==3.6.1
