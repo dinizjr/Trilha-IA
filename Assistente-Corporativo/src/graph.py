@@ -1,6 +1,7 @@
 
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
+from src.config import RERANKER_THRESHOLD
 
 # ============================================================
 # 1. DEFINIÇÃO DO ESTADO DO GRAFO
@@ -58,19 +59,33 @@ def retrieve_node(state: GraphState):
 
 
 # ============================================================
-# 2.1. ROTEAMENTO CONDICIONAL
+# 2.1. ROTEAMENTO CONDICIONAL APÓS O RERANKER
 # ============================================================
 
-def route_after_retrieve(state: GraphState):
+def route_after_rerank(state: GraphState):
 
-    # Verifica se o Retriever encontrou documentos.
-    if state["retrieved_documents"]:
+    # Recupera os documentos selecionados pelo Reranker.
+    documents = state["documents"]
 
-        # Se encontrou, direciona o fluxo para o Reranker.
-        return "rerank"
+    # Verifica se existem documentos após o reranking.
+    if not documents:
+        return "no_documents"
 
-    # Se não encontrou, direciona para o tratamento
-    # de ausência de documentos.
+    # Obtém o maior score entre os documentos selecionados.
+    best_score = max(
+        document["rerank_score"]
+        for document in documents
+    )
+
+    # Verifica se o documento mais relevante atingiu
+    # o score mínimo definido nas configurações.
+    if best_score >= RERANKER_THRESHOLD:
+
+        # Permite continuar para a geração da resposta.
+        return "generate"
+
+    # Caso contrário, direciona para o tratamento
+    # de ausência de documentos relevantes.
     return "no_documents"
 
 # ============================================================
@@ -131,6 +146,19 @@ def rerank_node(state: GraphState):
             "metadata": original_document["metadata"],
             "rerank_score": item["score"]
         })
+    # ============================================================
+    # EXIBIÇÃO DOS SCORES DO RERANKER
+    # ============================================================
+
+    # Exibe a pontuação de relevância atribuída pelo Cross-Encoder
+    # para cada documento selecionado.
+    print("\nSCORES DO RERANKER:\n")
+
+    for item in final_documents:
+        print(f"Documento: {item['metadata']['source']}")
+        print(f"Score: {item['rerank_score']:.4f}")
+        print("-" * 50)
+
 
     # Atualiza o campo documents no State com os 3 documentos
     # selecionados. O próximo nó receberá essa versão atualizada.
@@ -199,27 +227,31 @@ workflow.add_node("no_documents", no_documents_node)
 # Define o início do fluxo no nó Retrieve.
 workflow.add_edge(START, "retrieve")
 
+# Após recuperar os documentos, encaminha diretamente
+# para o Reranker, que avaliará a relevância de cada resultado.
+workflow.add_edge("retrieve", "rerank")
+
 # ============================================================
-#  7.1. ROTEAMENTO CONDICIONAL
+# 7.1. ROTEAMENTO CONDICIONAL APÓS O RERANKER
 # ============================================================
 
-# Após a recuperação, o LangGraph executa a função de roteamento
-# para decidir qual será o próximo nó do fluxo.
+# Após o reranking, o LangGraph executa a função de roteamento
+# para decidir se existem documentos relevantes o suficiente.
 workflow.add_conditional_edges(
-    "retrieve",
-    route_after_retrieve,
+    "rerank",
+    route_after_rerank,
     {
-        "rerank": "rerank",
+        "generate": "generate",
         "no_documents": "no_documents"
     }
 )
 
-# Após reordenar os documentos, executa o Generator.
-workflow.add_edge("rerank", "generate")
-
 # Após gerar a resposta, encerra o fluxo.
 workflow.add_edge("generate", END)
 
+# Após informar que não existem documentos relevantes,
+# encerra o fluxo.
+workflow.add_edge("no_documents", END)
 
 # ============================================================
 # 8. COMPILAÇÃO DO GRAFO

@@ -295,73 +295,103 @@ A implementação inicial foi organizada em três nós principais:
 
 A separação em três nós mantém cada responsabilidade independente, facilitando a leitura, os testes e a evolução do fluxo.
 
-#### 6.3. Roteamento condicional
+#### 6.3. Roteamento condicional baseado no score do Reranker
 
-Foi implementada a função `route_after_retrieve()`, que verifica se a lista `retrieved_documents` contém documentos:
+A implementação inicial verificava apenas se o Retriever havia retornado documentos. Os testes mostraram que o ChromaDB pode retornar os documentos mais próximos mesmo quando eles não possuem relação suficiente com a pergunta. Por isso, a existência de resultados não é um critério adequado, isoladamente, para decidir se o fluxo deve chamar o modelo de linguagem.
 
-- Quando a lista contém documentos, a função retorna `rerank`.
-- Quando a lista está vazia, a função retorna `no_documents`.
+O roteamento foi evoluído para acontecer **após o Reranker**, quando os documentos já receberam pontuações de relevância do Cross-Encoder.
 
-Também foi criado o nó `no_documents_node()`, responsável por retornar uma mensagem informando que não foram encontrados documentos relevantes.
+A função `route_after_rerank()` consulta os documentos armazenados no estado (`state["documents"]`), identifica o maior valor de `rerank_score` e compara esse valor com o limite configurado em `RERANKER_THRESHOLD`.
 
-O roteamento é conectado ao grafo por meio de `add_conditional_edges()`. O nó `no_documents` também é registrado no workflow e conectado ao `END`.
+O threshold foi centralizado no arquivo `src/config.py`:
 
-**Limitação identificada:** a condição atual verifica somente se a lista de documentos está vazia. O ChromaDB pode retornar os documentos mais próximos mesmo quando eles não têm relação suficiente com a pergunta. Portanto, a existência de resultados não garante relevância.
+```python
+RERANKER_THRESHOLD = 0.10
+```
 
-#### 6.4. Testes do fluxo orquestrado
+A regra implementada é:
+
+- Se pelo menos um dos documentos selecionados tiver score maior ou igual a `0.10`, o fluxo segue para `generate`.
+- Se não houver documentos após o reranking ou se o maior score ficar abaixo de `0.10`, o fluxo segue para `no_documents`.
+
+O nó `no_documents_node()` retorna uma mensagem informando que não foram encontrados documentos relevantes para responder à pergunta.
+
+O roteamento condicional é conectado ao workflow por meio de `add_conditional_edges()`, agora associado ao nó `rerank`.
+
+**Observação:** o threshold `0.10` é um valor inicial definido a partir dos testes realizados nesta base. As pontuações do Cross-Encoder não representam probabilidades. O limite deverá ser reavaliado com um conjunto maior e mais variado de perguntas antes de ser considerado definitivo.
+
+#### 6.4. Testes do roteamento condicional
+
+Foram realizados testes para validar os dois caminhos do grafo após a alteração da lógica de roteamento.
 
 **Teste 1 — Pergunta com informação disponível na base**
 
 Pergunta: “A aquisição de passagens em classe executiva é permitida?”
 
-Resultado observado:
+O Retriever recuperou 10 documentos e o Reranker selecionou os três primeiros para a avaliação final:
 
-- O Retriever recuperou 10 documentos.
-- O fluxo seguiu para o Reranker.
-- O Generator foi executado.
-- O Gemini respondeu que a aquisição de passagens em classe executiva não é permitida, salvo mediante autorização excepcional e formal da diretoria.
-- A resposta indicou como fonte `004_passagens_aereas.txt`.
+| Posição | Documento | Score do reranker |
+|---|---|---:|
+| 1 | `004_passagens_aereas.txt` | 0,9997 |
+| 2 | `003_aprovacao_de_viagens.txt` | 0,1356 |
+| 3 | `007_transporte_terrestre.txt` | 0,0016 |
 
-**Resultado:** caminho com documentos executado conforme esperado.
+Como o maior score (`0,9997`) foi superior ao threshold (`0,10`), o fluxo seguiu para o Generator.
+
+Resposta gerada:
+
+> A aquisição de passagens em classe executiva não é permitida, salvo autorização excepcional e formal da diretoria.
+
+Fonte indicada: `004_passagens_aereas.txt`.
+
+**Resultado:** caminho `Retrieve → Rerank → Generate → END` executado conforme esperado.
 
 **Teste 2 — Pergunta sem informação relacionada à base**
 
 Pergunta: “Qual foi a receita da Apple em 2025?”
 
-Resultado observado:
+O Retriever também retornou 10 documentos, embora não fossem relacionados à pergunta. O Reranker apresentou os seguintes resultados:
 
-- O Retriever retornou 10 documentos da base corporativa, embora não fossem relacionados à pergunta.
-- Como a lista `retrieved_documents` não estava vazia, a função `route_after_retrieve()` direcionou o fluxo para o Reranker.
-- O fluxo chegou ao Generator, que respondeu: “Não encontrei essa informação na documentação.”
+| Posição | Documento | Score do reranker |
+|---|---|---:|
+| 1 | `011_analise_e_pagamento_dos_reembolsos.txt` | 0,0000 |
+| 2 | `007_transporte_terrestre.txt` | 0,0000 |
+| 3 | `006_alimentacao.txt` | 0,0000 |
 
-**Resultado:** a resposta do modelo foi adequada ao contexto, mas o caminho condicional de ausência de documentos não foi acionado. O teste evidenciou que o critério atual de roteamento é insuficiente para identificar resultados sem relevância.
+Como o maior score (`0,0000`) ficou abaixo do threshold (`0,10`), o fluxo foi direcionado para `no_documents`, sem executar o Gemini.
 
-#### 6.5. Próxima evolução do roteamento
+Mensagem retornada:
 
-Como evolução da implementação atual, será avaliado o uso da pontuação produzida pelo Cross-Encoder para decidir se os documentos recuperados possuem relevância suficiente para seguir à geração da resposta.
+> Não encontrei documentos relevantes na base de conhecimento para responder à sua pergunta.
 
-A proposta é realizar a recuperação e o reranking antes da decisão condicional. Com isso, o fluxo poderá encaminhar documentos com pontuação adequada ao Generator ou direcionar perguntas sem contexto suficiente ao nó `no_documents`.
+**Resultado:** caminho `Retrieve → Rerank → No Documents → END` executado conforme esperado.
 
-Essa melhoria ainda não está implementada e será desenvolvida e testada em uma próxima iteração.
+#### 6.5. Conclusão e pontos de atenção
+
+Os testes confirmaram que o roteamento baseado no score do Reranker diferencia os dois cenários avaliados: perguntas com documentos relevantes seguem para a geração de respostas, enquanto perguntas sem contexto relevante são direcionadas ao nó de ausência de documentos.
+
+O uso do maior score permite que a geração prossiga quando pelo menos um dos documentos selecionados atinge o limite definido. Entretanto, isso não garante que todos os aspectos de uma pergunta complexa estejam cobertos pelos documentos recuperados.
+
+O threshold atual é experimental. A próxima avaliação deverá incluir perguntas que exigem múltiplos documentos, perguntas parcialmente respondidas, perguntas ambíguas e perguntas relacionadas ao domínio, mas sem resposta explícita na documentação.
 
 ## 4. Arquitetura atual do LangGraph
 
-O fluxo implementado atualmente verifica se o Retriever retornou uma lista vazia. Se houver documentos, segue para o Reranker e o Generator. Se a lista estiver vazia, direciona para o nó de ausência de documentos.
+O fluxo executa a recuperação semântica e o reranking antes de tomar uma decisão condicional. A decisão considera o maior score entre os documentos selecionados pelo Reranker e o threshold configurado em `RERANKER_THRESHOLD`.
 
 ```mermaid
 flowchart TD
     A([START]) --> B[Retrieve - ChromaDB]
-    B --> C{Existem documentos recuperados?}
-    C -->|Sim| D[Rerank - Cross Encoder]
-    D --> E[Generate - Gemini]
+    B --> C[Rerank - Cross Encoder]
+    C --> D{Maior score >= 0.10?}
+    D -->|Sim| E[Generate - Gemini]
     E --> F([END])
-    C -->|Não| G[No Documents]
+    D -->|Não| G[No Documents]
     G --> F
 ```
 
-O LangGraph é responsável por orquestrar o fluxo de execução do Assistente Corporativo, coordenando os nós por meio do estado compartilhado (`GraphState`). Cada nó executa uma responsabilidade específica e atualiza o estado, permitindo que as informações sejam compartilhadas entre as etapas.
+O LangGraph coordena os nós por meio do estado compartilhado (`GraphState`). O Retriever atualiza `retrieved_documents`, o Reranker atualiza `documents` com os scores e metadados, e o nó escolhido pelo roteamento atualiza `answer`.
 
-> **Observação:** o diagrama representa a implementação atual. A decisão baseada na pontuação do Reranker descrita na seção 6.5 é uma melhoria planejada, ainda não implementada.
+> **Observação:** o threshold de `0.10` é experimental e foi validado inicialmente com os dois cenários documentados na seção 6.4. Ele deverá ser reavaliado em uma bateria mais ampla de testes.
 
 ## 5. Estrutura atual do projeto
 
@@ -426,8 +456,8 @@ A execução do fluxo utiliza a chave de API do Gemini configurada no ambiente. 
 
 ## 7. Próximas etapas
 
-- [ ] **Evolução do roteamento condicional:** utilizar a pontuação do Reranker para avaliar se há contexto suficientemente relevante antes de chamar o Generator.
-- [ ] **Testes e avaliação:** ampliar os testes com perguntas diretas, perguntas que exigem múltiplos documentos, perguntas sem resposta na documentação e perguntas ambíguas.
+- [ ] **Testes e avaliação:** ampliar os testes com perguntas diretas, perguntas que exigem múltiplos documentos, perguntas parcialmente respondidas, perguntas ambíguas e perguntas sem resposta na documentação; avaliar o threshold com esse conjunto.
+- [ ] **Interface web:** criar uma interface com Streamlit para permitir que o usuário envie perguntas pelo navegador e visualize as respostas e respectivas fontes.
 - [ ] **Melhoria da ingestão:** avaliar sincronização de documentos, incluindo identificação de arquivos novos, alterados e removidos. Essa automação não faz parte da implementação atual.
 - [ ] **Finalização:** revisar o código, documentar a instalação e execução completas e disponibilizar a versão final no GitHub.
 
