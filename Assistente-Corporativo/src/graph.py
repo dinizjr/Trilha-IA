@@ -269,7 +269,7 @@ if __name__ == "__main__":
 
     # Pergunta enviada ao Assistente Corporativo.
     pergunta = (
-        "Qual foi a receita da Apple em 2025?"
+        "Meu voo foi cancelado e precisei comprar outra passagem. Como devo proceder?"
     )
 
     print("\nExecutando o Assistente Corporativo...\n")
