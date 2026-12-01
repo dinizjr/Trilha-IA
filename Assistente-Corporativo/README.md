@@ -706,6 +706,154 @@ A avaliação inicial permitiu identificar quatro pontos principais:
 
 **Decisão para a próxima fase:** não alterar o threshold apenas para aumentar a quantidade de respostas geradas. Primeiro será necessário avaliar os exemplos em conjunto, verificar a seleção de documentos e definir critérios de relevância adequados para perguntas que dependem de múltiplas fontes.
 
+
+### 7.5. Terceiro conjunto de testes — avaliação semântica com múltiplos documentos
+
+Foi criado `tests/test_reranker_semantic.py` para avaliar perguntas abrangentes que podem exigir informações distribuídas em vários documentos.
+
+**Diferença em relação aos testes anteriores**
+
+| Teste | Perguntas | Objetivo | Métrica principal |
+|---|---:|---|---|
+| 1. `test_retrieval.py` | 15 | Verificar se o documento esperado aparece na busca inicial | Recuperação@10 |
+| 2. `test_reranker.py` | 15 | Verificar se o documento esperado permanece entre os três primeiros | Hit Rate@3 e MRR@3 |
+| 3. `test_reranker_semantic.py` | 5 | Avaliar perguntas amplas que dependem de vários documentos | Recall@10, Recall@3 e Recall@5 |
+
+O primeiro teste avalia a inclusão do documento esperado na busca inicial. O segundo mede se o Reranker prioriza esse documento. O terceiro amplia a avaliação para conjuntos de documentos relevantes por pergunta, medindo a cobertura de informações distribuídas pela base.
+
+#### 7.5.1. Matriz de relevância revisada
+
+Na revisão da matriz, os documentos foram separados em **essenciais** (indispensáveis para responder adequadamente) e **complementares** (acrescentam contexto, mas não foram classificados como indispensáveis).
+
+| Pergunta | Essenciais | Complementares |
+|---|---|---|
+| Como evitar problemas para receber meu reembolso? | 008, 009, 010, 011 | 015 |
+| Quais regras devo observar antes de viajar? | 002, 003 | 001, 012 |
+| Como funciona uma viagem de emergência? | 002, 003, 014 | Nenhum |
+| Quais cuidados devo ter com as despesas da viagem? | 004, 005, 006, 007, 008, 009 | 015 |
+| O que preciso fazer quando sobra dinheiro do adiantamento? | 012, 013 | Nenhum |
+| **Total de associações pergunta-documento** | **17** | **4** |
+
+A matriz representa o gabarito definido para este experimento. Antes de tratar os resultados como definitivos, é importante validar se cada classificação corresponde ao conteúdo integral dos documentos e à resposta esperada.
+
+#### 7.5.2. Métricas utilizadas
+
+- **Recall essencial:** proporção dos documentos essenciais recuperados.
+- **Recall total:** proporção dos documentos essenciais e complementares recuperados.
+- **Recall macro:** média aritmética do Recall individual de cada pergunta; cada pergunta tem o mesmo peso.
+- **Recall global:** soma dos documentos encontrados dividida pela soma dos documentos esperados em todas as perguntas.
+
+O Recall macro descreve o desempenho médio por pergunta. O Recall global considera o conjunto de associações pergunta-documento do gabarito.
+
+#### 7.5.3. Resultados do Retriever — Top 10
+
+| Indicador | Encontrados | Esperados | Recall global |
+|---|---:|---:|---:|
+| Essenciais | 14 | 17 | 82,35% |
+| Essenciais + complementares | 18 | 21 | 85,71% |
+
+O Recall macro foi de 90,00% para os documentos essenciais e 91,43% para o conjunto total.
+
+Na pergunta sobre cuidados com despesas da viagem, o Retriever encontrou somente 3 dos 6 documentos essenciais entre os dez primeiros. Passagens aéreas, hospedagem e comprovação das despesas ficaram fora do Top 10 nessa consulta.
+
+#### 7.5.4. Resultados do Reranker — Top 3 e Top 5
+
+O Reranker recebeu os mesmos dez candidatos do Retriever e foi avaliado mantendo três ou cinco documentos.
+
+**Recall global**
+
+| Indicador | Top 3 | Top 5 |
+|---|---:|---:|
+| Essenciais | 47,06% (8/17) | 58,82% (10/17) |
+| Essenciais + complementares | 38,10% (8/21) | 61,90% (13/21) |
+
+**Recall macro**
+
+| Indicador | Top 3 | Top 5 |
+|---|---:|---:|
+| Essenciais | 63,33% | 73,33% |
+| Essenciais + complementares | 51,33% | 74,86% |
+
+Neste conjunto, o Top 5 aumentou o Recall macro em 10,00 pontos percentuais para documentos essenciais e 23,52 pontos percentuais para o conjunto total. Isso indica maior cobertura neste experimento, mas não prova que Top 5 sempre produzirá respostas melhores. A qualidade da resposta e a latência também precisam ser avaliadas.
+
+#### 7.5.5. Comparação com a avaliação semântica inicial
+
+Os resultados totais permaneceram iguais porque a revisão não acrescentou nem removeu documentos do gabarito: apenas classificou os mesmos 21 itens como essenciais ou complementares.
+
+| Indicador global | Avaliação inicial | Matriz revisada — Recall total |
+|---|---:|---:|
+| Retriever Top 10 | 85,71% | 85,71% |
+| Reranker Top 3 | 38,10% | 38,10% |
+| Reranker Top 5 | 61,90% | 61,90% |
+
+A novidade é a análise separada dos documentos essenciais. A permanência do Recall total é esperada e não significa que a atualização do script deixou de funcionar.
+
+#### 7.5.6. Principais observações
+
+1. O Retriever não recuperou todos os documentos essenciais em todas as perguntas; a pergunta sobre despesas de viagem apresentou a principal falha.
+2. O Reranker somente reordena os candidatos recebidos. Não consegue recuperar documentos que ficaram fora do resultado inicial do Retriever.
+3. O Top 5 preservou mais documentos relevantes do que o Top 3 neste conjunto.
+4. A separação entre essenciais e complementares permite distinguir a recuperação do conteúdo indispensável da recuperação de informações adicionais.
+5. As métricas avaliam recuperação de documentos, não a correção ou a completude da resposta final do Generator.
+
+### 7.6. Revisão de `embeddings.py` e `ingest.py`
+
+Foi feita uma revisão dos arquivos enviados.
+
+**`embeddings.py`**
+- Carrega `SentenceTransformer` usando o modelo definido em `EMBEDDING_MODEL`.
+- Mantém o modelo carregado no módulo.
+- A função `generate_embeddings()` transforma uma lista de textos em vetores.
+- Utiliza `normalize_embeddings=True`.
+- Não acrescenta prefixos por conta própria: recebe os textos já preparados pelo módulo chamador.
+
+**`ingest.py`**
+- Localiza os arquivos TXT em `chunks`, lê e valida o conteúdo.
+- Usa o nome do arquivo como ID e grava `source` e `title` nos metadados.
+- Acrescenta `passage:` antes de gerar os embeddings dos documentos.
+- Armazena textos, vetores e metadados no ChromaDB, configurado com distância cosseno.
+- Utiliza `upsert()`, que insere novos IDs ou atualiza IDs existentes.
+
+Na implementação do Retriever documentada neste README, a pergunta recebe o prefixo `query:` antes da geração do embedding. Assim, os prefixos específicos do E5 são aplicados em pontos diferentes: `passage:` na ingestão e `query:` na consulta.
+
+**Pontos de atenção:** `upsert()` não remove automaticamente registros de arquivos que tenham sido excluídos da pasta `chunks`. Se o conteúdo dos arquivos mudar, a ingestão precisa ser executada novamente. A revisão desses dois arquivos, isoladamente, não demonstra que a preparação dos embeddings seja a causa da falha na pergunta abrangente.
+
+### 7.7. Próximo teste — diagnóstico de formulações do Retriever
+
+Foi preparado o teste isolado `tests/test_retrieval_diagnostico.py` para investigar por que a pergunta “Quais cuidados devo ter com as despesas da viagem?” não recuperou `004_passagens_aereas.txt`, `005_hospedagem.txt` e `009_comprovacao_das_despesas.txt` entre os dez primeiros.
+
+O teste compara quatro formulações:
+
+| Identificação | Pergunta |
+|---|---|
+| A — Original | Quais cuidados devo ter com as despesas da viagem? |
+| B — Categorias explícitas | Quais são as regras para passagens aéreas, hospedagem e comprovação de despesas? |
+| C — Regras e limites | Quais são os limites e as regras para gastos durante viagens corporativas? |
+| D — Ações concretas | Como devo comprar passagens, reservar hotéis e comprovar os gastos da viagem? |
+
+Também executa três consultas específicas de controle: uma sobre passagens aéreas, uma sobre hospedagem e uma sobre comprovantes de despesas.
+
+Para cada consulta, o script exibe os dez documentos recuperados, as distâncias e a posição dos documentos investigados. Na configuração atual do ChromaDB, distâncias cosseno menores indicam maior proximidade vetorial.
+
+Se um documento aparecer nas consultas específicas, mas não nas abrangentes, a amplitude ou a formulação da pergunta pode estar contribuindo para a falha. Se ele também não aparecer na consulta específica, será necessário investigar a indexação e a correspondência entre o conteúdo armazenado e os arquivos atuais.
+
+O diagnóstico é somente de leitura: não altera os modelos, os arquivos principais, o threshold nem os registros do ChromaDB.
+
+### 7.8. Próximas atividades e justificativas
+
+| Atividade | Por que será feita |
+|---|---|
+| Executar o diagnóstico de formulações | Verificar se a recuperação muda conforme a pergunta é formulada. |
+| Inspecionar documentos e metadados da coleção | Confirmar que o ChromaDB contém os textos e as origens esperados. |
+| Avaliar estratégias de recuperação | Considerar busca híbrida, expansão de consulta ou múltiplas consultas somente após observar os resultados. |
+| Investigar o Reranker | Verificar se documentos relevantes que chegam como candidatos são rebaixados. |
+| Calibrar o threshold | Usar perguntas respondíveis, parcialmente respondíveis e fora do escopo. |
+| Avaliar o Generator | Medir correção, cobertura e fidelidade das respostas às fontes. |
+| Medir latência | Separar os tempos de embedding, Retriever, Reranker, LangGraph e Gemini. |
+
+A sequência evita alterações prematuras: primeiro identificar a origem das falhas de recuperação; depois testar uma mudança de cada vez e comparar os resultados.
+
+
 ## 8. Arquitetura atual do LangGraph**
 
 
@@ -805,6 +953,20 @@ Assistente-Corporativo/
 O diretório `database/chroma_db` é criado durante a execução da ingestão, caso ainda não exista. O arquivo `.env` deve permanecer fora do repositório; as credenciais não devem ser publicadas no GitHub.
 
 
+
+### Diretório de testes
+
+```text
+tests/
+├── test_retrieval.py
+├── test_reranker.py
+├── test_reranker_semantic.py
+└── test_retrieval_diagnostico.py
+```
+
+Os três primeiros scripts avaliam recuperação, reranking e cobertura semântica. O último é um diagnóstico exploratório e não altera o fluxo principal.
+
+
 ## 10. Como executar
 
 
@@ -850,14 +1012,15 @@ A execução do fluxo utiliza a chave de API do Gemini configurada no ambiente. 
 ## 11. Próximas etapas
 
 
-- [ ] **Ajustes e reavaliação do RAG:** analisar os resultados da Etapa 7, avaliar a seleção do Reranker e calibrar o threshold com critérios empíricos; repetir os testes após cada alteração.
-
-- [ ] **Ampliação da avaliação:** incluir perguntas que exigem múltiplos documentos, perguntas parcialmente respondidas, perguntas ambíguas e exemplos negativos; avaliar também a qualidade e a fundamentação das respostas.
-
+- [ ] **Diagnóstico do Retriever:** executar `tests/test_retrieval_diagnostico.py` e comparar formulações abrangentes com consultas específicas.
+- [ ] **Inspeção da coleção:** confirmar se os documentos e metadados do ChromaDB correspondem aos arquivos atuais em `chunks`.
+- [ ] **Avaliação de estratégias de recuperação:** após o diagnóstico, considerar busca híbrida, expansão de consulta ou múltiplas consultas.
+- [ ] **Investigação do Reranker:** avaliar se documentos relevantes presentes entre os candidatos são rebaixados.
+- [ ] **Calibração do threshold:** usar exemplos respondíveis, parcialmente respondíveis e fora do escopo.
+- [ ] **Avaliação do Generator:** medir correção, cobertura e fidelidade das respostas às fontes.
+- [ ] **Medição de latência:** separar o tempo de embedding, Retriever, Reranker, LangGraph e Gemini.
 - [ ] **Interface web:** criar uma interface com Streamlit para permitir que o usuário envie perguntas pelo navegador e visualize as respostas e respectivas fontes.
-
-- [ ] **Melhoria da ingestão:** avaliar sincronização de documentos, incluindo identificação de arquivos novos, alterados e removidos. Essa automação não faz parte da implementação atual.
-
+- [ ] **Melhoria da ingestão:** avaliar sincronização de documentos novos, alterados e removidos.
 - [ ] **Finalização:** revisar o código, documentar a instalação e execução completas e disponibilizar a versão final no GitHub.
 
 
