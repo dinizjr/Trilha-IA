@@ -8,6 +8,9 @@
 # Banco vetorial
 database/chroma_db/
 
+# Pastas
+Imagens/
+
 # Arquivos Python temporários
 __pycache__/
 *.py[cod]

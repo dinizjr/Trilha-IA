@@ -13,7 +13,7 @@ A solução utiliza os documentos disponibilizados como fonte de conhecimento. A
 O desenvolvimento está sendo realizado em etapas, desde a preparação e indexação dos documentos até a recuperação semântica, o reranking, a geração de respostas e a orquestração do fluxo com LangGraph.
 
 
-> **Status do projeto:** as etapas 1 a 6 tiveram sua implementação inicial concluída. A etapa 7 iniciou a avaliação do sistema e já conta com testes de recuperação e experimentos semânticos. Os resultados identificaram limitações no reranking, no threshold e na cobertura da base documental; os ajustes ainda serão avaliados.
+> **Status do projeto:** as etapas 1 a 6 tiveram sua implementação inicial concluída. A etapa 7 está em andamento, com testes de recuperação, reranking, avaliação semântica e experimentos de melhoria. Os resultados e diagnósticos estão detalhados em [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md).
 
 
 ## 2. Tecnologias utilizadas
@@ -558,301 +558,30 @@ O threshold atual é experimental. A Etapa 7 amplia a avaliação com perguntas 
 
 ## 7. Etapa 7 — Testes avançados e avaliação do RAG
 
-Nesta etapa, o objetivo foi avaliar o comportamento do sistema de ponta a ponta, observando separadamente a recuperação semântica, o reranking, a decisão baseada no threshold e a geração de respostas.
+A Etapa 7 concentra a avaliação experimental do sistema. Os testes analisam a recuperação semântica, a ordenação dos documentos pelo Reranker, a cobertura de perguntas que dependem de múltiplas fontes, estratégias de recuperação e o comportamento das dependências utilizadas.
 
-Os testes foram realizados com a base documental atual, composta por 15 arquivos TXT sobre a política de viagens corporativas. O threshold permaneceu em `0.10` durante os experimentos, sem alterações de configuração, para que os resultados fossem comparáveis.
+Os resultados iniciais mostraram que uma boa recuperação@10 em perguntas diretas não garante cobertura adequada em perguntas abrangentes. Também foram identificadas limitações na seleção do Top 3 pelo Reranker e na utilização do threshold experimental de `0.10`. Por isso, os experimentos estão sendo conduzidos de forma incremental, sem alterar prematuramente os componentes principais.
 
-### 7.1. Avaliação do Retriever
+### 7.1. Resumo dos testes realizados
 
-Foi criado um conjunto inicial de 15 perguntas, cada uma associada a um documento esperado. Para cada pergunta, o Retriever consultou os 10 documentos mais próximos (`top_k=10`).
-
-| Indicador | Resultado |
-|---|---:|
-| Total de perguntas | 15 |
-| Documentos esperados encontrados entre os 10 resultados | 15 |
-| Documentos esperados não encontrados | 0 |
-| Recuperação@10 | 100% |
-
-O resultado indica que, nesse conjunto inicial, o Retriever conseguiu incluir o documento esperado entre os dez documentos recuperados para todas as perguntas.
-
-A posição do documento esperado variou: em alguns casos apareceu nas primeiras posições e, em outros, mais abaixo. Um exemplo foi a pergunta sobre as obrigações do colaborador durante uma viagem, cujo documento específico (`015_responsabilidades_do_colaborador.txt`) apareceu na 4ª posição.
-
-**Limitação da métrica:** a recuperação@10 de 100% vale somente para as 15 perguntas utilizadas nesse teste. Ela não representa uma garantia de desempenho para qualquer pergunta ou domínio.
-
-### 7.2. Avaliação semântica do fluxo completo
-
-Além das perguntas iniciais, foram executados cinco experimentos com formulações mais próximas de dúvidas que um colaborador poderia enviar ao assistente. Os resultados permitem observar o comportamento combinado do Retriever, do Reranker, do threshold e do Generator.
-
-#### Experimento 1 — Obrigações do colaborador
-
-**Pergunta:** “Quais são as obrigações do colaborador durante uma viagem?”
-
-O Retriever encontrou o documento específico `015_responsabilidades_do_colaborador.txt` na 4ª posição. Entretanto, o Reranker selecionou outros documentos para o Top 3:
-
-| Documento selecionado | Score |
-|---|---:|
-| `010_prazo_para_prestacao_de_contas.txt` | 0,8613 |
-| `001_objetivo_e_abrangencia.txt` | 0,7949 |
-| `012_adiantamento_de_despesas.txt` | 0,7668 |
-
-O documento específico sobre responsabilidades ficou fora do Top 3. A resposta gerada utilizou informações sobre conduta profissional e prazo de prestação de contas, mas não contemplou todas as responsabilidades descritas no documento específico.
-
-**Resultado:** o Retriever recuperou o documento necessário, mas o Reranker não o manteve entre os três documentos selecionados. O caso evidencia uma limitação na seleção de contexto para perguntas abrangentes.
-
-#### Experimento 2 — Prestação de contas
-
-**Pergunta:** “O que preciso fazer para não ter problemas com a prestação de contas?”
-
-O Retriever encontrou documentos potencialmente relevantes, incluindo `008_despesas_nao_reembolsaveis.txt`, `010_prazo_para_prestacao_de_contas.txt`, `015_responsabilidades_do_colaborador.txt` e `009_comprovacao_das_despesas.txt`.
-
-O Reranker selecionou:
-
-| Documento selecionado | Score |
-|---|---:|
-| `015_responsabilidades_do_colaborador.txt` | 0,0342 |
-| `010_prazo_para_prestacao_de_contas.txt` | 0,0077 |
-| `014_viagens_emergenciais.txt` | 0,0022 |
-
-Como o maior score ficou abaixo do threshold de `0.10`, o LangGraph encaminhou a execução para `no_documents`, sem chamar o Gemini.
-
-**Resultado:** havia documentos relevantes entre os resultados do Retriever, mas a seleção do Reranker e o critério de threshold impediram a geração da resposta.
-
-#### Experimento 3 — Antecedência da viagem
-
-**Pergunta:** “Posso marcar minha viagem para daqui a três dias?”
-
-O Retriever recuperou `002_solicitacao_de_viagens.txt` e `014_viagens_emergenciais.txt`, documentos importantes para analisar a regra geral de antecedência e suas exceções.
-
-O Reranker selecionou:
-
-| Documento selecionado | Score |
-|---|---:|
-| `002_solicitacao_de_viagens.txt` | 0,0390 |
-| `014_viagens_emergenciais.txt` | 0,0190 |
-| `012_adiantamento_de_despesas.txt` | 0,0057 |
-
-O documento sobre solicitação de viagens estabelece antecedência mínima de sete dias corridos. O documento sobre viagens emergenciais prevê exceção em situações excepcionais, mediante justificativa formal e aprovação do gestor.
-
-Como o maior score foi inferior a `0.10`, o fluxo não chamou o Gemini.
-
-**Resultado:** os documentos necessários foram recuperados e o documento principal foi priorizado pelo Reranker, mas o threshold bloqueou a geração.
-
-#### Experimento 4 — Valor de hospedagem acima do limite
-
-**Pergunta:** “Se meu hotel custar R$ 400 por noite, posso pedir reembolso?”
-
-O Retriever colocou `005_hospedagem.txt` na primeira posição. O Reranker também o classificou em primeiro lugar:
-
-| Documento selecionado | Score |
-|---|---:|
-| `005_hospedagem.txt` | 0,3502 |
-| `006_alimentacao.txt` | 0,0788 |
-| `009_comprovacao_das_despesas.txt` | 0,0741 |
-
-O maior score superou o threshold de `0.10`, permitindo que o fluxo chamasse o Gemini.
-
-**Resposta gerada:**
-
-> Sim, você pode pedir o reembolso, mas há uma condição: como o valor de R$ 400,00 por diária excede o limite de R$ 350,00 estabelecido, essa despesa superior precisará ser previamente autorizada pela diretoria responsável.
-
-**Resultado:** recuperação, reranking, roteamento e geração funcionaram conforme esperado. A resposta respeitou o limite de hospedagem e a exigência de autorização prévia.
-
-#### Experimento 5 — Cancelamento de voo e compra de nova passagem
-
-**Pergunta:** “Meu voo foi cancelado e precisei comprar outra passagem. Como devo proceder?”
-
-O Retriever recuperou `004_passagens_aereas.txt` na 3ª posição. O Reranker selecionou:
-
-| Documento selecionado | Score |
-|---|---:|
-| `004_passagens_aereas.txt` | 0,0212 |
-| `013_devolucao_de_valores_nao_utilizados.txt` | 0,0039 |
-| `012_adiantamento_de_despesas.txt` | 0,0030 |
-
-O maior score ficou abaixo do threshold de `0.10`, e o fluxo foi encaminhado para `no_documents`.
-
-A análise do conteúdo de `004_passagens_aereas.txt` mostrou que o documento aborda principalmente a aquisição de passagens e as regras sobre classe econômica e executiva. Ele não descreve o procedimento para cancelamento de voo ou compra emergencial de uma nova passagem.
-
-**Resposta retornada:**
-
-> Não encontrei documentos relevantes na base de conhecimento para responder à sua pergunta.
-
-**Resultado:** o sistema não gerou uma orientação sem respaldo documental. O experimento também identificou uma lacuna de conteúdo na base de conhecimento: a política atual não descreve explicitamente como proceder nesse cenário.
-
-### 7.3. Análise dos resultados
-
-Os experimentos evidenciaram comportamentos diferentes em cada componente:
-
-| Experimento | Retriever | Reranker / Threshold | Geração |
-|---|---|---|---|
-| Obrigações do colaborador | Encontrou o documento específico na 4ª posição | Documento específico ficou fora do Top 3 | Resposta parcial |
-| Prestação de contas | Recuperou documentos relevantes | Maior score abaixo de 0,10 | Bloqueada |
-| Viagem em três dias | Recuperou os documentos necessários | Documento principal em 1º, mas score abaixo de 0,10 | Bloqueada |
-| Hotel de R$ 400 | Documento principal em 1º | Score acima de 0,10 | Resposta coerente |
-| Voo cancelado | Recuperou documento relacionado ao tema, mas insuficiente | Score abaixo de 0,10 | Bloqueada |
-
-Os resultados mostram que a recuperação de um documento relacionado ao assunto não garante, por si só, que ele contenha a informação necessária para responder à pergunta. Também mostram que o Reranker pode priorizar o documento correto em relação aos demais, mas ainda apresentar uma pontuação abaixo do threshold configurado.
-
-As pontuações observadas são saídas do modelo Cross-Encoder com função de ativação Sigmoid. Elas não devem ser interpretadas como probabilidades de relevância ou de acerto. O threshold precisa ser avaliado empiricamente com exemplos positivos, negativos e parcialmente respondidos.
-
-### 7.4. Conclusões e pontos de melhoria
-
-A avaliação inicial permitiu identificar quatro pontos principais:
-
-1. **Recuperação:** o Retriever apresentou recuperação@10 de 100% no conjunto inicial de 15 perguntas, mas a posição dos documentos relevantes variou.
-2. **Reranking:** em perguntas abrangentes, documentos específicos podem ficar fora do Top 3, mesmo quando foram recuperados pelo Retriever.
-3. **Threshold:** o valor de `0.10` permitiu a geração no teste de hospedagem, mas bloqueou perguntas para as quais havia documentos relevantes na base. Portanto, ainda precisa ser calibrado.
-4. **Cobertura documental:** algumas perguntas não podem ser respondidas porque a documentação disponível não contém o procedimento solicitado. O sistema deve reconhecer essa ausência em vez de inventar uma resposta.
-
-**Decisão para a próxima fase:** não alterar o threshold apenas para aumentar a quantidade de respostas geradas. Primeiro será necessário avaliar os exemplos em conjunto, verificar a seleção de documentos e definir critérios de relevância adequados para perguntas que dependem de múltiplas fontes.
-
-
-### 7.5. Terceiro conjunto de testes — avaliação semântica com múltiplos documentos
-
-Foi criado `tests/test_reranker_semantic.py` para avaliar perguntas abrangentes que podem exigir informações distribuídas em vários documentos.
-
-**Diferença em relação aos testes anteriores**
-
-| Teste | Perguntas | Objetivo | Métrica principal |
-|---|---:|---|---|
-| 1. `test_retrieval.py` | 15 | Verificar se o documento esperado aparece na busca inicial | Recuperação@10 |
-| 2. `test_reranker.py` | 15 | Verificar se o documento esperado permanece entre os três primeiros | Hit Rate@3 e MRR@3 |
-| 3. `test_reranker_semantic.py` | 5 | Avaliar perguntas amplas que dependem de vários documentos | Recall@10, Recall@3 e Recall@5 |
-
-O primeiro teste avalia a inclusão do documento esperado na busca inicial. O segundo mede se o Reranker prioriza esse documento. O terceiro amplia a avaliação para conjuntos de documentos relevantes por pergunta, medindo a cobertura de informações distribuídas pela base.
-
-#### 7.5.1. Matriz de relevância revisada
-
-Na revisão da matriz, os documentos foram separados em **essenciais** (indispensáveis para responder adequadamente) e **complementares** (acrescentam contexto, mas não foram classificados como indispensáveis).
-
-| Pergunta | Essenciais | Complementares |
+| Avaliação | Objetivo | Resultado / situação |
 |---|---|---|
-| Como evitar problemas para receber meu reembolso? | 008, 009, 010, 011 | 015 |
-| Quais regras devo observar antes de viajar? | 002, 003 | 001, 012 |
-| Como funciona uma viagem de emergência? | 002, 003, 014 | Nenhum |
-| Quais cuidados devo ter com as despesas da viagem? | 004, 005, 006, 007, 008, 009 | 015 |
-| O que preciso fazer quando sobra dinheiro do adiantamento? | 012, 013 | Nenhum |
-| **Total de associações pergunta-documento** | **17** | **4** |
+| Retriever — perguntas diretas | Verificar se o documento esperado aparece entre os 10 primeiros | Recall@10 de 100% em 15 perguntas |
+| Reranker — perguntas diretas | Avaliar a posição do documento esperado após a reordenação | Hit Rate@3 de 93,33% e MRR@3 de 0,9000 |
+| Avaliação semântica mult documento | Medir a cobertura de documentos essenciais e complementares | Foram identificadas perdas de cobertura no Top 3 e melhora com Top 5 |
+| Diagnóstico de formulações | Comparar perguntas abrangentes e consultas específicas | Documentos ausentes em consultas amplas puderam ser recuperados por consultas específicas |
+| Multi-Query | Avaliar a união de resultados de diferentes consultas | Aumentou a quantidade de candidatos e melhorou a recuperação em cenários avaliados |
+| Multi-Query com Reranker | Comparar a ordenação pela pergunta original e por subconsultas | A agregação do maior score por documento melhorou os resultados de Top 3 e Top 5 em um dos experimentos |
+| Variações de formulação | Verificar o efeito do vocabulário da pergunta sobre o Reranker | Formulações com termos como “notas fiscais”, “recibos” e “solicitar reembolso” melhoraram a posição do documento de comprovação |
+| Comparação de embeddings | Comparar E5-small, E5-base e BGE-M3 | Em preparação; ambiente validado para executar a comparação |
 
-A matriz representa o gabarito definido para este experimento. Antes de tratar os resultados como definitivos, é importante validar se cada classificação corresponde ao conteúdo integral dos documentos e à resposta esperada.
+Os números e resultados completos, incluindo perguntas, documentos esperados, métricas, tabelas, diagnósticos e decisões técnicas, estão registrados em **[DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md)**.
 
-#### 7.5.2. Métricas utilizadas
+### 7.2. Diretriz de avaliação
 
-- **Recall essencial:** proporção dos documentos essenciais recuperados.
-- **Recall total:** proporção dos documentos essenciais e complementares recuperados.
-- **Recall macro:** média aritmética do Recall individual de cada pergunta; cada pergunta tem o mesmo peso.
-- **Recall global:** soma dos documentos encontrados dividida pela soma dos documentos esperados em todas as perguntas.
+Os testes avaliam principalmente a recuperação e a seleção de documentos. Essas métricas não devem ser confundidas com a qualidade final das respostas geradas. A avaliação do Generator deverá considerar separadamente correção, cobertura, fidelidade às fontes e comportamento quando a documentação não contém a resposta.
 
-O Recall macro descreve o desempenho médio por pergunta. O Recall global considera o conjunto de associações pergunta-documento do gabarito.
-
-#### 7.5.3. Resultados do Retriever — Top 10
-
-| Indicador | Encontrados | Esperados | Recall global |
-|---|---:|---:|---:|
-| Essenciais | 14 | 17 | 82,35% |
-| Essenciais + complementares | 18 | 21 | 85,71% |
-
-O Recall macro foi de 90,00% para os documentos essenciais e 91,43% para o conjunto total.
-
-Na pergunta sobre cuidados com despesas da viagem, o Retriever encontrou somente 3 dos 6 documentos essenciais entre os dez primeiros. Passagens aéreas, hospedagem e comprovação das despesas ficaram fora do Top 10 nessa consulta.
-
-#### 7.5.4. Resultados do Reranker — Top 3 e Top 5
-
-O Reranker recebeu os mesmos dez candidatos do Retriever e foi avaliado mantendo três ou cinco documentos.
-
-**Recall global**
-
-| Indicador | Top 3 | Top 5 |
-|---|---:|---:|
-| Essenciais | 47,06% (8/17) | 58,82% (10/17) |
-| Essenciais + complementares | 38,10% (8/21) | 61,90% (13/21) |
-
-**Recall macro**
-
-| Indicador | Top 3 | Top 5 |
-|---|---:|---:|
-| Essenciais | 63,33% | 73,33% |
-| Essenciais + complementares | 51,33% | 74,86% |
-
-Neste conjunto, o Top 5 aumentou o Recall macro em 10,00 pontos percentuais para documentos essenciais e 23,52 pontos percentuais para o conjunto total. Isso indica maior cobertura neste experimento, mas não prova que Top 5 sempre produzirá respostas melhores. A qualidade da resposta e a latência também precisam ser avaliadas.
-
-#### 7.5.5. Comparação com a avaliação semântica inicial
-
-Os resultados totais permaneceram iguais porque a revisão não acrescentou nem removeu documentos do gabarito: apenas classificou os mesmos 21 itens como essenciais ou complementares.
-
-| Indicador global | Avaliação inicial | Matriz revisada — Recall total |
-|---|---:|---:|
-| Retriever Top 10 | 85,71% | 85,71% |
-| Reranker Top 3 | 38,10% | 38,10% |
-| Reranker Top 5 | 61,90% | 61,90% |
-
-A novidade é a análise separada dos documentos essenciais. A permanência do Recall total é esperada e não significa que a atualização do script deixou de funcionar.
-
-#### 7.5.6. Principais observações
-
-1. O Retriever não recuperou todos os documentos essenciais em todas as perguntas; a pergunta sobre despesas de viagem apresentou a principal falha.
-2. O Reranker somente reordena os candidatos recebidos. Não consegue recuperar documentos que ficaram fora do resultado inicial do Retriever.
-3. O Top 5 preservou mais documentos relevantes do que o Top 3 neste conjunto.
-4. A separação entre essenciais e complementares permite distinguir a recuperação do conteúdo indispensável da recuperação de informações adicionais.
-5. As métricas avaliam recuperação de documentos, não a correção ou a completude da resposta final do Generator.
-
-### 7.6. Revisão de `embeddings.py` e `ingest.py`
-
-Foi feita uma revisão dos arquivos enviados.
-
-**`embeddings.py`**
-- Carrega `SentenceTransformer` usando o modelo definido em `EMBEDDING_MODEL`.
-- Mantém o modelo carregado no módulo.
-- A função `generate_embeddings()` transforma uma lista de textos em vetores.
-- Utiliza `normalize_embeddings=True`.
-- Não acrescenta prefixos por conta própria: recebe os textos já preparados pelo módulo chamador.
-
-**`ingest.py`**
-- Localiza os arquivos TXT em `chunks`, lê e valida o conteúdo.
-- Usa o nome do arquivo como ID e grava `source` e `title` nos metadados.
-- Acrescenta `passage:` antes de gerar os embeddings dos documentos.
-- Armazena textos, vetores e metadados no ChromaDB, configurado com distância cosseno.
-- Utiliza `upsert()`, que insere novos IDs ou atualiza IDs existentes.
-
-Na implementação do Retriever documentada neste README, a pergunta recebe o prefixo `query:` antes da geração do embedding. Assim, os prefixos específicos do E5 são aplicados em pontos diferentes: `passage:` na ingestão e `query:` na consulta.
-
-**Pontos de atenção:** `upsert()` não remove automaticamente registros de arquivos que tenham sido excluídos da pasta `chunks`. Se o conteúdo dos arquivos mudar, a ingestão precisa ser executada novamente. A revisão desses dois arquivos, isoladamente, não demonstra que a preparação dos embeddings seja a causa da falha na pergunta abrangente.
-
-### 7.7. Próximo teste — diagnóstico de formulações do Retriever
-
-Foi preparado o teste isolado `tests/test_retrieval_diagnostico.py` para investigar por que a pergunta “Quais cuidados devo ter com as despesas da viagem?” não recuperou `004_passagens_aereas.txt`, `005_hospedagem.txt` e `009_comprovacao_das_despesas.txt` entre os dez primeiros.
-
-O teste compara quatro formulações:
-
-| Identificação | Pergunta |
-|---|---|
-| A — Original | Quais cuidados devo ter com as despesas da viagem? |
-| B — Categorias explícitas | Quais são as regras para passagens aéreas, hospedagem e comprovação de despesas? |
-| C — Regras e limites | Quais são os limites e as regras para gastos durante viagens corporativas? |
-| D — Ações concretas | Como devo comprar passagens, reservar hotéis e comprovar os gastos da viagem? |
-
-Também executa três consultas específicas de controle: uma sobre passagens aéreas, uma sobre hospedagem e uma sobre comprovantes de despesas.
-
-Para cada consulta, o script exibe os dez documentos recuperados, as distâncias e a posição dos documentos investigados. Na configuração atual do ChromaDB, distâncias cosseno menores indicam maior proximidade vetorial.
-
-Se um documento aparecer nas consultas específicas, mas não nas abrangentes, a amplitude ou a formulação da pergunta pode estar contribuindo para a falha. Se ele também não aparecer na consulta específica, será necessário investigar a indexação e a correspondência entre o conteúdo armazenado e os arquivos atuais.
-
-O diagnóstico é somente de leitura: não altera os modelos, os arquivos principais, o threshold nem os registros do ChromaDB.
-
-### 7.8. Próximas atividades e justificativas
-
-| Atividade | Por que será feita |
-|---|---|
-| Executar o diagnóstico de formulações | Verificar se a recuperação muda conforme a pergunta é formulada. |
-| Inspecionar documentos e metadados da coleção | Confirmar que o ChromaDB contém os textos e as origens esperados. |
-| Avaliar estratégias de recuperação | Considerar busca híbrida, expansão de consulta ou múltiplas consultas somente após observar os resultados. |
-| Investigar o Reranker | Verificar se documentos relevantes que chegam como candidatos são rebaixados. |
-| Calibrar o threshold | Usar perguntas respondíveis, parcialmente respondíveis e fora do escopo. |
-| Avaliar o Generator | Medir correção, cobertura e fidelidade das respostas às fontes. |
-| Medir latência | Separar os tempos de embedding, Retriever, Reranker, LangGraph e Gemini. |
-
-A sequência evita alterações prematuras: primeiro identificar a origem das falhas de recuperação; depois testar uma mudança de cada vez e comparar os resultados.
-
+O threshold `0.10` permanece experimental e deverá ser reavaliado com um conjunto mais amplo de perguntas respondíveis, parcialmente respondíveis e fora do escopo documental.
 
 ## 8. Arquitetura atual do LangGraph**
 
@@ -958,13 +687,18 @@ O diretório `database/chroma_db` é criado durante a execução da ingestão, c
 
 ```text
 tests/
-├── test_retrieval.py
-├── test_reranker.py
-├── test_reranker_semantic.py
-└── test_retrieval_diagnostico.py
+├── test_01_retrieval.py
+├── test_02_reranker.py
+├── test_03_reranker_semantic.py
+├── test_04_diagnostico_retriever.py
+├── test_05_multi_query_retrieval.py
+├── test_06_multi_query_reranker.py
+├── test_07_reranker_query_variations.py
+├── test_08_reranker_comprovacao.py
+└── test_09_embedding_comparison.py
 ```
 
-Os três primeiros scripts avaliam recuperação, reranking e cobertura semântica. O último é um diagnóstico exploratório e não altera o fluxo principal.
+Os scripts são organizados em ordem cronológica de experimentação. A metodologia, os resultados e o status de cada teste estão descritos em [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md). O teste 09 está em preparação e ainda não possui resultados comparativos.
 
 
 ## 10. Como executar
@@ -1012,13 +746,11 @@ A execução do fluxo utiliza a chave de API do Gemini configurada no ambiente. 
 ## 11. Próximas etapas
 
 
-- [ ] **Diagnóstico do Retriever:** executar `tests/test_retrieval_diagnostico.py` e comparar formulações abrangentes com consultas específicas.
-- [ ] **Inspeção da coleção:** confirmar se os documentos e metadados do ChromaDB correspondem aos arquivos atuais em `chunks`.
-- [ ] **Avaliação de estratégias de recuperação:** após o diagnóstico, considerar busca híbrida, expansão de consulta ou múltiplas consultas.
-- [ ] **Investigação do Reranker:** avaliar se documentos relevantes presentes entre os candidatos são rebaixados.
+- [ ] **Comparação de embeddings:** executar `tests/test_09_embedding_comparison.py` e analisar qualidade, dimensões e tempos dos modelos.
+- [ ] **Consolidação dos experimentos:** atualizar `DOCUMENTACAO_TESTES.md` com os resultados do teste 09 e dos próximos experimentos.
 - [ ] **Calibração do threshold:** usar exemplos respondíveis, parcialmente respondíveis e fora do escopo.
 - [ ] **Avaliação do Generator:** medir correção, cobertura e fidelidade das respostas às fontes.
-- [ ] **Medição de latência:** separar o tempo de embedding, Retriever, Reranker, LangGraph e Gemini.
+- [ ] **Medição de latência:** separar os tempos de embedding, Retriever, Reranker, LangGraph e Gemini.
 - [ ] **Interface web:** criar uma interface com Streamlit para permitir que o usuário envie perguntas pelo navegador e visualize as respostas e respectivas fontes.
 - [ ] **Melhoria da ingestão:** avaliar sincronização de documentos novos, alterados e removidos.
 - [ ] **Finalização:** revisar o código, documentar a instalação e execução completas e disponibilizar a versão final no GitHub.
