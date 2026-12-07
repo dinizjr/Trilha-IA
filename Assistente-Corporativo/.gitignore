@@ -25,6 +25,6 @@ Thumbs.db
 .env
 
 #Demais Arquivos
-.zip
+*.zip
 SupaBase.txt
 dependencias_antes_teste09.txt
