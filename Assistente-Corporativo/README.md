@@ -1235,3 +1235,5 @@ durante essa evolução.
 definidos; arquitetura inicial documentada; implementação ainda não
 iniciada. As escolhas de serviço e persistência deverão ser confirmadas
 por testes antes da publicação.
+
+
