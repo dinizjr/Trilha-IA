@@ -20,7 +20,6 @@ from FlagEmbedding import BGEM3FlagModel
 
 from src.config import CHUNKS_DIR
 
-
 # ============================================================
 # 1. MESMO CONJUNTO DE AVALIAÇÃO DO TESTE INICIAL
 # ============================================================

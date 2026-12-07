@@ -1,0 +1,18 @@
+
+# ============================================================
+# CONFIGURAÇÕES DO TEMA VISUAL DO STREAMLIT
+# ============================================================
+
+[theme] # Inicia a seção de configurações do tema visual da aplicação.
+
+base = "dark" # Define o modo escuro como tema padrão da aplicação.
+
+primaryColor = "#64748B" # Define a cor principal, utilizada em destaques e elementos interativos, como botões e seleções.
+
+backgroundColor = "#101114" # Define a cor de fundo principal da aplicação, utilizando um tom quase preto.
+
+secondaryBackgroundColor = "#202228" # Define a cor de fundo secundária, utilizada em elementos como barras laterais, caixas e outros componentes.
+
+textColor = "#E5E7EB" # Define a cor padrão dos textos, utilizando um cinza bem claro para garantir boa leitura no fundo escuro.
+
+font = "sans serif" # Define a família tipográfica padrão da aplicação, utilizando uma fonte sem serifa.

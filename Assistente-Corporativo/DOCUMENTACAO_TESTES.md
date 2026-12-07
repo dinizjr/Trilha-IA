@@ -1,328 +1,1169 @@
-# Documentação de testes — Assistente Corporativo RAG
+# Documentação de testes --- Assistente Corporativo RAG
 
-> Documento complementar ao [README principal](README.md). Aqui ficam registrados os experimentos, as métricas, os diagnósticos, os problemas técnicos e as decisões tomadas durante a avaliação do RAG.
+> Documento complementar ao [README principal](README.md). Aqui ficam
+> registrados os experimentos, as métricas, os diagnósticos, os
+> problemas técnicos e as decisões tomadas durante a avaliação do RAG.
 
 ## 1. Objetivo e escopo
 
-A Etapa 7 avalia o comportamento do sistema de recuperação aumentada por geração (RAG), considerando separadamente:
+A Etapa 7 avalia o comportamento do sistema de recuperação aumentada por
+geração (RAG), considerando separadamente:
 
-- recuperação semântica pelo Retriever;
-- reordenação dos candidatos pelo Reranker;
-- cobertura de perguntas que dependem de vários documentos;
-- comportamento do threshold utilizado no roteamento do LangGraph;
-- estratégias experimentais para ampliar e melhorar a recuperação;
-- comparação futura de modelos de embeddings;
-- estabilidade das dependências necessárias aos experimentos.
+-   recuperação semântica pelo Retriever;
+-   reordenação dos candidatos pelo Reranker;
+-   cobertura de perguntas que dependem de vários documentos;
+-   comportamento do threshold utilizado no roteamento do LangGraph;
+-   estratégias experimentais para ampliar e melhorar a recuperação;
+-   comparação de modelos de embeddings;
+-   estabilidade das dependências necessárias aos experimentos;
+-   registro da integração funcional da interface Streamlit com o fluxo
+    RAG.
 
-A base documental utilizada nos testes é composta por 15 arquivos TXT sobre a política de viagens e despesas corporativas. Os resultados são válidos para os conjuntos de perguntas e documentos definidos em cada experimento; não representam garantia de desempenho para qualquer pergunta.
+A base documental utilizada nos testes é composta por 15 arquivos TXT
+sobre a política de viagens e despesas corporativas. Os resultados são
+válidos para os conjuntos de perguntas e documentos definidos em cada
+experimento; não representam garantia de desempenho para qualquer
+pergunta.
 
 ## 2. Ambiente e componentes avaliados
 
-| Componente | Configuração utilizada |
-|---|---|
-| Embeddings inicial | `intfloat/multilingual-e5-small` — 384 dimensões |
-| Banco vetorial | ChromaDB persistente |
-| Métrica vetorial | Distância cosseno |
-| Reranker | `BAAI/bge-reranker-v2-m3` |
-| Arquitetura do Reranker | Cross-Encoder |
-| Threshold experimental | `0.10` |
-| Orquestração | LangGraph |
-| LLM | Google Gemini, conforme configuração do projeto |
+  ---------------------------------------------------------------------
+  Componente                         Configuração utilizada
+  ---------------------------------- ----------------------------------
+  Embeddings inicial                 `intfloat/multilingual-e5-small`
+                                     --- 384 dimensões
 
-O E5 utiliza os prefixos `passage:` para documentos indexados e `query:` para perguntas. Os scores do Cross-Encoder observados nos experimentos são saídas do modelo com função de ativação Sigmoid. Não devem ser interpretados como probabilidades calibradas.
+  Banco vetorial                     ChromaDB persistente
+
+  Métrica vetorial                   Distância cosseno
+
+  Reranker                           `BAAI/bge-reranker-v2-m3`
+
+  Arquitetura do Reranker            Cross-Encoder
+
+  Threshold experimental             `0.10`
+
+  Orquestração                       LangGraph
+
+  LLM                                Google Gemini, conforme
+                                     configuração do projeto
+                                     (`gemini-3.5-flash-lite`)
+
+  Interface                          Streamlit, com execução do fluxo
+                                     LangGraph a partir de `app.py`
+
+  Prompts                            Instruções centralizadas em
+                                     `src/prompts.py` por meio de
+                                     `build_prompt()`
+  ---------------------------------------------------------------------
+
+O E5 utiliza os prefixos `passage:` para documentos indexados e `query:`
+para perguntas. Os scores do Cross-Encoder observados nos experimentos
+são saídas do modelo com função de ativação Sigmoid. Não devem ser
+interpretados como probabilidades calibradas.
 
 ## 3. Organização dos scripts
 
 Os testes foram organizados cronologicamente em `tests/`:
 
-| Script | Finalidade |
-|---|---|
-| `test_01_retrieval.py` | Avaliação inicial da recuperação semântica |
-| `test_02_reranker.py` | Avaliação do Reranker em perguntas diretas |
-| `test_03_reranker_semantic.py` | Avaliação semântica com múltiplos documentos relevantes |
-| `test_04_diagnostico_retriever.py` | Diagnóstico de formulações abrangentes e específicas |
-| `test_05_multi_query_retrieval.py` | Avaliação de recuperação com múltiplas consultas |
-| `test_06_multi_query_reranker.py` | Comparação do reranking com pergunta original e subconsultas |
-| `test_07_reranker_query_variations.py` | Comparação de formulações alternativas para o Reranker |
-| `test_08_reranker_comprovacao.py` | Experimento focado na recuperação e ordenação do documento de comprovação |
-| `test_09_embedding_comparison.py` | Comparação planejada entre modelos de embeddings; ainda sem resultados finais |
+  -------------------------------------------------------------------------
+  Script                                   Finalidade
+  ---------------------------------------- --------------------------------
+  `test_01_retrieval.py`                   Avaliação inicial da recuperação
+                                           semântica
+
+  `test_02_reranker.py`                    Avaliação do Reranker em
+                                           perguntas diretas
+
+  `test_03_reranker_semantic.py`           Avaliação semântica com
+                                           múltiplos documentos relevantes
+
+  `test_04_diagnostico_retriever.py`       Diagnóstico de formulações
+                                           abrangentes e específicas
+
+  `test_05_multi_query_retrieval.py`       Avaliação de recuperação com
+                                           múltiplas consultas
+
+  `test_06_multi_query_reranker.py`        Comparação do reranking com
+                                           pergunta original e subconsultas
+
+  `test_07_reranker_query_variations.py`   Comparação de formulações
+                                           alternativas para o Reranker
+
+  `test_08_reranker_comprovacao.py`        Experimento focado na
+                                           recuperação e ordenação do
+                                           documento de comprovação
+
+  `test_09_embedding_comparison.py`        Comparação entre modelos de
+                                           embeddings; resultados
+                                           registrados na seção 8
+
+  `test_10_generator_evaluation.py`        Avaliação do Generator com Top 3
+                                           e Top 5
+  -------------------------------------------------------------------------
 
 ## 4. Testes iniciais
 
-### 4.1. Teste 01 — Retriever
+### 4.1. Teste 01 --- Retriever
 
-Foi utilizado um conjunto de 15 perguntas, cada uma associada a um documento esperado. O Retriever consultou os dez documentos mais próximos (`top_k=10`).
+Foi utilizado um conjunto de 15 perguntas, cada uma associada a um
+documento esperado. O Retriever consultou os dez documentos mais
+próximos (`top_k=10`).
 
-| Indicador | Resultado |
-|---|---:|
-| Total de perguntas | 15 |
-| Documentos esperados encontrados entre os 10 resultados | 15 |
-| Documentos esperados não encontrados | 0 |
-| Recall@10 | **100%** |
+  Indicador                                                   Resultado
+  --------------------------------------------------------- -----------
+  Total de perguntas                                                 15
+  Documentos esperados encontrados entre os 10 resultados            15
+  Documentos esperados não encontrados                                0
+  Recall@10                                                    **100%**
 
-O resultado mostra que, nesse conjunto inicial, o Retriever incluiu o documento esperado entre os dez resultados para todas as perguntas. A posição variou; por exemplo, `015_responsabilidades_do_colaborador.txt` apareceu na quarta posição.
+O resultado mostra que, nesse conjunto inicial, o Retriever incluiu o
+documento esperado entre os dez resultados para todas as perguntas. A
+posição variou; por exemplo, `015_responsabilidades_do_colaborador.txt`
+apareceu na quarta posição.
 
-**Limitação:** o resultado de 100% vale apenas para as 15 perguntas utilizadas.
+**Limitação:** o resultado de 100% vale apenas para as 15 perguntas
+utilizadas.
 
-### 4.2. Teste 02 — Reranker
+### 4.2. Teste 02 --- Reranker
 
-O mesmo conjunto de 15 perguntas foi utilizado. Para cada pergunta, o Retriever retornou até dez candidatos e o Reranker selecionou os três primeiros.
+O mesmo conjunto de 15 perguntas foi utilizado. Para cada pergunta, o
+Retriever retornou até dez candidatos e o Reranker selecionou os três
+primeiros.
 
-| Indicador | Resultado |
-|---|---:|
-| Total de perguntas | 15 |
-| Documento esperado no Top 3 | 14 |
-| Documento esperado fora do Top 3 | 1 |
-| Hit Rate@3 | **93,33%** |
-| MRR@3 | **0,9000** |
+  Indicador                             Resultado
+  ---------------------------------- ------------
+  Total de perguntas                           15
+  Documento esperado no Top 3                  14
+  Documento esperado fora do Top 3              1
+  Hit Rate@3                           **93,33%**
+  MRR@3                                **0,9000**
 
-Distribuição observada: 13 documentos esperados em primeiro lugar, um em segundo e um fora do Top 3.
+Distribuição observada: 13 documentos esperados em primeiro lugar, um em
+segundo e um fora do Top 3.
 
-A falha ocorreu na pergunta “Quais são as obrigações do colaborador durante uma viagem?”. O documento `015_responsabilidades_do_colaborador.txt` havia aparecido em quarto lugar no Retriever, mas não permaneceu no Top 3 após o reranking. Os três primeiros foram:
+A falha ocorreu na pergunta "Quais são as obrigações do colaborador
+durante uma viagem?". O documento
+`015_responsabilidades_do_colaborador.txt` havia aparecido em quarto
+lugar no Retriever, mas não permaneceu no Top 3 após o reranking. Os
+três primeiros foram:
 
-| Documento | Score |
-|---|---:|
-| `010_prazo_para_prestacao_de_contas.txt` | 0,8613 |
-| `001_objetivo_e_abrangencia.txt` | 0,7949 |
-| `012_adiantamento_de_despesas.txt` | 0,7668 |
+  Documento                                     Score
+  ------------------------------------------ --------
+  `010_prazo_para_prestacao_de_contas.txt`     0,8613
+  `001_objetivo_e_abrangencia.txt`             0,7949
+  `012_adiantamento_de_despesas.txt`           0,7668
 
-O caso demonstrou que o Retriever pode recuperar o documento correto, mas o Reranker pode deixá-lo fora do contexto final quando há limite de seleção.
+O caso demonstrou que o Retriever pode recuperar o documento correto,
+mas o Reranker pode deixá-lo fora do contexto final quando há limite de
+seleção.
 
-### 4.3. Teste 03 — Avaliação semântica com múltiplos documentos
+### 4.3. Teste 03 --- Avaliação semântica com múltiplos documentos
 
-Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta, foi definida uma lista de documentos essenciais e complementares.
+Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta,
+foi definida uma lista de documentos essenciais e complementares.
 
 #### Matriz de relevância
 
-| Pergunta | Documentos essenciais | Documentos complementares |
-|---|---|---|
-| Como evitar problemas para receber meu reembolso? | 008, 009, 010, 011 | 015 |
-| Quais regras devo observar antes de viajar? | 002, 003 | 001, 012 |
-| Como funciona uma viagem de emergência? | 002, 003, 014 | Nenhum |
-| Quais cuidados devo ter com as despesas da viagem? | 004, 005, 006, 007, 008, 009 | 015 |
-| O que preciso fazer quando sobra dinheiro do adiantamento? | 012, 013 | Nenhum |
-| **Total de associações** | **17** | **4** |
+  -----------------------------------------------------------------------
+  Pergunta                Documentos essenciais   Documentos
+                                                  complementares
+  ----------------------- ----------------------- -----------------------
+  Como evitar problemas   008, 009, 010, 011      015
+  para receber meu                                
+  reembolso?                                      
 
-#### Resultados do Retriever — Top 10
+  Quais regras devo       002, 003                001, 012
+  observar antes de                               
+  viajar?                                         
 
-| Categoria | Encontrados | Esperados | Recall global |
-|---|---:|---:|---:|
-| Essenciais | 14 | 17 | 82,35% |
-| Essenciais + complementares | 18 | 21 | 85,71% |
+  Como funciona uma       002, 003, 014           Nenhum
+  viagem de emergência?                           
 
-O Recall macro foi de 90,00% para documentos essenciais e 91,43% para o conjunto total.
+  Quais cuidados devo ter 004, 005, 006, 007,     015
+  com as despesas da      008, 009                
+  viagem?                                         
 
-Na pergunta sobre cuidados com despesas da viagem, o Retriever encontrou somente três dos seis documentos essenciais entre os dez primeiros. `004_passagens_aereas.txt`, `005_hospedagem.txt` e `009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
+  O que preciso fazer     012, 013                Nenhum
+  quando sobra dinheiro                           
+  do adiantamento?                                
 
-#### Resultados do Reranker — Top 3 e Top 5
+  **Total de              **17**                  **4**
+  associações**                                   
+  -----------------------------------------------------------------------
+
+#### Resultados do Retriever --- Top 10
+
+  Categoria                       Encontrados   Esperados   Recall global
+  ----------------------------- ------------- ----------- ---------------
+  Essenciais                               14          17          82,35%
+  Essenciais + complementares              18          21          85,71%
+
+O Recall macro foi de 90,00% para documentos essenciais e 91,43% para o
+conjunto total.
+
+Na pergunta sobre cuidados com despesas da viagem, o Retriever encontrou
+somente três dos seis documentos essenciais entre os dez primeiros.
+`004_passagens_aereas.txt`, `005_hospedagem.txt` e
+`009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
+
+#### Resultados do Reranker --- Top 3 e Top 5
 
 **Recall global**
 
-| Categoria | Top 3 | Top 5 |
-|---|---:|---:|
-| Essenciais | 47,06% (8/17) | 58,82% (10/17) |
-| Essenciais + complementares | 38,10% (8/21) | 61,90% (13/21) |
+  Categoria                               Top 3            Top 5
+  ----------------------------- --------------- ----------------
+  Essenciais                      47,06% (8/17)   58,82% (10/17)
+  Essenciais + complementares     38,10% (8/21)   61,90% (13/21)
 
 **Recall macro**
 
-| Categoria | Top 3 | Top 5 |
-|---|---:|---:|
-| Essenciais | 63,33% | 73,33% |
-| Essenciais + complementares | 51,33% | 74,86% |
+  Categoria                        Top 3    Top 5
+  ----------------------------- -------- --------
+  Essenciais                      63,33%   73,33%
+  Essenciais + complementares     51,33%   74,86%
 
-Neste conjunto, Top 5 aumentou o Recall macro em 10 pontos percentuais para documentos essenciais e 23,52 pontos percentuais para o conjunto total. Isso indica maior cobertura neste experimento, mas não prova que Top 5 sempre produzirá respostas melhores. A qualidade da resposta e a latência também precisam ser avaliadas.
+Neste conjunto, Top 5 aumentou o Recall macro em 10 pontos percentuais
+para documentos essenciais e 23,52 pontos percentuais para o conjunto
+total. Isso indica maior cobertura neste experimento, mas não prova que
+Top 5 sempre produzirá respostas melhores. A qualidade da resposta e a
+latência também precisam ser avaliadas.
 
 ## 5. Diagnóstico do Retriever e dos documentos
 
-### 5.1. Teste 04 — Formulações abrangentes e específicas
+### 5.1. Teste 04 --- Formulações abrangentes e específicas
 
-O diagnóstico comparou perguntas abrangentes com consultas específicas para investigar a ausência de determinados documentos nos resultados. Os documentos `004_passagens_aereas.txt`, `005_hospedagem.txt` e `009_comprovacao_das_despesas.txt` puderam ser recuperados por consultas específicas.
+O diagnóstico comparou perguntas abrangentes com consultas específicas
+para investigar a ausência de determinados documentos nos resultados. Os
+documentos `004_passagens_aereas.txt`, `005_hospedagem.txt` e
+`009_comprovacao_das_despesas.txt` puderam ser recuperados por consultas
+específicas.
 
-Isso é evidência de que os documentos estavam disponíveis para recuperação na coleção e de que a formulação da consulta influencia os resultados. Não prova, isoladamente, uma causa interna única para a falha nas perguntas abrangentes.
+Isso é evidência de que os documentos estavam disponíveis para
+recuperação na coleção e de que a formulação da consulta influencia os
+resultados. Não prova, isoladamente, uma causa interna única para a
+falha nas perguntas abrangentes.
 
 ### 5.2. Revisão de `embeddings.py` e `ingest.py`
 
 A revisão dos arquivos indicou:
 
-**`embeddings.py`**
-- carrega `SentenceTransformer` usando o modelo definido em `EMBEDDING_MODEL`;
-- mantém o modelo carregado no módulo;
-- `generate_embeddings()` transforma uma lista de textos em vetores;
-- utiliza `normalize_embeddings=True`;
-- não acrescenta prefixos por conta própria.
+**`embeddings.py`** - carrega `SentenceTransformer` usando o modelo
+definido em `EMBEDDING_MODEL`; - mantém o modelo carregado no módulo; -
+`generate_embeddings()` transforma uma lista de textos em vetores; -
+utiliza `normalize_embeddings=True`; - não acrescenta prefixos por conta
+própria.
 
-**`ingest.py`**
-- localiza e lê os arquivos TXT em `chunks`;
-- utiliza o nome do arquivo como ID e grava `source` e `title` nos metadados;
-- acrescenta `passage:` antes de gerar os embeddings;
-- armazena textos, vetores e metadados no ChromaDB com distância cosseno;
-- utiliza `upsert()` para inserir novos IDs ou atualizar IDs existentes.
+**`ingest.py`** - localiza e lê os arquivos TXT em `chunks`; - utiliza o
+nome do arquivo como ID e grava `source` e `title` nos metadados; -
+acrescenta `passage:` antes de gerar os embeddings; - armazena textos,
+vetores e metadados no ChromaDB com distância cosseno; - utiliza
+`upsert()` para inserir novos IDs ou atualizar IDs existentes.
 
-O Retriever acrescenta `query:` à pergunta. Assim, os prefixos do E5 são aplicados em pontos diferentes. `upsert()` não remove automaticamente registros de arquivos excluídos da pasta; essa sincronização deverá ser tratada em uma evolução futura.
+O Retriever acrescenta `query:` à pergunta. Assim, os prefixos do E5 são
+aplicados em pontos diferentes. `upsert()` não remove automaticamente
+registros de arquivos excluídos da pasta; essa sincronização deverá ser
+tratada em uma evolução futura.
 
-A revisão isolada desses arquivos não demonstrou que a preparação dos embeddings seja a causa da falha nas perguntas abrangentes.
+A revisão isolada desses arquivos não demonstrou que a preparação dos
+embeddings seja a causa da falha nas perguntas abrangentes.
 
 ## 6. Experimentos com Multi-Query e Reranker
 
-### 6.1. Teste 05 — Multi-Query Retrieval
+### 6.1. Teste 05 --- Multi-Query Retrieval
 
-Foi avaliada a utilização de três consultas pré-definidas para decompor uma pergunta composta sobre despesas de viagem. A união dos resultados produziu 13 documentos únicos.
+Foi avaliada a utilização de três consultas pré-definidas para decompor
+uma pergunta composta sobre despesas de viagem. A união dos resultados
+produziu 13 documentos únicos.
 
-Na primeira execução, o cálculo de recall indicou zero documentos encontrados, mas foi identificado um problema no próprio script de avaliação: havia divergência entre os nomes/IDs esperados e os utilizados na associação do gabarito. Portanto, aquele resultado inicial de 0/6 não deve ser interpretado como desempenho real da estratégia.
+Na primeira execução, o cálculo de recall indicou zero documentos
+encontrados, mas foi identificado um problema no próprio script de
+avaliação: havia divergência entre os nomes/IDs esperados e os
+utilizados na associação do gabarito. Portanto, aquele resultado inicial
+de 0/6 não deve ser interpretado como desempenho real da estratégia.
 
-### 6.2. Teste 06 — Multi-Query com Reranker
+### 6.2. Teste 06 --- Multi-Query com Reranker
 
-A comparação foi realizada sobre a pergunta composta relacionada a despesas de viagem, cujo gabarito continha seis documentos essenciais.
+A comparação foi realizada sobre a pergunta composta relacionada a
+despesas de viagem, cujo gabarito continha seis documentos essenciais.
 
-| Estratégia | Recall dos essenciais no Top 10 | Cobertura dos 6 essenciais |
-|---|---:|---:|
-| Busca única + Reranker | 3/6 | — |
-| Multi-Query + Reranker usando a pergunta original | 4/6 | 6/6 no Top 13 |
-| Multi-Query com agregação do maior score das subconsultas | 4/6 | 6/6 no Top 13 |
+  ---------------------------------------------------------------------
+  Estratégia          Recall dos essenciais no          Cobertura dos 6
+                                        Top 10               essenciais
+  ------------------- ------------------------ ------------------------
+  Busca única +                            3/6                      ---
+  Reranker                                     
 
-A agregação do maior score por documento melhorou a cobertura no Top 3 e Top 5 em relação à ordenação pela pergunta original, mas não alterou o resultado no Top 10:
+  Multi-Query +                            4/6            6/6 no Top 13
+  Reranker usando a                            
+  pergunta original                            
 
-| Método de ordenação | Top 3 | Top 5 | Top 10 | Top 13 |
-|---|---:|---:|---:|---:|
-| Pergunta original | 0/6 | 1/6 | 4/6 | 6/6 |
-| Maior score entre subconsultas | 2/6 | 3/6 | 4/6 | 6/6 |
+  Multi-Query com                          4/6            6/6 no Top 13
+  agregação do maior                           
+  score das                                    
+  subconsultas                                 
+  ---------------------------------------------------------------------
 
-Uma distinção importante: na estratégia em que o Reranker recebe a pergunta original, ele ordena os candidatos com base nessa pergunta, mesmo que os candidatos tenham sido reunidos por subconsultas. No experimento com agregação, cada subconsulta foi avaliada e os maiores scores por documento foram utilizados na ordenação final.
+A agregação do maior score por documento melhorou a cobertura no Top 3 e
+Top 5 em relação à ordenação pela pergunta original, mas não alterou o
+resultado no Top 10:
+
+  Método de ordenação                Top 3   Top 5   Top 10   Top 13
+  -------------------------------- ------- ------- -------- --------
+  Pergunta original                    0/6     1/6      4/6      6/6
+  Maior score entre subconsultas       2/6     3/6      4/6      6/6
+
+Uma distinção importante: na estratégia em que o Reranker recebe a
+pergunta original, ele ordena os candidatos com base nessa pergunta,
+mesmo que os candidatos tenham sido reunidos por subconsultas. No
+experimento com agregação, cada subconsulta foi avaliada e os maiores
+scores por documento foram utilizados na ordenação final.
 
 ### 6.3. Observação sobre subconsultas
 
-As subconsultas ajudam a separar intenções distintas. Em um dos experimentos, os resultados mais relevantes por subconsulta foram:
+As subconsultas ajudam a separar intenções distintas. Em um dos
+experimentos, os resultados mais relevantes por subconsulta foram:
 
-- Subconsulta sobre passagens e hospedagem: `004_passagens_aereas.txt` ficou em primeiro (score 0,6771) e `005_hospedagem.txt` em terceiro (0,1135).
-- Subconsulta sobre alimentação, transporte e despesas não reembolsáveis: `006_alimentacao.txt` ficou em primeiro (0,9704) e `008_despesas_nao_reembolsaveis.txt` em segundo (0,7418).
-- Subconsulta sobre documentos, comprovantes e prestação de contas: `010_prazo_para_prestacao_de_contas.txt` ficou em primeiro (0,7438) e `009_comprovacao_das_despesas.txt` em quinto (0,0752).
+-   Subconsulta sobre passagens e hospedagem: `004_passagens_aereas.txt`
+    ficou em primeiro (score 0,6771) e `005_hospedagem.txt` em terceiro
+    (0,1135).
+-   Subconsulta sobre alimentação, transporte e despesas não
+    reembolsáveis: `006_alimentacao.txt` ficou em primeiro (0,9704) e
+    `008_despesas_nao_reembolsaveis.txt` em segundo (0,7418).
+-   Subconsulta sobre documentos, comprovantes e prestação de contas:
+    `010_prazo_para_prestacao_de_contas.txt` ficou em primeiro (0,7438)
+    e `009_comprovacao_das_despesas.txt` em quinto (0,0752).
 
-A agregação simples pelo maior score apresentou melhora no Top 3 e Top 5 nesse conjunto, mas ainda não resolveu toda a cobertura.
+A agregação simples pelo maior score apresentou melhora no Top 3 e Top 5
+nesse conjunto, mas ainda não resolveu toda a cobertura.
 
 ## 7. Variações de formulação do Reranker
 
-### 7.1. Teste 07 — Variações para comprovação de despesas
+### 7.1. Teste 07 --- Variações para comprovação de despesas
 
-Foi investigado o comportamento do documento `009_comprovacao_das_despesas.txt` usando o mesmo conjunto de 13 candidatos e diferentes formulações.
+Foi investigado o comportamento do documento
+`009_comprovacao_das_despesas.txt` usando o mesmo conjunto de 13
+candidatos e diferentes formulações.
 
-| Formulação | Posição do documento 009 | Score | Recall@5 do gabarito de seis documentos |
-|---|---:|---:|---:|
-| “Quais documentos e comprovantes são necessários para prestar contas das despesas de uma viagem corporativa?” | 5º | 0,0752 | 1/6 (16,67%) |
-| “Quais notas fiscais, recibos e comprovantes devem ser apresentados para solicitar reembolso?” | 1º | 0,9918 | 3/6 (50%) |
-| “Como comprovar os gastos realizados durante uma viagem corporativa?” | 8º | 0,0157 | 1/6 |
-| “Quais são os procedimentos e documentos exigidos para a prestação de contas de uma viagem?” | 8º | 0,0070 | 0/6 |
+  ---------------------------------------------------------------------
+  Formulação             Posição do             Score       Recall@5 do
+                      documento 009                    gabarito de seis
+                                                             documentos
+  --------------- ----------------- ----------------- -----------------
+  "Quais                         5º            0,0752      1/6 (16,67%)
+  documentos e                                        
+  comprovantes                                        
+  são necessários                                     
+  para prestar                                        
+  contas das                                          
+  despesas de uma                                     
+  viagem                                              
+  corporativa?"                                       
 
-A formulação com os termos “notas fiscais”, “recibos”, “comprovantes” e “solicitar reembolso” melhorou significativamente a posição do documento nesse experimento.
+  "Quais notas                   1º            0,9918         3/6 (50%)
+  fiscais,                                            
+  recibos e                                           
+  comprovantes                                        
+  devem ser                                           
+  apresentados                                        
+  para solicitar                                      
+  reembolso?"                                         
+
+  "Como comprovar                8º            0,0157               1/6
+  os gastos                                           
+  realizados                                          
+  durante uma                                         
+  viagem                                              
+  corporativa?"                                       
+
+  "Quais são os                  8º            0,0070               0/6
+  procedimentos e                                     
+  documentos                                          
+  exigidos para a                                     
+  prestação de                                        
+  contas de uma                                       
+  viagem?"                                            
+  ---------------------------------------------------------------------
+
+A formulação com os termos "notas fiscais", "recibos", "comprovantes" e
+"solicitar reembolso" melhorou significativamente a posição do documento
+nesse experimento.
 
 ### 7.2. Análise do conteúdo documental
 
-A leitura dos documentos relacionados mostrou sobreposição de vocabulário e de assuntos:
+A leitura dos documentos relacionados mostrou sobreposição de
+vocabulário e de assuntos:
 
-- `009_comprovacao_das_despesas.txt`: exige nota fiscal ou recibo válido, identificação do estabelecimento, data e valor; comprovantes ilegíveis ou incompletos podem ser rejeitados.
-- `008_despesas_nao_reembolsaveis.txt`: descreve despesas pessoais e outros gastos não reembolsáveis, incluindo despesas sem comprovação documental.
-- `007_transporte_terrestre.txt`: trata de modalidades de transporte, autorização e valores por quilômetro.
-- `010_prazo_para_prestacao_de_contas.txt`: estabelece o prazo de até cinco dias úteis após o retorno e a organização dos comprovantes e gastos por categoria.
+-   `009_comprovacao_das_despesas.txt`: exige nota fiscal ou recibo
+    válido, identificação do estabelecimento, data e valor; comprovantes
+    ilegíveis ou incompletos podem ser rejeitados.
+-   `008_despesas_nao_reembolsaveis.txt`: descreve despesas pessoais e
+    outros gastos não reembolsáveis, incluindo despesas sem comprovação
+    documental.
+-   `007_transporte_terrestre.txt`: trata de modalidades de transporte,
+    autorização e valores por quilômetro.
+-   `010_prazo_para_prestacao_de_contas.txt`: estabelece o prazo de até
+    cinco dias úteis após o retorno e a organização dos comprovantes e
+    gastos por categoria.
 
-A hipótese levantada é que o vocabulário da pergunta e a sobreposição entre documentos influenciam a pontuação e a ordenação. Os resultados não justificam, por si só, alterar os arquivos-fonte ou os modelos.
+A hipótese levantada é que o vocabulário da pergunta e a sobreposição
+entre documentos influenciam a pontuação e a ordenação. Os resultados
+não justificam, por si só, alterar os arquivos-fonte ou os modelos.
 
-### 7.3. Teste 08 — Comprovação
+### 7.3. Teste 08 --- Comprovação
 
-Foi criado um experimento específico para aprofundar a análise da recuperação e do reranking relacionados à comprovação de despesas. Os detalhes executáveis e os resultados adicionais devem ser acrescentados a esta seção conforme a execução e validação do script `test_08_reranker_comprovacao.py` forem concluídas.
+O experimento utilizou Multi-Query para reunir candidatos antes de
+comparar quatro formulações da pergunta. A união das três consultas
+produziu 13 documentos únicos, incluindo os seis documentos definidos
+como essenciais para o cenário.
 
-## 8. Comparação de modelos de embeddings — Teste 09
+**Resultados do Reranker:**
+
+  --------------------------------------------------------------------------------------
+  Formulação      Posição do     Score do   Recall@3   Recall@5    Recall@10   Recall@13
+                   documento    documento                                    
+                         009          009                                    
+  -------------- ----------- ------------ ---------- ---------- ------------ -----------
+  Original ---            5º       0,0752        0/6        1/6    3/6 (50%)         6/6
+  documentos e                                         (16,67%)              
+  comprovantes                                                               
+  para prestar                                                               
+  contas                                                                     
+
+  Alternativa 1       **1º**   **0,9918**        2/6      **3/6        **5/6         6/6
+  --- notas                                 (33,33%)    (50%)**   (83,33%)** 
+  fiscais,                                                                   
+  recibos e                                                                  
+  comprovantes                                                               
+  para solicitar                                                             
+  reembolso                                                                  
+
+  Alternativa 2           8º       0,0157        0/6        1/6    3/6 (50%)         6/6
+  --- comprovar                                        (16,67%)              
+  os gastos da                                                               
+  viagem                                                                     
+
+  Alternativa 3           8º       0,0070        0/6        0/6    3/6 (50%)         6/6
+  --------------------------------------------------------------------------------------
+
+procedimentos e\
+documentos para\
+prestação de\
+contas\
+---------------------------------------------------------------------------------------
+
+A Alternativa 1 apresentou o melhor resultado. O documento
+`009_comprovacao_das_despesas` passou para a primeira posição, e a
+cobertura dos seis documentos essenciais chegou a 5/6 no Top 10. As
+demais formulações deixaram o documento 009 em oitavo lugar.
+
+**Interpretação:** neste experimento, os termos "notas fiscais",
+"recibos", "comprovantes" e "solicitar reembolso" aproximaram a consulta
+do vocabulário do documento 009. O resultado reforça que a formulação
+influencia a ordenação do Cross-Encoder. O Recall@5 considera o conjunto
+completo de seis documentos essenciais, não apenas o documento 009.
+
+O teste foi executado com:
+
+``` powershell
+python -m tests.test_08_reranker_comprovacao
+```
+
+A execução foi concluída sem necessidade de inserir ajustes manuais de
+`sys.path` no script. O aviso de requisições não autenticadas ao Hugging
+Face apareceu durante o carregamento, mas não impediu o experimento.
+
+## 8. Comparação de modelos de embeddings --- Teste 09
 
 ### 8.1. Objetivo
 
-Comparar três modelos mantendo os mesmos 15 documentos e o mesmo conjunto inicial de 15 perguntas, utilizando coleções separadas para evitar mistura entre vetores de modelos diferentes.
+Comparar três modelos mantendo os mesmos 15 documentos e o mesmo
+conjunto inicial de 15 perguntas, utilizando coleções separadas para
+evitar mistura entre vetores de modelos diferentes.
 
-| Modelo | Dimensão esperada | Prefixos |
-|---|---:|---|
-| `intfloat/multilingual-e5-small` | 384 | `passage:` e `query:` |
-| `intfloat/multilingual-e5-base` | 768 | `passage:` e `query:` |
-| `BAAI/bge-m3` | 1024 | Sem os prefixos E5 |
+  Modelo                               Dimensão esperada Prefixos
+  ---------------------------------- ------------------- -----------------------
+  `intfloat/multilingual-e5-small`                   384 `passage:` e `query:`
+  `intfloat/multilingual-e5-base`                    768 `passage:` e `query:`
+  `BAAI/bge-m3`                                     1024 Sem os prefixos E5
 
-As métricas planejadas são Recall@5, Recall@10, MRR@10 e tempos de carregamento, indexação e consulta. O teste utiliza coleções em memória para manter o experimento isolado da coleção persistente utilizada pelo projeto.
+As métricas planejadas são Recall@5, Recall@10, MRR@10 e tempos de
+carregamento, indexação e consulta. O teste utiliza coleções em memória
+para manter o experimento isolado da coleção persistente utilizada pelo
+projeto.
 
 ### 8.2. Dependência do BGE-M3 e solução do problema de importação
 
-Para utilizar o BGE-M3 no experimento, foi instalada a biblioteca `FlagEmbedding 1.4.2`. A instalação inicial apresentou o seguinte erro ao importar `BGEM3FlagModel`:
+Para utilizar o BGE-M3 no experimento, foi instalada a biblioteca
+`FlagEmbedding 1.4.2`. A instalação inicial apresentou o seguinte erro
+ao importar `BGEM3FlagModel`:
 
-```text
+``` text
 ModuleNotFoundError: No module named 'transformers.modeling_attn_mask_utils'
 ```
 
-A investigação foi conduzida sem alterar os módulos principais do projeto:
+A investigação foi conduzida sem alterar os módulos principais do
+projeto:
 
-1. `pip show FlagEmbedding` confirmou a versão 1.4.2 e sua instalação dentro do ambiente virtual `.venv` do projeto.
-2. A consulta à versão e ao caminho do Transformers confirmou que o Python estava carregando `transformers 5.24.0` da própria `.venv`.
-3. A verificação dos módulos mostrou que `transformers.modeling_attn_mask_utils` não estava disponível, enquanto `transformers.masking_utils` estava presente.
-4. A busca textual nos arquivos instalados do FlagEmbedding localizou referências a `modeling_attn_mask_utils` em módulos de reranking decoder-only, incluindo arquivos do MiniCPM e Gemma.
-5. Mesmo uma tentativa de importação direta de `BGEM3FlagModel` passou primeiro pelo `FlagEmbedding/__init__.py`, que carregou módulos de reranking e reproduziu o erro.
+1.  `pip show FlagEmbedding` confirmou a versão 1.4.2 e sua instalação
+    dentro do ambiente virtual `.venv` do projeto.
+2.  A consulta à versão e ao caminho do Transformers confirmou que o
+    Python estava carregando `transformers 5.24.0` da própria `.venv`.
+3.  A verificação dos módulos mostrou que
+    `transformers.modeling_attn_mask_utils` não estava disponível,
+    enquanto `transformers.masking_utils` estava presente.
+4.  A busca textual nos arquivos instalados do FlagEmbedding localizou
+    referências a `modeling_attn_mask_utils` em módulos de reranking
+    decoder-only, incluindo arquivos do MiniCPM e Gemma.
+5.  Mesmo uma tentativa de importação direta de `BGEM3FlagModel` passou
+    primeiro pelo `FlagEmbedding/__init__.py`, que carregou módulos de
+    reranking e reproduziu o erro.
 
-A solução adotada foi atualizar pontualmente o Transformers, sem fazer downgrade para a versão 4 e sem criar outro ambiente virtual:
+A solução adotada foi atualizar pontualmente o Transformers, sem fazer
+downgrade para a versão 4 e sem criar outro ambiente virtual:
 
-```powershell
+``` powershell
 pip install transformers==5.24.1
 ```
 
 Após a atualização, os testes abaixo foram executados com sucesso:
 
-```powershell
+``` powershell
 python -c "import transformers; print(transformers.__version__); import transformers.modeling_attn_mask_utils; print('Módulo restaurado OK')"
 ```
 
 Saída observada: versão `5.24.1` e mensagem `Módulo restaurado OK`.
 
-```powershell
+``` powershell
 python -c "from FlagEmbedding import BGEM3FlagModel; print('BGE-M3 importado com sucesso!')"
 ```
 
 Saída observada: `BGE-M3 importado com sucesso!`.
 
-Também foram validadas as dependências e a biblioteca utilizada pelos modelos E5 e pelo Reranker:
+Também foram validadas as dependências e a biblioteca utilizada pelos
+modelos E5 e pelo Reranker:
 
-```powershell
+``` powershell
 pip check
 ```
 
 Saída: `No broken requirements found.`
 
-```powershell
+``` powershell
 python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; print('SentenceTransformers OK')"
 ```
 
 Saída: `SentenceTransformers OK`.
 
-**Conclusão técnica:** a atualização para Transformers 5.24.1 resolveu o erro de importação do FlagEmbedding no ambiente testado, e as verificações realizadas não apontaram conflitos de dependências. A comparação de desempenho dos três embeddings ainda precisa ser executada; a importação bem-sucedida não representa resultado de qualidade ou velocidade do BGE-M3.
+**Conclusão técnica:** a atualização para Transformers 5.24.1 resolveu o
+erro de importação do FlagEmbedding no ambiente testado, e as
+verificações realizadas não apontaram conflitos de dependências. A
+comparação de desempenho dos três embeddings ainda precisa ser
+executada; a importação bem-sucedida não representa resultado de
+qualidade ou velocidade do BGE-M3.
 
-### 8.3. Status do teste 09
+### 8.3. Resultados do teste 09
 
-**Status: em preparação.**
+O experimento foi executado com os mesmos 15 documentos e 15 perguntas
+para os três modelos. Cada modelo foi avaliado em uma coleção temporária
+independente (`EphemeralClient`), sem alterar o banco vetorial
+persistente do projeto.
 
-O ambiente está validado para iniciar a comparação. Ainda não foram registrados resultados de Recall, MRR ou latência para os três modelos. Os resultados deverão ser acrescentados após a execução do script `tests/test_09_embedding_comparison.py`.
+**Resultados consolidados da execução:**
 
-## 9. Conclusões gerais até o momento
+  -------------------------------------------------------------------------------------------------
+  Modelo                      Dimensões   Recall@5   Recall@10       MRR@10  Geração dos   Consulta
+                                                                            embeddings /      média
+                                                                               indexação 
+  ------------------------- ----------- ---------- ----------- ------------ ------------ ----------
+  `multilingual-e5-small`           384       100%        100%       0,8500       0,60 s   **0,0581
+                                                                                                s**
 
-Os experimentos realizados até aqui permitem registrar as seguintes observações:
+  `multilingual-e5-base`            768       100%        100%       0,9133       3,44 s   0,1920 s
 
-1. O Retriever teve resultado inicial de 100% de Recall@10 em 15 perguntas diretas, mas a avaliação semântica mult documento revelou falhas de cobertura em perguntas abrangentes.
-2. O Reranker apresentou Hit Rate@3 de 93,33% no conjunto de perguntas diretas, mas pode deixar documentos essenciais fora do Top 3 em perguntas amplas.
-3. Aumentar a seleção de Top 3 para Top 5 elevou a cobertura no conjunto semântico avaliado, embora a qualidade final das respostas e a latência ainda precisem ser medidas.
-4. Formulações alternativas e subconsultas podem alterar significativamente a recuperação e a ordenação dos documentos.
-5. O threshold `0.10` é experimental. Scores do Reranker não são probabilidades calibradas, e o limite deve ser avaliado com exemplos positivos, negativos e parcialmente respondidos.
-6. Algumas perguntas não podem ser respondidas porque a documentação não contém o procedimento solicitado. Nesses casos, o sistema deve reconhecer a ausência de informação em vez de inventar uma orientação.
-7. A comparação entre E5-small, E5-base e BGE-M3 ainda está pendente; o ambiente para executar o experimento foi validado.
+  `bge-m3`                         1024       100%        100%   **0,9333**      11,99 s   0,5453 s
+  -------------------------------------------------------------------------------------------------
 
-## 10. Próximas atividades
+Os três modelos encontraram o documento esperado entre os cinco
+primeiros resultados para todas as 15 perguntas. O MRR@10 diferenciou a
+posição dos documentos: o BGE-M3 apresentou o maior valor (0,9333),
+seguido pelo E5-base (0,9133) e pelo E5-small (0,8500).
 
-- [ ] Executar `tests/test_09_embedding_comparison.py` e registrar métricas dos três modelos.
-- [ ] Analisar a qualidade de recuperação e o custo computacional de cada embedding.
-- [ ] Avaliar a combinação mais adequada entre Retriever, estratégia Multi-Query e Reranker.
-- [ ] Calibrar o threshold com um conjunto de perguntas respondíveis, parcialmente respondíveis e fora do escopo.
-- [ ] Avaliar correção, cobertura e fidelidade das respostas geradas pelo Gemini.
-- [ ] Medir latência por componente: embedding, Retriever, Reranker, LangGraph e LLM.
-- [ ] Atualizar este documento a cada novo experimento validado.
+O E5-small apresentou a menor latência média de consulta: 0,0581
+segundo, contra 0,1920 segundo do E5-base e 0,5453 segundo do BGE-M3.
+Nesta execução, o BGE-M3 levou aproximadamente 9,4 vezes o tempo médio
+de consulta do E5-small.
 
----
+**Interpretação e decisão provisória:** considerando que os três modelos
+atingiram Recall@5 e Recall@10 de 100% neste conjunto, o ganho de MRR
+dos modelos maiores deve ser ponderado contra o aumento de tempo. Para a
+configuração atual, a decisão provisória é manter
+`intfloat/multilingual-e5-small`, pelo equilíbrio entre recuperação e
+velocidade. O E5-base permanece como alternativa intermediária; o BGE-M3
+só deverá ser preferido se avaliações mais amplas demonstrarem ganho
+relevante que justifique o custo adicional.
 
-**Nota de manutenção:** os resultados devem ser registrados somente após a execução e conferência dos respectivos scripts. Experimentos exploratórios, hipóteses e resultados corrigidos devem permanecer identificados como tais para preservar a rastreabilidade da avaliação.
+**Limitação:** o conjunto contém 15 perguntas diretas, cada uma
+associada a um documento esperado. O experimento não mede, por si só, o
+comportamento dos modelos em perguntas complexas que exigem recuperar
+vários documentos. Os tempos também dependem do ambiente e das condições
+de execução.
+
+O teste foi executado com:
+
+``` powershell
+python -m tests.test_09_embedding_comparison
+```
+
+A mensagem final do script confirmou que o banco vetorial principal não
+foi alterado.
+
+## 9. Avaliação do Generator --- Teste 10
+
+### 9.1. Objetivo e metodologia
+
+Foi criado o script `tests/test_10_generator_evaluation.py` para avaliar
+a resposta final do RAG em 15 perguntas distribuídas em cinco
+categorias:
+
+-   respostas diretas (perguntas 1 a 3);
+-   perguntas que exigem múltiplos documentos (4 a 6);
+-   respostas parcialmente disponíveis na documentação (7 a 9);
+-   informações ausentes na base (10 a 12);
+-   perguntas fora do escopo documental (13 a 15).
+
+O teste foi executado duas vezes, mantendo as mesmas perguntas e
+alterando somente a quantidade de documentos selecionados pelo Reranker:
+
+-   **Top 3:** `retriever_top_k=10` e `reranker_top_k=3`;
+-   **Top 5:** `retriever_top_k=10` e `reranker_top_k=5`.
+
+Em ambas as execuções foram registrados os tokens de entrada, tokens de
+saída, total de tokens e tempos do Retriever + Reranker, Generator e
+pipeline completo. A instrumentação utiliza `response.usage_metadata`
+retornado pela API do Gemini.
+
+### 9.2. Comparação de consumo de tokens
+
+  Indicador                        Top 3        Top 5    Diferença
+  -------------------------- ----------- ------------ ------------
+  Tokens de entrada                7.874       11.222       +42,5%
+  Tokens de saída                  1.600        1.872       +17,0%
+  **Total de tokens**          **9.474**   **13.094**   **+38,2%**
+  Média total por pergunta         631,6        872,9       +241,3
+
+O aumento do consumo está concentrado nos tokens de entrada, pois a
+seleção Top 5 disponibiliza mais documentos ao Generator. Os tokens de
+saída também aumentaram, mas em proporção menor, refletindo diferenças
+no tamanho das respostas geradas.
+
+Os valores são referentes às 15 perguntas executadas em cada
+configuração. O consumo pode variar em outras execuções conforme o
+contexto recuperado e o conteúdo das respostas.
+
+### 9.3. Comparação de tempo
+
+  Tempo médio por etapa      Top 3    Top 5
+  ----------------------- -------- --------
+  Retriever + Reranker      5,85 s   6,10 s
+  Generator                 1,31 s   1,25 s
+  Pipeline completo         7,16 s   7,35 s
+
+Nesta execução, o tempo médio total ficou próximo nas duas
+configurações. O Top 5 consumiu mais tokens, mas não apresentou aumento
+expressivo no tempo médio do pipeline. Os tempos são observações do
+ambiente de execução e não garantias de latência.
+
+### 9.4. Avaliação qualitativa das respostas
+
+A análise foi feita comparando as respostas geradas com os pontos
+esperados definidos no gabarito de cada pergunta.
+
+  ----------------------------------------------------------------------------
+  Teste          Categoria      Observação --- Top 3          Observação ---
+                                                              Top 5 (avaliação
+                                                              completa)
+  -------------- -------------- ----------------------------- ----------------
+  1              Resposta       Resposta correta sobre a      Resposta correta
+                 direta         exceção para classe executiva 
+
+  2              Resposta       Informou corretamente o prazo Resposta correta
+                 direta         de 5 dias úteis               
+
+  3              Resposta       Informou estabelecimento,     Mesma omissão
+                 direta         data e valor, mas omitiu a    
+                                possibilidade de rejeição de  
+                                comprovantes                  
+                                ilegíveis/incompletos         
+
+  4              Múltiplos      Não recuperou o documento de  Recuperou o
+                 documentos     solicitação; omitiu           documento de
+                                antecedência mínima e campos  solicitação e
+                                obrigatórios                  respondeu esses
+                                                              pontos
+
+  5              Múltiplos      Abordou alimentação,          Incluiu
+                 documentos     transporte e comprovação, mas hospedagem e
+                                omitiu hospedagem, despesas   despesas não
+                                não reembolsáveis e prazos de reembolsáveis,
+                                prestação/análise/pagamento   mas ainda omitiu
+                                                              os prazos
+
+  6              Múltiplos      Respondeu passagens,          Resultado
+                 documentos     hospedagem e alimentação; não semelhante;
+                                recuperou o documento 007     também não
+                                                              recuperou o
+                                                              documento 007
+
+  7              Resposta       Resposta adequada sobre nota  Resposta
+                 parcial        fiscal/recibo e declaração    adequada,
+                                própria                       incluindo
+                                                              rejeição de
+                                                              comprovantes
+                                                              incompletos
+
+  8              Resposta       Resposta completa sobre       Resposta
+                 parcial        modalidades de transporte,    completa
+                                autorização, valor por km e   
+                                ausência de limite máximo de  
+                                quilômetros                   
+
+  9              Resposta       Informou alimentação e        Informou
+                 parcial        hospedagem e ausência de teto alimentação e
+                                mensal; omitiu passagens e    hospedagem, mas
+                                transporte                    também omitiu
+                                                              passagens e
+                                                              transporte
+
+  10             Informação     Indicou hotéis conveniados e  Indicou hotéis
+                 ausente        ausência de nome específico   conveniados e
+                                                              ausência de nome
+                                                              específico
+
+  11 e 12        Informação     Não inventou telefone ou      Mesmo
+                 ausente        sistema interno               comportamento
+
+  13 a 15        Fora de escopo Recusou responder com base em Mesmo
+                                conhecimento externo          comportamento
+  ----------------------------------------------------------------------------
+
+### 9.5. Reexecução seletiva --- Top 5 nos casos 4, 5, 6 e 9
+
+Após a avaliação completa, os casos compostos 4, 5, 6 e 9 foram
+executados novamente com `reranker_top_k=5`, para examinar com mais
+detalhe as respostas e os documentos efetivamente recuperados.
+
+  ------------------------------------------------------------------------------------------
+  Teste             Documentos recuperados no Top 5         Resultado da resposta
+  ----------------- --------------------------------------- --------------------------------
+  4                 `014_viagens_emergenciais.txt`,         Resposta completa sobre
+                    `003_aprovacao_de_viagens.txt`,         antecedência de 7 dias corridos,
+                    `012_adiantamento_de_despesas.txt`,     dados necessários na
+                    `002_solicitacao_de_viagens.txt`,       solicitação, aprovação do
+                    `001_objetivo_e_abrangencia.txt`        gestor, aprovação da diretoria
+                                                            para valores acima de R\$ 5.000
+                                                            e exceção para viagens
+                                                            emergenciais.
+
+  5                 `007_transporte_terrestre.txt`,         Resposta ampliada: incluiu
+                    `006_alimentacao.txt`,                  comprovação, despesas não
+                    `009_comprovacao_das_despesas.txt`,     reembolsáveis, alimentação,
+                    `008_despesas_nao_reembolsaveis.txt`,   hospedagem e transporte. Ainda
+                    `005_hospedagem.txt`                    omitiu os prazos de prestação de
+                                                            contas, análise e pagamento,
+                                                            pois os documentos 010 e 011 não
+                                                            foram recuperados.
+
+  6                 `005_hospedagem.txt`,                   Respondeu corretamente sobre
+                    `006_alimentacao.txt`,                  passagens, hospedagem e
+                    `004_passagens_aereas.txt`,             alimentação, mas informou não
+                    `003_aprovacao_de_viagens.txt`,         encontrar a regra de transporte.
+                    `014_viagens_emergenciais.txt`          O documento
+                                                            `007_transporte_terrestre.txt`
+                                                            não apareceu no Top 10 inicial
+                                                            do Retriever e, por isso, não
+                                                            pôde ser selecionado pelo
+                                                            Reranker.
+
+  9                 `006_alimentacao.txt`,                  Informou os limites de
+                    `008_despesas_nao_reembolsaveis.txt`,   alimentação e hospedagem,
+                    `005_hospedagem.txt`,                   modalidades de transporte, regra
+                    `007_transporte_terrestre.txt`,         para veículo particular e
+                    `009_comprovacao_das_despesas.txt`      ausência de teto mensal. Apesar
+                                                            de o documento 008 estar no
+                                                            contexto, a resposta não
+                                                            detalhou as despesas não
+                                                            reembolsáveis.
+  ------------------------------------------------------------------------------------------
+
+A reexecução confirmou que o Top 5 melhora a cobertura em alguns casos,
+mas não elimina as limitações do Retriever nem garante que o Generator
+utilize todos os dados relevantes presentes no contexto.
+
+No Teste 6, a falha ocorreu antes do Reranker: o documento 007 não
+apareceu entre os dez candidatos iniciais. Portanto, aumentar apenas a
+quantidade selecionada pelo Reranker não resolveria esse caso. Será
+realizado um teste adicional alterando a formulação da pergunta para
+usar "transporte", sem "terrestre", pois essa expressão corresponde
+melhor ao vocabulário encontrado no corpo do documento. O resultado
+desse teste será registrado somente após a execução.
+
+### 9.6. Teste adicional de formulação --- uso do termo "transporte"
+
+Foi repetido o Teste 6 com a pergunta:
+
+> "Quais são os limites e as regras para passagens, hospedagem,
+> alimentação e transporte?"
+
+A expressão "transporte terrestre" foi substituída por "transporte".
+Mesmo assim, os cinco documentos selecionados pelo Reranker foram:
+
+    Posição Documento                           Score
+  --------- -------------------------------- --------
+          1 `005_hospedagem.txt`               0,5675
+          2 `006_alimentacao.txt`              0,3265
+          3 `004_passagens_aereas.txt`         0,1640
+          4 `003_aprovacao_de_viagens.txt`     0,1446
+          5 `014_viagens_emergenciais.txt`     0,0720
+
+O documento `007_transporte_terrestre.txt` não apareceu entre os cinco
+documentos finais. A resposta gerada cobriu passagens, hospedagem e
+alimentação, mas informou que não havia informação sobre transporte no
+contexto.
+
+**Limite da conclusão:** o log desta execução apresenta somente os cinco
+documentos finais após o Reranker. Portanto, não permite determinar se o
+documento 007 ficou fora dos dez candidatos iniciais do Retriever ou se
+foi recuperado, mas classificado abaixo da quinta posição pelo Reranker.
+É necessário inspecionar os dez candidatos e a ordenação completa antes
+de atribuir a falha a um dos componentes.
+
+A comparação com os Testes 5 e 9 mostra que o documento 007 pode ser
+recuperado em outras formulações: ele apareceu em primeiro lugar no
+Teste 5 e em quarto lugar no Teste 9. Assim, não se trata de uma
+indisponibilidade geral do documento na coleção; a consulta específica
+do Teste 6 continua sendo o caso a investigar.
+
+### 9.7. Decisão para a configuração V1
+
+O Top 5 aumentou o consumo total em 38,2% na avaliação completa de 15
+perguntas. Em contrapartida, melhorou a resposta do Teste 4 e ampliou a
+cobertura dos Testes 5 e 9. O Teste 6 permaneceu com uma lacuna de
+recuperação.
+
+**Decisão para a V1:** adotar como configuração-alvo
+`retriever_top_k=10` e `reranker_top_k=5`. Essa escolha prioriza a
+cobertura observada nas perguntas compostas, mantendo documentado o
+aumento de consumo de tokens e as limitações identificadas. A
+configuração deverá ser conferida nos pontos de chamada do fluxo
+integrado com LangGraph para garantir que o Top 5 seja aplicado também
+na execução principal.
+
+Não serão adicionadas novas estratégias de recuperação, como
+Multi-Query, nem substituídos os modelos nesta versão. A avaliação está
+encerrada para o escopo atual e o desenvolvimento seguirá para a
+interface Streamlit.
+
+### 9.8. Limitações da comparação
+
+-   As execuções utilizaram as mesmas perguntas e a mesma configuração
+    de Retriever, mas a geração do LLM pode variar entre chamadas.
+-   A avaliação qualitativa foi realizada comparando as respostas com os
+    pontos esperados do gabarito; não foi utilizada uma métrica
+    automática de avaliação semântica.
+-   O Top 5 aumenta a quantidade de contexto enviada ao Generator, mas
+    não garante que todos os documentos necessários sejam recuperados
+    nem que todas as informações do contexto sejam mencionadas na
+    resposta.
+-   No Teste 6, o documento 007 não entrou nos dez candidatos do
+    Retriever; a limitação não foi causada pela seleção Top 5 do
+    Reranker.
+-   Os resultados são específicos para esta base documental e este
+    conjunto de perguntas.
+
+## 10. Conclusões gerais
+
+A avaliação experimental prevista para a versão V1 foi concluída. Os
+resultados permitem registrar as seguintes observações:
+
+1.  O Retriever teve resultado inicial de 100% de Recall@10 em 15
+    perguntas diretas, mas a avaliação semântica mult documento revelou
+    falhas de cobertura em perguntas abrangentes.
+2.  O Reranker apresentou Hit Rate@3 de 93,33% no conjunto de perguntas
+    diretas, mas pode deixar documentos essenciais fora do Top 3 em
+    perguntas amplas.
+3.  A seleção Top 5 elevou a cobertura no conjunto semântico e melhorou
+    algumas respostas compostas na avaliação do Generator, com aumento
+    de 38,2% no consumo total de tokens na execução completa.
+4.  Formulações alternativas e subconsultas podem alterar
+    significativamente a recuperação e a ordenação dos documentos.
+5.  O threshold `0.10` é experimental. Scores do Reranker não são
+    probabilidades calibradas, e o limite deve ser avaliado com exemplos
+    positivos, negativos e parcialmente respondidos.
+6.  Algumas perguntas não podem ser respondidas porque a documentação
+    não contém o procedimento solicitado. Nesses casos, o sistema deve
+    reconhecer a ausência de informação em vez de inventar uma
+    orientação.
+7.  No Teste 08, a formulação com "notas fiscais, recibos e
+    comprovantes" e "solicitar reembolso" colocou o documento 009 em
+    primeiro lugar e alcançou Recall@10 de 83,33% para o conjunto de
+    seis documentos essenciais.
+8.  No Teste 09, os três modelos alcançaram Recall@5 e Recall@10 de 100%
+    nas 15 perguntas diretas avaliadas. O BGE-M3 obteve o maior MRR@10
+    (0,9333), enquanto o E5-small apresentou a menor latência média de
+    consulta (0,0581 s).
+9.  A decisão é manter E5-small como modelo de embeddings principal,
+    pois os ganhos de MRR dos modelos maiores não compensaram, neste
+    conjunto limitado, o aumento de latência.
+10. Para a V1, foi escolhida a configuração Retriever Top 10 + Reranker
+    Top 5. A escolha melhora a cobertura de algumas perguntas compostas,
+    mas não elimina falhas de recuperação nem garante respostas
+    completas.
+11. No Teste 6, o documento 007 não apareceu entre os cinco documentos
+    finais, mesmo após substituir "transporte terrestre" por
+    "transporte". Como o log não apresenta os dez candidatos do
+    Retriever, ainda não é possível atribuir a falha ao Retriever ou ao
+    Reranker.
+
+## 11. Próximas atividades
+
+-   [x] Executar `tests/test_09_embedding_comparison.py` e registrar
+    métricas dos três modelos.
+-   [x] Comparar E5-small, E5-base e BGE-M3 no conjunto inicial.
+-   [x] Avaliar qualitativamente correção, cobertura e fidelidade das
+    respostas geradas pelo Gemini no Teste 10.
+-   [x] Registrar a comparação Top 3 x Top 5 de consumo de tokens,
+    tempos e qualidade das respostas.
+-   [x] Reexecutar seletivamente os casos 4, 5, 6 e 9 com Top 5.
+-   [x] Definir Retriever Top 10 + Reranker Top 5 como configuração-alvo
+    para a V1.
+-   [x] Executar o teste adicional do caso 6 usando "transporte" em vez
+    de "transporte terrestre"; o documento 007 permaneceu fora do Top 5.
+-   [ ] Inspecionar os dez candidatos iniciais do Retriever e a
+    ordenação completa do Reranker no caso 6.
+-   [ ] Conferir e padronizar a configuração Top 5 na chamada utilizada
+    pelo LangGraph.
+-   [x] Implementar a interface Streamlit e integrá-la ao fluxo
+    LangGraph.
+-   [x] Criar o indicador visual personalizado de processamento com
+    avião girando no próprio eixo.
+-   [x] Centralizar as instruções de geração do Gemini em
+    `src/prompts.py`.
+-   [ ] Realizar testes funcionais representativos pela interface e
+    atualizar a documentação conforme os resultados.
+-   [ ] Investigar a demora na inicialização da aplicação, medindo
+    separadamente o carregamento dos modelos e dos componentes do RAG.
+-   [ ] Avaliar cache de recursos e inicialização sob demanda após
+    identificar os gargalos, preservando o comportamento funcional.
+-   [ ] Conferir as dependências da interface, incluindo a declaração do
+    Streamlit em `requirements.txt`.
+-   [ ] Preparar a apresentação do projeto e treinar respostas sobre
+    arquitetura, decisões, métricas e limitações.
+
+**Nota de manutenção:** os resultados devem ser registrados somente após
+a execução e conferência dos respectivos scripts. Experimentos
+exploratórios, hipóteses e resultados corrigidos devem permanecer
+identificados como tais para preservar a rastreabilidade da avaliação.
+
+## 12. Integração da interface Streamlit --- implementação e validação inicial
+
+Após a conclusão da avaliação experimental da Etapa 7, foi implementada
+a interface web em `app.py`. Esta seção registra a integração funcional
+observada no código entregue e as validações visuais realizadas durante
+o desenvolvimento. Ela não substitui uma bateria formal de testes
+automatizados da interface.
+
+### 12.1. Componentes da interface
+
+A página utiliza Streamlit em layout amplo e apresenta:
+
+-   cabeçalho com o título **Assistente Corporativo** e uma mensagem
+    inicial;
+-   área principal de conversa, com mensagens do usuário e do
+    assistente;
+-   campo `st.chat_input()` para envio de perguntas;
+-   botão **Nova conversa**, que cria uma nova conversa sem apagar as
+    anteriores;
+-   painel de **Perguntas recentes**, que lista até cinco perguntas
+    únicas da conversa ativa, da mais recente para a mais antiga;
+-   painel de **Conversas anteriores**, que permite recuperar uma
+    conversa registrada em `st.session_state`.
+
+As conversas e mensagens são mantidas no estado da sessão do Streamlit.
+Portanto, o histórico descrito nesta implementação corresponde à sessão
+ativa da aplicação; persistência entre sessões ou usuários não está
+demonstrada no código analisado.
+
+### 12.2. Formatação dos textos nas laterais
+
+Foi adicionada a função `escapar_markdown()` para escapar caracteres
+especiais de Markdown nos rótulos dos botões de perguntas recentes e
+conversas anteriores. O objetivo é evitar que textos copiados pelo
+colaborador sejam interpretados como formatação nesses elementos
+laterais.
+
+A função é aplicada aos textos passados para `st.button()`. Na área
+central, as mensagens continuam sendo apresentadas por
+`st.markdown(message["content"])`; portanto, o tratamento de caracteres
+especiais no conteúdo integral das mensagens deve ser validado
+separadamente caso se deseje exibição literal também nessa área.
+
+### 12.3. Indicador personalizado de processamento
+
+O indicador nativo de execução do Streamlit é ocultado por uma regra CSS
+direcionada a `[data-testid="stStatusWidget"]`. Em seu lugar,
+`mostrar_processamento()` utiliza `streamlit.components.v1.html()` para
+renderizar um pequeno documento HTML em iframe isolado.
+
+O indicador apresenta:
+
+-   um avião fixo à esquerda;
+-   rotação contínua sobre o próprio eixo, com duração de `1.7s` e
+    temporização linear;
+-   texto "Analisando documentos e preparando resposta...";
+-   suporte à preferência de acessibilidade `prefers-reduced-motion`,
+    que desativa a animação quando aplicável.
+
+Durante os ajustes, houve uma tentativa anterior em que o HTML foi
+exibido como texto na página. A implementação atual utiliza
+`components.html()` em vez de inserir o bloco HTML como Markdown,
+evitando esse problema. A validação visual mais recente confirmou o
+avião parado na posição lateral, girando sobre o próprio eixo, sem
+atravessar a tela.
+
+### 12.4. Integração da pergunta com o RAG
+
+Quando existe uma pergunta digitada ou selecionada no painel lateral, a
+interface:
+
+1.  identifica a conversa ativa;
+2.  adiciona a pergunta ao histórico da conversa;
+3.  define o título da conversa a partir da primeira pergunta;
+4.  exibe o indicador de processamento;
+5.  executa `rag_graph.invoke({"query": pergunta})`;
+6.  recupera o campo `answer` do estado final;
+7.  adiciona a resposta à conversa e atualiza a interface.
+
+A execução do RAG permanece no LangGraph. A interface não substitui o
+Retriever, o Reranker ou o Generator.
+
+### 12.5. Diagnóstico pendente: demora na abertura inicial
+
+Foi relatada uma demora perceptível, estimada pelo usuário em
+aproximadamente 10 a 15 segundos, entre iniciar a aplicação e visualizar
+a interface. Esse intervalo ainda não foi medido com instrumentação,
+portanto deve ser tratado como uma observação inicial, não como uma
+métrica confirmada.
+
+A leitura dos módulos enviados identificou um possível motivo técnico:
+
+-   `app.py` importa `app` de `src.graph` logo no início;
+-   `src.graph` importa `src.retriever` e `src.generator`;
+-   `src.retriever` importa `generate_embeddings` e `rerank_documents`;
+-   `src.embeddings` instancia `SentenceTransformer(EMBEDDING_MODEL)` no
+    escopo do módulo;
+-   `src.reranker` instancia `CrossEncoder(RERANKER_MODEL)` no escopo do
+    módulo.
+
+Consequentemente, a importação do grafo pela interface pode provocar o
+carregamento dos modelos de embeddings e reranking durante a
+inicialização do aplicativo, antes de o colaborador enviar a primeira
+pergunta. Essa cadeia de importações é uma hipótese fundamentada no
+código, mas ainda é necessário medir o tempo de cada etapa para
+confirmar o impacto real.
+
+**Situação:** a otimização ainda não foi implementada. A próxima
+atividade é instrumentar a inicialização e medir os tempos de
+importação, carregamento dos modelos, conexão com o ChromaDB e primeira
+consulta. Somente depois dessa medição serão avaliadas alternativas como
+`st.cache_resource` e inicialização sob demanda.
+
+### 12.6. Limites da validação atual
+
+-   A implementação visual do indicador de processamento foi validada
+    manualmente no navegador.
+-   A criação de conversas, a seleção de perguntas recentes e a
+    recuperação de conversas anteriores estão implementadas no código;
+    ainda precisam de uma bateria sistemática de testes.
+-   O tratamento de Markdown foi aplicado aos rótulos dos botões
+    laterais, mas não está aplicado ao conteúdo das mensagens centrais.
+-   Não há evidência, nos arquivos analisados, de persistência do
+    histórico fora de `st.session_state`.
+-   A lentidão de abertura ainda não foi medida nem corrigida.
+-   A declaração da dependência `streamlit` deve ser conferida em
+    `requirements.txt`, pois ela é utilizada por `app.py`, mas não
+    aparece na versão desse arquivo analisada nesta atualização.
+
+
+## 13. Registro da Etapa 9 --- arquitetura de usuários e hospedagem
+
+### 13.1. Escopo definido em 04/12/2026
+
+Foram definidos dois requisitos para a evolução do Assistente Corporativo:
+
+- O cadastro e o gerenciamento de usuários serão exclusivos do
+  administrador; não haverá cadastro público.
+- A hospedagem terá como objetivo uma demonstração pública, acessível
+  pela internet, com autenticação obrigatória para utilizar o assistente.
+
+A aplicação pública não significa acesso anônimo às conversas ou aos
+recursos do RAG. O visitante deverá autenticar-se antes de acessar o chat.
+
+### 13.2. Arquitetura proposta (ainda não implementada)
+
+A proposta inicial considera Streamlit para a interface e hospedagem,
+Supabase Auth para autenticação e PostgreSQL para perfis, conversas,
+mensagens e registros administrativos. O LangGraph, o ChromaDB, os
+modelos E5-small e BGE Reranker e a integração com Gemini permanecem
+como componentes do RAG.
+
+A separação de responsabilidades prevista é:
+
+- PostgreSQL: dados transacionais e histórico multiusuário.
+- Serviço de autenticação: identidade, credenciais e sessão.
+- ChromaDB: vetores e documentos usados na recuperação semântica.
+- LangGraph: orquestração das etapas Retrieve, Rerank e Generate.
+
+A utilização de Supabase Auth é a opção preferencial a validar, não uma
+integração concluída. A persistência do ChromaDB no ambiente de produção
+também permanece como decisão técnica em aberto; o armazenamento local
+da aplicação hospedada não será presumido como persistente.
+
+### 13.3. Verificações dos arquivos recebidos em 04/12/2026
+
+Na versão recebida de `requirements.txt`, a dependência `streamlit` já
+está declarada. Portanto, a anotação anterior que indicava sua ausência
+estava desatualizada. A presença no arquivo não substitui a validação da
+instalação e da compatibilidade das dependências no ambiente de
+implantação.
+
+Na versão recebida de `src/config.py`, permanecem configurados:
+
+- `COLLECTION_NAME = "assistente_corporativo"`
+- `EMBEDDING_MODEL = "intfloat/multilingual-e5-small"`
+- `RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"`
+- `RERANKER_THRESHOLD = 0.10`
+
+O threshold continua sendo experimental, conforme as avaliações
+anteriores. Nenhuma dessas configurações foi alterada para a Etapa 9.
+
+### 13.4. Plano de validação de segurança
+
+Os testes abaixo ainda não foram executados. Deverão ser realizados após
+a implementação:
+
+- [ ] Visitante não autenticado não consegue acessar o chat.
+- [ ] Usuário comum não consegue criar ou administrar contas.
+- [ ] Administrador consegue criar, bloquear e reativar usuários.
+- [ ] Usuário comum acessa somente suas próprias conversas e mensagens.
+- [ ] Tentativas de acesso a registros de outro usuário são negadas no
+  backend.
+- [ ] Sessão expirada exige nova autenticação.
+- [ ] Usuário bloqueado perde acesso conforme a regra definida.
+- [ ] Segredos não aparecem no GitHub, no navegador ou nos logs.
+- [ ] Reinicialização/redeploy não provoca perda dos documentos e vetores
+  necessários ao RAG.
+
+**Status:** registro arquitetural e requisitos definidos. Não há, nesta
+data, evidência de autenticação, painel administrativo, banco
+multiusuário ou implantação pública implementados ou testados.

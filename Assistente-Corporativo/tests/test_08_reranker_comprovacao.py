@@ -1,4 +1,3 @@
-
 from src.retriever import search_documents
 from src.reranker import rerank_documents
 

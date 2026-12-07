@@ -10,6 +10,7 @@ database/chroma_db/
 
 # Pastas
 Imagens/
+BKP/
 
 # Arquivos Python temporários
 __pycache__/
@@ -22,3 +23,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .env
+
+#Demais Arquivos
+.zip
+SupaBase.txt

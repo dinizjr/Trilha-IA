@@ -1,12 +1,33 @@
+"""
+Módulo responsável pela ingestão dos documentos preparados em chunks.
 
+Fluxo geral:
+1. Localiza os arquivos TXT na pasta configurada em CHUNKS_DIR.
+2. Lê o conteúdo e prepara identificadores e metadados.
+3. Gera embeddings com o modelo definido em src/embeddings.py.
+4. Conecta ao banco vetorial persistente do ChromaDB.
+5. Cria ou recupera a coleção e grava os registros com upsert.
+
+A ingestão transforma os textos em registros pesquisáveis semanticamente.
+Ela não executa a busca nem gera respostas: essas etapas acontecem
+posteriormente, durante a consulta feita pelo Retriever e pelo restante do RAG.
+"""
+
+# Cliente responsável por acessar e persistir os dados no ChromaDB.
 from chromadb import PersistentClient
 
+# Importa os caminhos e identificadores centralizados na configuração.
+# Dessa forma, os diretórios e o nome da coleção não ficam espalhados
+# como valores fixos ao longo do código.
 from src.config import (
     CHUNKS_DIR,
     DATABASE_DIR,
     COLLECTION_NAME
 )
 
+# Reutiliza a função de embeddings do projeto.
+# O modelo é carregado e configurado no módulo embeddings.py;
+# aqui apenas enviamos os textos que precisam ser vetorizados.
 from src.embeddings import generate_embeddings
 
 
@@ -16,53 +37,72 @@ def ingest_documents():
     # 1. LOCALIZAÇÃO E VALIDAÇÃO DOS DOCUMENTOS
     # ============================================================
 
-    # Localiza todos os arquivos TXT disponíveis na pasta de documentos.
-    # O sorted() mantém uma ordem previsível durante o processamento.
+    # Busca somente arquivos com extensão .txt dentro da pasta de chunks.
+    # glob("*.txt") não percorre subpastas; considera os arquivos diretamente
+    # presentes em CHUNKS_DIR.
+    # sorted() organiza os caminhos em ordem previsível, facilitando
+    # a conferência dos resultados entre diferentes execuções.
     files = sorted(CHUNKS_DIR.glob("*.txt"))
 
-    # Interrompe a execução caso não existam arquivos para processar.
+    # Não há nada para ingerir se a pasta estiver vazia ou não contiver TXT.
+    # O return encerra a função antes de carregar embeddings ou acessar o banco.
     if not files:
         print("Nenhum arquivo TXT encontrado na pasta chunks.")
         return
 
+    # Informa quantos arquivos foram localizados.
+    # Esse número ainda pode ser maior que o total processado,
+    # pois arquivos vazios serão descartados na etapa de leitura.
     print(f"Documentos encontrados: {len(files)}")
 
     # ============================================================
     # 2. LEITURA E PREPARAÇÃO DOS DOCUMENTOS
     # ============================================================
 
-    # Prepara as listas que armazenarão os dados dos documentos.
-    # Cada documento terá um conteúdo, um identificador único e metadados.
+    # Estas três listas precisam manter correspondência por posição:
+    # documents[0], ids[0] e metadatas[0] descrevem o mesmo chunk.
+    # O ChromaDB utiliza essa correspondência para armazenar o texto,
+    # seu identificador e suas informações de origem no mesmo registro.
     documents = []
     ids = []
     metadatas = []
 
+    # Processa cada arquivo TXT encontrado na etapa anterior.
     for file in files:
 
-        # Lê o conteúdo do arquivo utilizando codificação UTF-8.
-        # strip() remove espaços e quebras de linha das extremidades.
+        # Lê o arquivo como UTF-8, codificação utilizada para preservar
+        # corretamente acentos e caracteres da língua portuguesa.
+        # strip() remove espaços e quebras de linha somente das extremidades;
+        # o conteúdo interno do texto é mantido.
         content = file.read_text(encoding="utf-8").strip()
 
-        # Ignora arquivos sem conteúdo.
+        # Arquivos vazios não geram informação útil para a busca semântica.
+        # O continue pula apenas o arquivo atual e segue para o próximo.
         if not content:
             print(f"Arquivo vazio ignorado: {file.name}")
             continue
 
-        # Armazena o texto do documento.
+        # Guarda o conteúdo textual que será enviado ao modelo de embeddings
+        # e, posteriormente, armazenado na coleção do ChromaDB.
         documents.append(content)
 
-        # Utiliza o nome do arquivo, sem extensão, como identificador.
-        # Isso permite identificar e atualizar cada documento no ChromaDB.
+        # file.stem retorna o nome do arquivo sem a extensão .txt.
+        # Esse valor será o ID do registro no ChromaDB.
+        # Para que upsert atualize um registro existente, o ID precisa
+        # permanecer estável entre as execuções.
         ids.append(file.stem)
 
-        # Armazena informações adicionais para identificar a origem
-        # e o título do documento durante as consultas.
+        # Os metadados acompanham o texto e permitem identificar sua origem.
+        # "source" mantém o nome completo do arquivo para que o sistema
+        # possa citar a fonte na resposta.
+        # "title" guarda o nome sem extensão, útil como identificação curta.
         metadatas.append({
             "source": file.name,
             "title": file.stem
         })
 
-    # Verifica se restou algum documento válido após a leitura.
+    # Pode haver arquivos na pasta, mas todos estarem vazios.
+    # Nesse caso, encerra antes de gerar embeddings ou gravar no banco.
     if not documents:
         print("Nenhum documento válido para ingestão.")
         return
@@ -71,25 +111,32 @@ def ingest_documents():
     # 3. GERAÇÃO DOS EMBEDDINGS
     # ============================================================
 
-    # O prefixo "passage:" identifica os textos como conteúdos
-    # que serão utilizados para recuperação semântica pelo modelo E5.
+    # O modelo multilingual-e5 utiliza prefixos para distinguir o tipo
+    # de texto recebido. "passage:" sinaliza que cada conteúdo é um trecho
+    # documental que poderá ser recuperado em resposta a uma consulta.
+    # Na busca, a pergunta recebe o prefixo correspondente "query:".
     texts_for_embedding = [
         f"passage: {document}" for document in documents
     ]
 
-    # Converte os textos em vetores numéricos utilizando o modelo
-    # definido no módulo embeddings.py.
+    # Transforma cada texto em um vetor numérico que representa seu conteúdo
+    # semântico. Esses vetores permitem ao ChromaDB localizar trechos
+    # próximos da pergunta mesmo quando as palavras não são idênticas.
+    # A dimensão e o modelo utilizados são definidos em embeddings.py/config.py.
     embeddings = generate_embeddings(texts_for_embedding)
 
     # ============================================================
     # 4. CONEXÃO COM O BANCO VETORIAL
     # ============================================================
 
-    # Cria a pasta do banco caso ela ainda não exista.
+    # Garante que o diretório configurado para o banco exista.
+    # parents=True também cria diretórios intermediários, se necessário.
+    # exist_ok=True evita erro quando a pasta já estiver criada.
     DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # PersistentClient permite armazenar os dados localmente,
-    # mantendo a persistência entre diferentes execuções do projeto.
+    # Cria um cliente persistente do ChromaDB apontando para o diretório local.
+    # Os dados ficam armazenados em disco e continuam disponíveis
+    # depois que o script termina ou a aplicação é reiniciada.
     client = PersistentClient(
         path=str(DATABASE_DIR)
     )
@@ -98,9 +145,13 @@ def ingest_documents():
     # 5. CRIAÇÃO OU RECUPERAÇÃO DA COLEÇÃO
     # ============================================================
 
-    # A coleção funciona como um agrupamento de documentos e vetores.
-    # A métrica cosine será utilizada para calcular a similaridade
-    # entre os embeddings durante a recuperação.
+    # A coleção é o agrupamento lógico onde ficam textos, embeddings,
+    # identificadores e metadados utilizados pelo Retriever.
+    # get_or_create_collection cria a coleção se ela ainda não existir;
+    # se já existir, recupera a coleção existente sem apagar seus registros.
+    #
+    # "hnsw:space": "cosine" define a métrica de distância cosseno
+    # utilizada pelo índice vetorial para comparar os embeddings.
     collection = client.get_or_create_collection(
         name=COLLECTION_NAME,
         metadata={"hnsw:space": "cosine"}
@@ -110,8 +161,16 @@ def ingest_documents():
     # 6. ARMAZENAMENTO DOS DOCUMENTOS E VETORES
     # ============================================================
 
-    # upsert insere novos registros ou atualiza os existentes
-    # quando os identificadores já estão presentes na coleção.
+    # upsert combina inserção e atualização:
+    # - ID ainda não existente: cria um novo registro;
+    # - ID já existente: atualiza os dados daquele registro.
+    #
+    # Isso permite executar a ingestão novamente sem criar duplicatas
+    # para os mesmos IDs. Registros antigos cujos arquivos tenham sido
+    # removidos da pasta não são apagados automaticamente por este comando.
+    #
+    # As quatro listas devem ter o mesmo tamanho e a mesma ordem:
+    # cada ID recebe seu texto, embedding e metadados correspondentes.
     collection.upsert(
         ids=ids,
         documents=documents,
@@ -123,8 +182,13 @@ def ingest_documents():
     # 7. RESULTADO DA INGESTÃO
     # ============================================================
 
-    # Exibe um resumo da operação de ingestão.
-    print("\nIngestão concluída!")
+    # Apresenta um resumo para conferência após a gravação.
+    # len(documents): quantidade de chunks válidos processados.
+    # len(embeddings[0]): dimensão do vetor gerado para cada texto.
+    # collection.count(): total de registros atualmente existentes
+    # na coleção, incluindo registros de execuções anteriores.
+    # DATABASE_DIR: local físico onde o ChromaDB mantém os dados.
+    print("\\nIngestão concluída!")
     print(f"Documentos processados: {len(documents)}")
     print(f"Vetores gerados: {len(embeddings)}")
     print(f"Dimensões dos vetores: {len(embeddings[0])}")
@@ -136,8 +200,10 @@ def ingest_documents():
 # 8. EXECUÇÃO DO SCRIPT
 # ============================================================
 
-# Executa a ingestão somente quando este arquivo é chamado diretamente.
-# Isso evita que a função seja executada automaticamente quando
-# ingest.py for importado por outro módulo.
+# __name__ recebe "__main__" quando este arquivo é executado diretamente,
+# por exemplo: python -m src.ingest (conforme a estrutura do projeto).
+# Quando ingest_documents é importada por outro módulo, o bloco abaixo
+# não é executado automaticamente. Isso evita iniciar uma nova ingestão
+# apenas por importar a função.
 if __name__ == "__main__":
     ingest_documents()
