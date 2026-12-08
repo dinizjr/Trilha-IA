@@ -80,13 +80,25 @@ def generate_answer(query, documents):
     # e processamento remoto faz parte dessa medição.
     inicio = time.perf_counter()
     response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-    print(f"[TEMPO] Resposta da API Gemini: {time.perf_counter() - inicio:.2f} s")
+    duration_ms = round((time.perf_counter() - inicio) * 1000)
+    print(f"[TEMPO] Resposta da API Gemini: {duration_ms / 1000:.2f} s")
 
     # Captura a quantidade de tokens utilizados na chamada, quando informada pela API.
     usage = response.usage_metadata
     input_tokens = usage.prompt_token_count if usage else 0
     output_tokens = usage.candidates_token_count if usage else 0
     total_tokens = usage.total_token_count if usage else 0
+
+    # Disponibiliza os dados técnicos da chamada para o LangGraph.
+    # Nenhum prompt, resposta ou conteúdo documental é incluído nas métricas.
+    generation_metrics = {
+        "stage_name": "gemini",
+        "duration_ms": duration_ms,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "model_name": MODEL_NAME,
+        "status": "success",
+    }
 
     # Exibe o consumo para acompanhar tamanho do contexto e custo potencial da chamada.
     print("\nConsumo de tokens:")
@@ -98,7 +110,8 @@ def generate_answer(query, documents):
     if not response.text:
         return {
             "answer": "Não foi possível gerar uma resposta.",
-            "sources": []
+            "sources": [],
+            "metrics": generation_metrics
         }
 
     # Interpreta o JSON solicitado no prompt, que separa o texto da resposta
@@ -125,7 +138,8 @@ def generate_answer(query, documents):
 
         return {
             "answer": answer,
-            "sources": list(dict.fromkeys(sources_validated))
+            "sources": list(dict.fromkeys(sources_validated)),
+            "metrics": generation_metrics
         }
 
     except (json.JSONDecodeError, AttributeError, TypeError, ValueError) as erro:
@@ -134,7 +148,8 @@ def generate_answer(query, documents):
         print(f"[AVISO] Não foi possível interpretar as fontes retornadas pelo Gemini: {erro}")
         return {
             "answer": response.text,
-            "sources": []
+            "sources": [],
+            "metrics": generation_metrics
         }
 
 

@@ -92,7 +92,7 @@ st.title("🤖 Assistente Corporativo")
 
 st.write(
     "Olá! Sou seu assistente corporativo. "
-    "Faça uma pergunta sobre os documentos da empresa."
+    "Faça uma pergunta sobre viagens corporativas pela empresa."
 )
 
 
@@ -525,8 +525,24 @@ if pergunta:
             conversa_atual["title"] += "..."
 
 
-    try:
+    # Inicializa a coleta de métricas de forma opcional.
+    # Se o módulo/Supabase não estiver disponível, o RAG continua normalmente.
+    metrics_api = None
+    execution_id = None
+    inicio_execucao = time.perf_counter()
+    status_execucao = "error"
 
+    try:
+        from src import metrics as metrics_api
+        execution_id = metrics_api.start_execution()
+    except Exception as erro_metricas:
+        print(
+            "[METRICS][AVISO] Não foi possível iniciar o registro "
+            f"({type(erro_metricas).__name__}). O RAG continuará sem persistência."
+        )
+        metrics_api = None
+
+    try:
 
         # Exibe nosso indicador personalizado antes de carregar os modelos.
         mostrar_processamento()
@@ -545,9 +561,17 @@ if pergunta:
         # Mede a execução do grafo depois que os módulos já foram importados.
         # Essa medição inclui Retrieve, Rerank e, quando aplicável, Generate.
         inicio_grafo = time.perf_counter()
-        resultado = rag_graph.invoke({
-            "query": pergunta
-        })
+
+        # O estado inicial recebe a lista vazia para acumular as métricas
+        # de cada nó. O execution_id identifica esta execução no Supabase.
+        estado_inicial = {
+            "query": pergunta,
+            "stage_metrics": [],
+        }
+        if execution_id:
+            estado_inicial["execution_id"] = execution_id
+
+        resultado = rag_graph.invoke(estado_inicial)
         print(f"[TEMPO] Tempo total do invoke do LangGraph: {time.perf_counter() - inicio_grafo:.2f} s")
 
         # Recupera a resposta produzida pelo grafo.
@@ -557,11 +581,49 @@ if pergunta:
         # O grafo preenche esse campo apenas quando a etapa Generate é executada.
         documentos_utilizados = resultado.get("used_documents", [])
 
+        # Persiste as métricas coletadas pelo LangGraph.
+        # Cada chamada de persistência é protegida no próprio metrics.py;
+        # uma falha no Supabase não deve interromper a resposta ao usuário.
+        metricas_etapas = resultado.get("stage_metrics", [])
+        if any(item.get("stage_name") == "gemini" for item in metricas_etapas):
+            status_execucao = "success"
+        else:
+            status_execucao = "no_documents"
 
+        if metrics_api and execution_id:
+            for metrica in metricas_etapas:
+                try:
+                    campos_permitidos = {
+                        "input_items",
+                        "output_items",
+                        "best_score",
+                        "input_tokens",
+                        "output_tokens",
+                        "model_name",
+                        "status",
+                        "error_code",
+                    }
+                    detalhes = {
+                        chave: valor
+                        for chave, valor in metrica.items()
+                        if chave in campos_permitidos
+                    }
+                    metrics_api.save_stage_metric(
+                        execution_id=execution_id,
+                        stage_name=metrica["stage_name"],
+                        duration_ms=metrica["duration_ms"],
+                        **detalhes,
+                    )
+                except Exception as erro_metricas:
+                    print(
+                        "[METRICS][AVISO] Falha ao encaminhar métrica "
+                        f"({type(erro_metricas).__name__})."
+                    )
 
     except Exception as erro:
 
         print(f"Erro na execução do RAG: {erro}")
+        status_execucao = "error"
 
         resposta = (
             "Não foi possível processar sua pergunta. "
@@ -570,6 +632,22 @@ if pergunta:
 
         # Em caso de erro, não há documentos associados a uma resposta gerada.
         documentos_utilizados = []
+
+    finally:
+        # Finaliza o registro mesmo quando o processamento do RAG falhar.
+        # O tempo total inclui a carga inicial dos modelos quando aplicável.
+        if metrics_api and execution_id:
+            try:
+                metrics_api.finish_execution(
+                    execution_id=execution_id,
+                    started_perf_counter=inicio_execucao,
+                    status=status_execucao,
+                )
+            except Exception as erro_metricas:
+                print(
+                    "[METRICS][AVISO] Falha ao finalizar execução "
+                    f"({type(erro_metricas).__name__})."
+                )
 
 
     # Armazena a resposta do assistente.

@@ -22,6 +22,8 @@ class GraphState(TypedDict):
     documents: list             # Documentos selecionados pelo Reranker.
     answer: str                 # Resposta final gerada pelo Gemini.
     used_documents: list        # Documentos efetivamente enviados ao Gemini.
+    execution_id: str           # Identificador da execução, fornecido pelo app.py.
+    stage_metrics: list         # Métricas técnicas coletadas pelos nós e persistidas pelo app.py.
 
 
 # ============================================================
@@ -45,9 +47,20 @@ def retrieve_node(state: GraphState):
     # Combina textos e metadados em uma lista de dicionários.
     retrieved = [{"document": doc, "metadata": meta} for doc, meta in zip(documents, metadatas)]
 
-    # Exibe o tempo total do nó Retrieve.
-    print(f"[TEMPO] Nó Retrieve: {time.perf_counter() - inicio:.2f} s")
-    return {"retrieved_documents": retrieved}
+    # Calcula a duração em milissegundos para registro posterior no Supabase.
+    duration_ms = (time.perf_counter() - inicio) * 1000
+    print(f"[TEMPO] Nó Retrieve: {duration_ms / 1000:.2f} s")
+
+    # Apenas coleta os dados; a persistência será feita pelo app.py.
+    stage_metrics = list(state.get("stage_metrics", []))
+    stage_metrics.append({
+        "stage_name": "retriever",
+        "duration_ms": duration_ms,
+        "input_items": 1,
+        "output_items": len(retrieved),
+        "status": "success",
+    })
+    return {"retrieved_documents": retrieved, "stage_metrics": stage_metrics}
 
 
 # ============================================================
@@ -116,9 +129,25 @@ def rerank_node(state: GraphState):
         print(f"Score: {item['rerank_score']:.4f}")
         print("-" * 50)
 
-    # Exibe o tempo total do nó Rerank.
-    print(f"[TEMPO] Nó Rerank: {time.perf_counter() - inicio:.2f} s")
-    return {"documents": final_documents}
+    # Calcula a duração e o melhor score para registro posterior.
+    duration_ms = (time.perf_counter() - inicio) * 1000
+    best_score = max(
+        (item["rerank_score"] for item in final_documents),
+        default=None,
+    )
+    print(f"[TEMPO] Nó Rerank: {duration_ms / 1000:.2f} s")
+
+    # Apenas coleta os dados; a persistência será feita pelo app.py.
+    stage_metrics = list(state.get("stage_metrics", []))
+    stage_metrics.append({
+        "stage_name": "reranker",
+        "duration_ms": duration_ms,
+        "input_items": len(documents),
+        "output_items": len(final_documents),
+        "best_score": best_score,
+        "status": "success",
+    })
+    return {"documents": final_documents, "stage_metrics": stage_metrics}
 
 
 # ============================================================
@@ -143,19 +172,49 @@ def generate_node(state: GraphState):
 
     # Mantém somente os documentos cujas fontes foram indicadas pelo Gemini.
     # Os objetos originais preservam o conteúdo e os metadados para a interface.
+    # A lista resultante representa as fontes efetivamente declaradas pelo modelo,
+    # depois da validação feita em generator.py contra os documentos enviados.
     used_documents = [
         documento for documento in state["documents"]
         if documento.get("metadata", {}).get("source") in fontes_utilizadas
     ]
 
-    # Exibe o tempo do nó Generate. O tempo da API também é medido no generator.py.
-    # Essas medições são aninhadas: não devem ser somadas entre si.
-    print(f"[TEMPO] Nó Generate: {time.perf_counter() - inicio:.2f} s")
+    # O generator.py já mede a chamada à API e devolve tokens, modelo e status.
+    # Reaproveitamos esse dicionário para não descartar dados que já foram
+    # capturados no ponto em que a resposta do Gemini é recebida.
+    generation_metrics = dict(resultado_geracao.get("metrics", {}))
 
-    # Devolve a resposta e somente as fontes que o Gemini identificou como utilizadas.
+    # Completa a métrica com quantidades conhecidas pelo LangGraph:
+    # input_items = documentos disponibilizados ao Gemini;
+    # output_items = documentos que o Gemini declarou como fontes utilizadas.
+    # Importante: output_items NÃO é a quantidade de respostas geradas.
+    generation_metrics.update({
+        "stage_name": "gemini",
+        "input_items": len(state["documents"]),
+        "output_items": len(used_documents),
+        "status": generation_metrics.get("status", "success"),
+    })
+
+    # Mede o tempo total do nó Generate para manter o diagnóstico no terminal.
+    # A métrica persistida duration_ms vem do generator.py e mede especificamente
+    # a chamada à API Gemini, evitando misturar processamento local com API.
+    duration_ms = (time.perf_counter() - inicio) * 1000
+    print(f"[TEMPO] Nó Generate: {duration_ms / 1000:.2f} s")
+    print(
+        "[INFO] Fontes efetivamente utilizadas pelo Gemini: "
+        f"{len(used_documents)}"
+    )
+
+    # Apenas coleta os dados; a persistência será feita pelo app.py.
+    # O app.py recebe a lista stage_metrics e grava cada etapa no Supabase.
+    stage_metrics = list(state.get("stage_metrics", []))
+    stage_metrics.append(generation_metrics)
+
+    # Devolve a resposta, os documentos-fonte e as métricas completas.
     return {
         "answer": answer,
-        "used_documents": used_documents
+        "used_documents": used_documents,
+        "stage_metrics": stage_metrics,
     }
 
 

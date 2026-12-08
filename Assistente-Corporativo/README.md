@@ -16,15 +16,16 @@ O desenvolvimento está sendo realizado em etapas, desde a preparação e
 indexação dos documentos até a recuperação semântica, o reranking, a
 geração de respostas e a orquestração do fluxo com LangGraph.
 
-> **Status do projeto:** as etapas 1 a 6 tiveram sua implementação
-> inicial concluída. A etapa 7 de avaliação foi concluída para o escopo
-> da V1, com limitações documentadas. A interface Streamlit foi
-> implementada e integrada ao LangGraph (Etapa 8), mas ainda possui
-> validações funcionais e de desempenho pendentes. A Etapa 9 está na fase
-> de definição arquitetural: autenticação obrigatória, usuários
-> provisionados exclusivamente pelo administrador e disponibilização de
-> uma demonstração pública. Os recursos de autenticação, administração,
-> persistência multiusuário e hospedagem ainda não foram implementados.
+> **Status do projeto:** as etapas 1 a 7 tiveram sua implementação e
+> avaliação inicial concluídas para o escopo da V1, com limitações
+> documentadas. A interface Streamlit foi implementada e integrada ao
+> LangGraph (Etapa 8), ainda com validações funcionais e de desempenho
+> pendentes. Na Etapa 9, a arquitetura do Supabase/PostgreSQL foi
+> definida e a estrutura inicial do banco, políticas RLS, privilégios
+> SQL e tabelas de métricas foi criada e verificada estruturalmente. A
+> integração do login, persistência multiusuário, gravação das métricas
+> pelo Python, testes reais de autorização e hospedagem ainda não foi
+> implementada.
 
 ## 2. Tecnologias utilizadas
 
@@ -920,7 +921,11 @@ Assistente-Corporativo/
 
 │   ├── prompts.py
 
-│   └── graph.py
+│   ├── graph.py
+
+│   ├── database.py             # Cliente Supabase compartilhado
+
+│   └── metrics.py              # Persistência opcional das métricas do RAG
 
 │
 
@@ -1003,9 +1008,10 @@ raiz do projeto:
 streamlit run app.py
 ```
 
-A interface será aberta no navegador. A inicialização ainda pode levar
-alguns segundos devido ao carregamento dos modelos importados pelos
-módulos do RAG; essa etapa está prevista para análise e otimização.
+A interface será aberta no navegador. No código atual, a importação do
+grafo e o carregamento dos modelos E5/CrossEncoder ocorrem sob demanda,
+quando a primeira pergunta é enviada. Nas execuções seguintes, os
+módulos permanecem no cache de importação do Python.
 
 ## 12. Próximas etapas
 
@@ -1051,9 +1057,9 @@ módulos do RAG; essa etapa está prevista para análise e otimização.
     inicialização sob demanda, sem alterar o comportamento do RAG antes
     de medir os gargalos.
 -   [x] **Conferência inicial das dependências:** o arquivo
-    `requirements.txt` recebido já declara `streamlit`. Ainda será
-    necessário validar a instalação completa e a compatibilidade das
-    versões no ambiente de implantação.
+    `requirements.txt` declara `streamlit`. Ainda será necessário
+    validar a instalação completa e a compatibilidade das versões no
+    ambiente de implantação.
 -   [ ] **Finalização:** revisar o código, documentar a instalação e
     execução completas, treinar a apresentação do projeto e
     disponibilizar a versão final no GitHub.
@@ -1064,23 +1070,22 @@ O arquivo [`README_DESAFIO.md`](README_DESAFIO.md) mantém os requisitos
 originais do desafio, preservados separadamente da documentação de
 implementação deste projeto.
 
-
 ## 14. Etapa 9 --- Cadastro de usuários, administração e hospedagem
 
 ### 14.1. Decisões de escopo
 
-Em 04/12/2026 foram definidos os requisitos funcionais desta etapa:
+Foram definidos os seguintes requisitos funcionais para esta etapa:
 
-- **Cadastro de usuários:** somente o administrador poderá criar e
-  gerenciar contas. Não haverá formulário de cadastro público.
-- **Acesso à demonstração:** a aplicação terá um endereço público na
-  internet, mas o uso do assistente exigirá autenticação.
-- **Separação de dados:** cada usuário deverá acessar somente suas
-  próprias conversas e mensagens. O histórico não poderá ser compartilhado
-  entre contas por simples manipulação da interface.
-- **Administração:** o administrador deverá poder provisionar contas,
-  consultar usuários e alterar seu estado de acesso (por exemplo,
-  bloquear ou reativar uma conta).
+-   **Cadastro de usuários:** somente o administrador poderá criar e
+    gerenciar contas. Não haverá formulário de cadastro público.
+-   **Acesso à demonstração:** a aplicação terá um endereço público na
+    internet, mas o uso do assistente exigirá autenticação.
+-   **Separação de dados:** cada usuário deverá acessar somente suas
+    próprias conversas e mensagens. O histórico não poderá ser
+    compartilhado entre contas por simples manipulação da interface.
+-   **Administração:** o administrador deverá poder provisionar contas,
+    consultar usuários e alterar seu estado de acesso (por exemplo,
+    bloquear ou reativar uma conta).
 
 Esses itens representam requisitos definidos, não funcionalidades já
 entregues.
@@ -1090,20 +1095,40 @@ entregues.
 A arquitetura inicial proposta separa a interface, a identidade dos
 usuários, os dados transacionais e a recuperação vetorial:
 
-| Camada | Tecnologia/serviço proposto | Responsabilidade |
-|---|---|---|
-| Interface | Streamlit | Apresentar o chat e o painel administrativo |
-| Hospedagem da aplicação | Streamlit Community Cloud | Publicar a demonstração web |
-| Identidade e autenticação | Supabase Auth (opção preferencial a validar) | Login, sessão e credenciais |
-| Banco relacional | PostgreSQL gerenciado pelo Supabase | Perfis, papéis, conversas, mensagens e auditoria |
-| RAG | LangGraph existente | Orquestrar Retriever, Reranker e Generator |
-| Banco vetorial | ChromaDB existente | Armazenar e recuperar os vetores documentais |
-| Modelos | E5-small, BGE Reranker e Gemini | Embeddings, reranking e geração |
+  -----------------------------------------------------------------------
+  Camada                  Tecnologia/serviço      Responsabilidade
+                          proposto                
+  ----------------------- ----------------------- -----------------------
+  Interface               Streamlit               Apresentar o chat e o
+                                                  painel administrativo
 
-A adoção de Supabase Auth é uma recomendação arquitetural para evitar
-implementar armazenamento e verificação de senhas manualmente. A
-integração ainda precisa ser validada. A chave administrativa do serviço
-deverá existir somente no backend/Secrets e nunca no navegador ou no
+  Hospedagem da aplicação Streamlit Community     Publicar a demonstração
+                          Cloud                   web
+
+  Identidade e            Supabase Auth           Login, sessão e
+  autenticação                                    credenciais (integração
+                                                  ainda pendente)
+
+  Banco relacional        PostgreSQL gerenciado   Perfis, papéis,
+                          pelo Supabase           conversas, mensagens,
+                                                  auditoria e métricas
+                                                  técnicas
+
+  RAG                     LangGraph existente     Orquestrar Retriever,
+                                                  Reranker e Generator
+
+  Banco vetorial          ChromaDB existente      Armazenar e recuperar
+                                                  os vetores documentais
+
+  Modelos                 E5-small, BGE Reranker  Embeddings, reranking e
+                          e Gemini                geração
+  -----------------------------------------------------------------------
+
+O Supabase Auth foi escolhido para evitar implementar armazenamento e
+verificação de senhas manualmente. O projeto Supabase foi criado na
+região de São Paulo. A integração da autenticação com a aplicação ainda
+precisa ser implementada. A chave administrativa do serviço deverá
+existir somente no backend/Secrets e nunca no navegador ou no
 repositório.
 
 O PostgreSQL não substituirá o ChromaDB: o banco relacional ficará
@@ -1112,15 +1137,16 @@ responsável pela busca vetorial.
 
 ### 14.3. Fluxo de acesso previsto
 
-1. O visitante abre o endereço público da demonstração.
-2. A aplicação apresenta a tela de login.
-3. O serviço de autenticação valida as credenciais e estabelece a sessão.
-4. A aplicação consulta o perfil e o papel do usuário.
-5. Usuários comuns acessam o chat e seus próprios históricos.
-6. O administrador também recebe acesso às funções de gerenciamento
-   de usuários.
-7. Toda operação de leitura ou gravação de histórico deve ser filtrada e
-   autorizada no backend pelo identificador do usuário autenticado.
+1.  O visitante abre o endereço público da demonstração.
+2.  A aplicação apresenta a tela de login.
+3.  O serviço de autenticação valida as credenciais e estabelece a
+    sessão.
+4.  A aplicação consulta o perfil e o papel do usuário.
+5.  Usuários comuns acessam o chat e seus próprios históricos.
+6.  O administrador também recebe acesso às funções de gerenciamento de
+    usuários.
+7.  Toda operação de leitura ou gravação de histórico deve ser filtrada
+    e autorizada no backend pelo identificador do usuário autenticado.
 
 Não haverá criação de conta pelo visitante. O primeiro administrador
 deverá ser provisionado por procedimento controlado, fora de um fluxo
@@ -1129,43 +1155,43 @@ os demais usuários.
 
 ### 14.4. Modelo de dados inicial
 
-O esquema relacional será detalhado antes da implementação. A proposta
-inicial contempla:
+O esquema relacional inicial foi criado no projeto Supabase e contempla:
 
-| Entidade/tabela | Dados e finalidade |
-|---|---|
-| `profiles` | Identificador do usuário, nome, papel e estado da conta |
-| `conversations` | Conversas pertencentes a um usuário |
-| `messages` | Perguntas e respostas associadas a uma conversa |
-| `activity_logs` | Eventos administrativos e de segurança relevantes |
+  Entidade/tabela   Dados e finalidade
+  ----------------- ---------------------------------------------------------
+  `profiles`        Identificador do usuário, nome, papel e estado da conta
+  `conversations`   Conversas pertencentes a um usuário
+  `messages`        Perguntas e respostas associadas a uma conversa
+  `activity_logs`   Eventos administrativos e de segurança relevantes
 
-A identidade e as credenciais poderão ficar sob responsabilidade do
-Supabase Auth; nesse caso, `profiles` manterá os dados complementares e
-a associação com o identificador de autenticação. A política de acesso
-deverá impedir que um usuário consulte conversas ou mensagens de outra
-conta. As regras deverão ser aplicadas no backend e, quando utilizado,
-também por Row Level Security (RLS) no PostgreSQL.
+A identidade e as credenciais ficam sob responsabilidade do Supabase
+Auth; `profiles` mantém os dados complementares e utiliza o mesmo UUID
+da conta em `auth.users`. As políticas de acesso foram criadas com Row
+Level Security (RLS) no PostgreSQL. A integração da aplicação com essas
+tabelas e a validação por sessões reais ainda estão pendentes.
 
 ### 14.5. Segurança e configuração
 
-- Segredos e chaves de API serão configurados nos Secrets da hospedagem
-  ou em variáveis de ambiente locais.
-- Arquivos `.env` e `.streamlit/secrets.toml` com credenciais não poderão
-  ser versionados.
-- A chave `service_role` do Supabase, se utilizada, será exclusivamente
-  de servidor e nunca será exposta ao cliente.
-- As permissões administrativas serão verificadas no backend; ocultar
-  botões na interface não será considerado controle de acesso suficiente.
-- O histórico será sempre associado à identidade autenticada.
-- A aplicação deverá tratar sessão expirada, usuário bloqueado e falhas
-  de autenticação sem revelar informações sensíveis.
+-   Segredos e chaves de API serão configurados nos Secrets da
+    hospedagem ou em variáveis de ambiente locais.
+-   Arquivos `.env` e `.streamlit/secrets.toml` com credenciais não
+    poderão ser versionados.
+-   A chave `service_role` do Supabase, se utilizada, será
+    exclusivamente de servidor e nunca será exposta ao cliente.
+-   As permissões administrativas serão verificadas no backend; ocultar
+    botões na interface não será considerado controle de acesso
+    suficiente.
+-   O histórico será sempre associado à identidade autenticada.
+-   A aplicação deverá tratar sessão expirada, usuário bloqueado e
+    falhas de autenticação sem revelar informações sensíveis.
 
 ### 14.6. Persistência e hospedagem do ChromaDB
 
 A persistência local do ChromaDB funciona no ambiente de desenvolvimento
 atual, mas não deve ser considerada automaticamente durável em uma
 hospedagem gerenciada. O diretório local da aplicação poderá ser
-reinicializado ou não oferecer persistência garantida entre implantações.
+reinicializado ou não oferecer persistência garantida entre
+implantações.
 
 Antes da publicação, será necessário decidir e testar como os documentos
 e vetores serão mantidos disponíveis. As alternativas incluem hospedar o
@@ -1178,7 +1204,7 @@ implementada nesta etapa.
 A organização abaixo é uma proposta para orientar a implementação. Os
 arquivos ainda não devem ser considerados existentes:
 
-```text
+``` text
 Assistente-Corporativo/
 ├── app.py
 ├── pages/
@@ -1208,32 +1234,375 @@ Assistente-Corporativo/
 ```
 
 Os módulos de autenticação, banco relacional, usuários e histórico serão
-introduzidos gradualmente. A interface RAG existente deverá ser preservada
-durante essa evolução.
+introduzidos gradualmente. A interface RAG existente deverá ser
+preservada durante essa evolução.
 
 ### 14.8. Plano de implementação
 
-- [ ] Validar a arquitetura de autenticação e a criação controlada do
-  primeiro administrador.
-- [ ] Criar o projeto PostgreSQL/Supabase e configurar os Secrets.
-- [ ] Definir e criar as tabelas de perfis, conversas, mensagens e logs.
-- [ ] Implementar autenticação e autorização no backend.
-- [ ] Implementar cadastro, bloqueio e reativação de usuários pelo
-  administrador.
-- [ ] Integrar o histórico persistente, isolado por usuário.
-- [ ] Adaptar o `app.py` para exigir login sem remover os recursos atuais
-  da interface.
-- [ ] Definir e validar a persistência do ChromaDB/documentos no ambiente
-  de hospedagem.
-- [ ] Preparar a implantação pública e configurar as variáveis secretas.
-- [ ] Executar testes de acesso anônimo, usuário comum, administrador,
-  isolamento de histórico, sessão expirada e usuário bloqueado.
-- [ ] Validar a demonstração publicada e atualizar as instruções de
-  instalação e operação.
+-   [ ] Validar a arquitetura de autenticação e a criação controlada do
+    primeiro administrador.
+-   [x] Criar o projeto PostgreSQL/Supabase na região de São Paulo.
+-   [x] Criar as tabelas iniciais de perfis, conversas, mensagens e
+    logs.
+-   [x] Definir os papéis `admin`, `support` e `collaborator` no banco.
+-   [x] Criar políticas RLS e ajustar privilégios SQL das tabelas
+    iniciais.
+-   [x] Criar as tabelas de métricas técnicas do RAG e suas políticas
+    RLS.
+-   [ ] Configurar e validar as opções de autenticação do Supabase Auth.
+-   [ ] Implementar a integração de autenticação e autorização no
+    backend.
+-   [ ] Implementar autenticação e autorização no backend.
+-   [ ] Implementar cadastro, bloqueio e reativação de usuários pelo
+    administrador.
+-   [ ] Integrar o histórico persistente, isolado por usuário.
+-   [ ] Adaptar o `app.py` para exigir login sem remover os recursos
+    atuais da interface.
+-   [ ] Definir e validar a persistência do ChromaDB/documentos no
+    ambiente de hospedagem.
+-   [ ] Preparar a implantação pública e configurar as variáveis
+    secretas.
+-   [ ] Executar testes de acesso anônimo, usuário comum, administrador,
+    isolamento de histórico, sessão expirada e usuário bloqueado.
+-   [ ] Validar a demonstração publicada e atualizar as instruções de
+    instalação e operação.
 
-**Status da Etapa 9 em 04/12/2026:** requisitos de cadastro e hospedagem
-definidos; arquitetura inicial documentada; implementação ainda não
-iniciada. As escolhas de serviço e persistência deverão ser confirmadas
-por testes antes da publicação.
+**Status da Etapa 9:** o projeto Supabase foi criado na região de São
+Paulo. As tabelas relacionais iniciais e as tabelas de métricas foram
+criadas. As políticas RLS, os privilégios SQL e as permissões de
+execução das funções auxiliares foram conferidos por consultas ao
+catálogo do PostgreSQL. Essas verificações confirmam a configuração
+estrutural, mas ainda não substituem testes de autorização com sessões
+reais dos três papéis. A autenticação na aplicação, a persistência do
+histórico, a associação entre execução e usuário, a gestão de usuários e
+a hospedagem continuam pendentes. A gravação das métricas técnicas já
+possui integração inicial no código, ainda sujeita a testes de ponta a
+ponta.
 
+### 14.9. Decisões sobre propriedade da plataforma e papéis da aplicação
 
+Foi definida uma separação explícita entre a administração da plataforma
+Supabase e a administração funcional do Assistente Corporativo:
+
+-   **Proprietário da plataforma Supabase:** somente o responsável pelo
+    projeto terá acesso ao painel Supabase, às configurações do projeto,
+    ao banco, à autenticação e às credenciais administrativas. Essa
+    conta não é um papel da aplicação.
+-   **`admin` (papel da aplicação):** administrador funcional do
+    Assistente. Poderá consultar as informações administrativas e as
+    métricas, além de futuramente gerenciar usuários e configurações da
+    aplicação. Não recebe, por isso, acesso ao painel Supabase.
+-   **`support`:** poderá consultar exclusivamente métricas técnicas e
+    indicadores agregados do RAG. Não deverá consultar o conteúdo das
+    perguntas, respostas, conversas ou a associação entre uma execução e
+    a identidade do colaborador.
+-   **`collaborator`:** poderá utilizar o chat e, quando o histórico for
+    integrado, consultar somente suas próprias conversas e mensagens.
+    Não terá acesso às métricas nem às funções administrativas.
+
+Não haverá cadastro público. As contas serão provisionadas de forma
+controlada pelo responsável/administração da aplicação. O fluxo de
+criação de usuários pelo painel administrativo ainda será implementado.
+
+O primeiro usuário foi criado no Supabase Auth. O trigger criou
+automaticamente seu registro em `public.profiles` com o papel padrão
+`collaborator`. Em seguida, o papel foi promovido manualmente para
+`admin` por SQL, mantendo o status `active`. O UUID e o e-mail da conta
+não são reproduzidos nesta documentação. A coluna `profiles.role` aceita
+`admin`, `support` e `collaborator`, e a coluna `profiles.status` aceita
+`active` e `blocked`.
+
+### 14.10. Estrutura relacional criada no Supabase
+
+O banco PostgreSQL gerenciado pelo Supabase foi criado no projeto
+`assistente_corporativo_rag`, na região de São Paulo. O PostgreSQL foi
+escolhido para os dados transacionais e de controle de acesso. Ele não
+substitui o ChromaDB, que continua sendo a base vetorial do RAG.
+
+As tabelas iniciais criadas no schema `public` são:
+
+  ---------------------------------------------------------------------
+  Tabela                             Finalidade
+  ---------------------------------- ----------------------------------
+  `profiles`                         Perfil complementar do usuário,
+                                     papel (`role`), estado (`status`)
+                                     e vínculo com `auth.users`
+
+  `conversations`                    Conversas pertencentes a um
+                                     usuário (`user_id`)
+
+  `messages`                         Mensagens de usuário/assistente
+                                     vinculadas a uma conversa, com
+                                     fontes em JSONB
+
+  `activity_logs`                    Registro de eventos
+                                     administrativos e de auditoria,
+                                     com ator, alvo, ação, detalhes e
+                                     data
+  ---------------------------------------------------------------------
+
+Foram criados índices para localizar conversas por usuário, mensagens
+por conversa e eventos de auditoria por data. A exclusão de um perfil
+está relacionada às regras de integridade referencial definidas nas
+chaves estrangeiras.
+
+### 14.11. Row Level Security (RLS) e privilégios SQL
+
+A RLS foi habilitada nas quatro tabelas iniciais. As políticas foram
+criadas para que o banco aplique as regras de acesso por registro, além
+dos controles que futuramente serão feitos no backend.
+
+Resumo das políticas criadas:
+
+  ---------------------------------------------------------------------
+  Tabela                             Regra de acesso configurada
+  ---------------------------------- ----------------------------------
+  `profiles`                         Usuário consulta o próprio perfil;
+                                     administrador pode consultar
+                                     perfis e atualizar perfis
+
+  `conversations`                    Administrador consulta/gerencia
+                                     todas; colaborador consulta e
+                                     gerencia somente as próprias;
+                                     suporte não recebe acesso
+
+  `messages`                         Administrador consulta mensagens;
+                                     colaborador consulta e insere
+                                     mensagens apenas em suas próprias
+                                     conversas; suporte não recebe
+                                     acesso
+
+  `activity_logs`                    Consulta permitida somente ao
+                                     administrador
+  ---------------------------------------------------------------------
+
+As funções auxiliares `is_active_user()`, `is_admin()`, `is_support()` e
+`is_collaborator()` foram criadas para centralizar as verificações de
+papel e estado. Elas utilizam `SECURITY DEFINER` e `search_path` fixado,
+com referências explícitas aos objetos do schema.
+
+Os privilégios SQL das tabelas. Os privilégios anteriores de `anon` e
+`authenticated` foram revogados e concedidos novamente de forma
+explícita:
+
+  Tabela            `authenticated`
+  ----------------- ----------------------------------------
+  `profiles`        `SELECT`, `UPDATE`
+  `conversations`   `SELECT`, `INSERT`, `UPDATE`, `DELETE`
+  `messages`        `SELECT`, `INSERT`
+  `activity_logs`   `SELECT`
+
+O papel `anon` não recebeu privilégios nessas tabelas. A RLS continua
+sendo responsável por filtrar os registros que cada usuário autenticado
+pode acessar. Portanto, `GRANT SELECT` não significa que todos os
+usuários possam consultar todas as linhas.
+
+As quatro funções auxiliares utilizam as permissões configuradas. A
+permissão `EXECUTE` herdada de `PUBLIC` foi revogada e concedida
+explicitamente a `authenticated`; o proprietário `postgres` manteve seus
+privilégios. Isso evita que usuários anônimos executem diretamente essas
+funções.
+
+As consultas ao catálogo do PostgreSQL confirmaram a existência e a
+configuração das políticas e privilégios no catálogo do PostgreSQL.
+**Ainda não foram executados testes de ponta a ponta com sessões
+autenticadas reais** para comprovar cada cenário de acesso, bloqueio e
+isolamento.
+
+### 14.12. Modelagem das métricas técnicas do RAG
+
+Foi decidido que as métricas devem ser associadas a cada execução de uma
+pergunta, e não somente ao usuário. Cada envio ao RAG terá um
+identificador único `execution_id` (UUID). Assim, perguntas repetidas
+pelo mesmo colaborador geram execuções independentes e medições
+próprias.
+
+Para separar desempenho técnico de identidade e conteúdo das conversas,
+foram criadas três tabelas:
+
+  ---------------------------------------------------------------------
+  Tabela                             Finalidade e decisão
+  ---------------------------------- ----------------------------------
+  `rag_executions`                   Uma linha por execução:
+                                     identificador, início/fim, tempo
+                                     total, estado e etapa de erro
+
+  `rag_stage_metrics`                Uma linha por etapa da execução:
+                                     Retriever, Reranker ou Gemini,
+                                     duração, quantidades de
+                                     entrada/saída, melhor score,
+                                     tokens, modelo e estado
+
+  `rag_execution_owners`             Associação separada entre
+                                     execução, `user_id` e
+                                     `conversation_id`; acesso
+                                     reservado ao administrador
+  ---------------------------------------------------------------------
+
+A tabela de etapas possui restrição para os nomes `retriever`,
+`reranker` e `gemini`, além de estados `success`, `error` e `skipped`. A
+execução possui estados `running`, `success`, `error` e `no_documents`.
+Os campos de duração são armazenados em milissegundos. Os campos de
+tokens poderão ser preenchidos quando os metadados de uso forem
+disponibilizados pela resposta da API do Gemini.
+
+**Decisão de privacidade:** as tabelas técnicas não armazenam o texto da
+pergunta, a resposta gerada nem o conteúdo dos documentos. O vínculo com
+o usuário e a conversa fica em `rag_execution_owners`, separada das
+métricas técnicas. Dessa forma, o perfil `support` pode analisar o
+comportamento do RAG sem consultar diretamente a identidade do
+colaborador ou o conteúdo da conversa.
+
+### 14.13. Políticas e privilégios das tabelas de métricas
+
+A RLS foi habilitada nas três tabelas de métricas. As políticas criadas
+são:
+
+  Tabela                   Consulta permitida
+  ------------------------ ---------------------
+  `rag_executions`         `admin` e `support`
+  `rag_stage_metrics`      `admin` e `support`
+  `rag_execution_owners`   Somente `admin`
+
+O `collaborator` não possui política de consulta nessas tabelas. O
+`support` não possui política de consulta à tabela de associação entre
+execução e usuário.
+
+Os privilégios SQL foram definidos separadamente das políticas RLS:
+
+-   `anon`: nenhum privilégio nas três tabelas.
+-   `authenticated`: `SELECT` nas três tabelas; a RLS limita as linhas
+    visíveis conforme o papel.
+-   `service_role`: privilégios completos nas três tabelas para permitir
+    que o backend registre as execuções e etapas.
+
+A chave `service_role` ignora a RLS e, por isso, deverá ser utilizada
+exclusivamente no servidor, por meio de Secrets/variáveis de ambiente.
+Ela nunca poderá ser incluída no código enviado ao navegador, em
+arquivos versionados ou em logs. O módulo `src.database` já lê essa
+chave do ambiente/Secrets e inicializa um cliente Supabase
+compartilhado; o módulo `src.metrics` utiliza esse cliente para gravar
+métricas no servidor.
+
+### 14.14. Decisões de arquitetura e pontos ainda pendentes
+
+As decisões tomadas nesta etapa foram:
+
+1.  Manter PostgreSQL/Supabase para identidade, perfis, conversas,
+    mensagens, auditoria e métricas operacionais.
+2.  Manter ChromaDB como banco vetorial nesta versão; não migrar agora
+    para pgvector ou outro banco vetorial.
+3.  Usar `execution_id` como identificador principal de cada execução
+    técnica do RAG e manter a identidade do usuário em tabela separada.
+4.  Separar os papéis `admin`, `support` e `collaborator` do acesso de
+    proprietário ao painel Supabase.
+5.  Aplicar defesa em profundidade: privilégios SQL, RLS e validações no
+    backend, sem confiar apenas na interface Streamlit.
+6.  Não armazenar texto de perguntas/respostas nas tabelas de métricas.
+7.  Manter a chave `service_role` exclusivamente no backend.
+
+Ainda estão pendentes: configurar e testar as opções do Supabase Auth;
+implementar login e sessão no Streamlit; implementar provisionamento,
+bloqueio e reativação de usuários; integrar a persistência de conversas
+e mensagens; associar as execuções métricas ao usuário/conversa; validar
+a gravação das métricas em cenários reais; testar o acesso com sessões
+reais de `admin`, `support` e `collaborator`; e decidir/testar a
+persistência do ChromaDB na hospedagem.
+
+A criação das tabelas e a inspeção das políticas/privilégios foram
+concluídas no Supabase, mas isso não deve ser descrito como autenticação
+ou autorização da aplicação já finalizadas. A persistência técnica
+inicial das métricas foi integrada ao fluxo Streamlit/LangGraph. A
+próxima atividade é implementar e testar o Supabase Auth, sem remover
+funcionalidades existentes da interface e do fluxo RAG.
+
+### 14.15. Implementação dos módulos de banco e métricas
+
+**Cliente Supabase (`src/database.py`):**
+
+-   Carrega `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do ambiente ou
+    dos Secrets do Streamlit.
+-   Mantém um cliente Supabase compartilhado em cache e permite sua
+    renovação com `refresh=True`.
+-   Oferece modo opcional (`required=False`) para recursos que podem
+    operar sem o banco e modo obrigatório (`required=True`) para
+    operações que dependem do Supabase.
+-   Evita imprimir credenciais nos logs.
+-   Utiliza `service_role`, portanto permanece restrito ao backend. Esse
+    cliente é destinado às operações internas e não representa a sessão
+    autenticada de um colaborador.
+
+**Persistência de métricas (`src/metrics.py`):**
+
+-   `start_execution()` cria o registro da execução em `rag_executions`,
+    com UUID, horário UTC e estado inicial `running`.
+-   `save_stage_metric()` registra as etapas `retriever`, `reranker` e
+    `gemini` em `rag_stage_metrics`.
+-   As métricas incluem duração, quantidades de entrada/saída, melhor
+    score, tokens, modelo, estado e código de erro opcional.
+-   `finish_execution()` registra horário final, duração total e estado
+    (`success`, `error` ou `no_documents`).
+-   `save_execution_owner()` disponibiliza a gravação separada do
+    vínculo entre execução, usuário e conversa; sua integração ao fluxo
+    de autenticação permanece pendente.
+-   A persistência é opcional: falhas na telemetria não devem
+    interromper a execução do RAG.
+-   As tabelas técnicas não recebem o texto das perguntas, respostas ou
+    conteúdo dos chunks.
+
+**Integração com Streamlit e LangGraph (`app.py` e `src/graph.py`):**
+
+1.  O `app.py` inicia o registro da execução e obtém um `execution_id`.
+2.  O grafo e os modelos são importados sob demanda, no primeiro envio
+    de pergunta.
+3.  O `execution_id` é incluído no estado inicial do LangGraph.
+4.  Os nós Retrieve, Rerank e Generate coletam métricas e as retornam em
+    `stage_metrics`.
+5.  O `app.py` persiste as métricas de cada etapa e finaliza o registro
+    da execução.
+6.  As falhas de persistência são tratadas sem interromper a resposta do
+    RAG.
+
+O tempo total registrado inclui a importação inicial do grafo e o
+carregamento dos modelos quando ocorrem na primeira pergunta. A duração
+da etapa Gemini mede especificamente o intervalo da chamada à API.
+
+**Estado da integração:**
+
+-   A gravação das métricas técnicas está conectada ao fluxo
+    Streamlit/LangGraph.
+-   A função `save_execution_owner()` ainda não está integrada ao fluxo.
+-   A autenticação de usuários e a consulta ao perfil em `profiles`
+    ainda não estão integradas ao aplicativo.
+-   O histórico de conversas e mensagens permanece em
+    `st.session_state`.
+-   `is_metrics_enabled()` verifica a presença das credenciais, não a
+    disponibilidade efetiva do serviço.
+-   Os cenários de falha de conexão e falha de gravação ainda precisam
+    de testes funcionais específicos.
+
+**Funcionalidades da interface mantidas:**
+
+-   Criação e alternância de conversas durante a sessão.
+-   Exibição de até cinco perguntas recentes únicas e seleção para
+    reutilização.
+-   Escape de Markdown nos rótulos laterais.
+-   Exibição imediata da pergunta enviada.
+-   Respostas formatadas em Markdown.
+-   Expander com documentos utilizados e downloads dos documentos-fonte
+    disponíveis.
+-   Indicador personalizado de processamento com animação.
+-   Tentativa de rolagem automática.
+-   Execução da recuperação e geração pelo LangGraph.
+
+### 14.16. Estado da Etapa 9
+
+A camada de conexão com o Supabase e a persistência técnica das métricas
+estão implementadas e integradas ao fluxo Streamlit/LangGraph.
+Permanecem pendentes a associação das execuções aos usuários e
+conversas, a autenticação, a persistência relacional do histórico e a
+administração de contas.
+
+Os próximos componentes da aplicação são a autenticação e gestão de
+sessões, o provisionamento administrativo de usuários e a persistência
+relacional do histórico de conversas e mensagens.

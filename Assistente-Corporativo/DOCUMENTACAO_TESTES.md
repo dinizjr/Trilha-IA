@@ -66,17 +66,18 @@ interpretados como probabilidades calibradas.
 
 Os testes foram organizados cronologicamente em `tests/`:
 
-  -------------------------------------------------------------------------
+  ----------------------------------------------------------------------
   Script                                   Finalidade
-  ---------------------------------------- --------------------------------
-  `test_01_retrieval.py`                   Avaliação inicial da recuperação
-                                           semântica
+  ---------------------------------------- -----------------------------
+  `test_01_retrieval.py`                   Avaliação inicial da
+                                           recuperação semântica
 
   `test_02_reranker.py`                    Avaliação do Reranker em
                                            perguntas diretas
 
   `test_03_reranker_semantic.py`           Avaliação semântica com
-                                           múltiplos documentos relevantes
+                                           múltiplos documentos
+                                           relevantes
 
   `test_04_diagnostico_retriever.py`       Diagnóstico de formulações
                                            abrangentes e específicas
@@ -85,7 +86,8 @@ Os testes foram organizados cronologicamente em `tests/`:
                                            múltiplas consultas
 
   `test_06_multi_query_reranker.py`        Comparação do reranking com
-                                           pergunta original e subconsultas
+                                           pergunta original e
+                                           subconsultas
 
   `test_07_reranker_query_variations.py`   Comparação de formulações
                                            alternativas para o Reranker
@@ -98,9 +100,9 @@ Os testes foram organizados cronologicamente em `tests/`:
                                            embeddings; resultados
                                            registrados na seção 8
 
-  `test_10_generator_evaluation.py`        Avaliação do Generator com Top 3
-                                           e Top 5
-  -------------------------------------------------------------------------
+  `test_10_generator_evaluation.py`        Avaliação do Generator com
+                                           Top 3 e Top 5
+  ----------------------------------------------------------------------
 
 ## 4. Testes iniciais
 
@@ -246,7 +248,7 @@ falha nas perguntas abrangentes.
 
 ### 5.2. Revisão de `embeddings.py` e `ingest.py`
 
-A revisão dos arquivos indicou:
+A implementação desses módulos contempla:
 
 **`embeddings.py`** - carrega `SentenceTransformer` usando o modelo
 definido em `EMBEDDING_MODEL`; - mantém o modelo carregado no módulo; -
@@ -289,16 +291,16 @@ despesas de viagem, cujo gabarito continha seis documentos essenciais.
 
   ---------------------------------------------------------------------
   Estratégia          Recall dos essenciais no          Cobertura dos 6
-                                        Top 10               essenciais
+                      Top 10                                 essenciais
   ------------------- ------------------------ ------------------------
-  Busca única +                            3/6                      ---
+  Busca única +       3/6                                           ---
   Reranker                                     
 
-  Multi-Query +                            4/6            6/6 no Top 13
+  Multi-Query +       4/6                                 6/6 no Top 13
   Reranker usando a                            
   pergunta original                            
 
-  Multi-Query com                          4/6            6/6 no Top 13
+  Multi-Query com     4/6                                 6/6 no Top 13
   agregação do maior                           
   score das                                    
   subconsultas                                 
@@ -391,8 +393,8 @@ nesse experimento.
 
 ### 7.2. Análise do conteúdo documental
 
-A leitura dos documentos relacionados mostrou sobreposição de
-vocabulário e de assuntos:
+Os documentos relacionados apresentam sobreposição de vocabulário e de
+assuntos:
 
 -   `009_comprovacao_das_despesas.txt`: exige nota fiscal ou recibo
     válido, identificação do estabelecimento, data e valor; comprovantes
@@ -679,73 +681,73 @@ ambiente de execução e não garantias de latência.
 A análise foi feita comparando as respostas geradas com os pontos
 esperados definidos no gabarito de cada pergunta.
 
-  ----------------------------------------------------------------------------
-  Teste          Categoria      Observação --- Top 3          Observação ---
-                                                              Top 5 (avaliação
-                                                              completa)
-  -------------- -------------- ----------------------------- ----------------
-  1              Resposta       Resposta correta sobre a      Resposta correta
-                 direta         exceção para classe executiva 
+  ------------------------------------------------------------------------
+  Teste        Categoria    Observação --- Top 3          Observação ---
+                                                          Top 5 (avaliação
+                                                          completa)
+  ------------ ------------ ----------------------------- ----------------
+  1            Resposta     Resposta correta sobre a      Resposta correta
+               direta       exceção para classe executiva 
 
-  2              Resposta       Informou corretamente o prazo Resposta correta
-                 direta         de 5 dias úteis               
+  2            Resposta     Informou corretamente o prazo Resposta correta
+               direta       de 5 dias úteis               
 
-  3              Resposta       Informou estabelecimento,     Mesma omissão
-                 direta         data e valor, mas omitiu a    
-                                possibilidade de rejeição de  
-                                comprovantes                  
-                                ilegíveis/incompletos         
+  3            Resposta     Informou estabelecimento,     Mesma omissão
+               direta       data e valor, mas omitiu a    
+                            possibilidade de rejeição de  
+                            comprovantes                  
+                            ilegíveis/incompletos         
 
-  4              Múltiplos      Não recuperou o documento de  Recuperou o
-                 documentos     solicitação; omitiu           documento de
-                                antecedência mínima e campos  solicitação e
-                                obrigatórios                  respondeu esses
-                                                              pontos
+  4            Múltiplos    Não recuperou o documento de  Recuperou o
+               documentos   solicitação; omitiu           documento de
+                            antecedência mínima e campos  solicitação e
+                            obrigatórios                  respondeu esses
+                                                          pontos
 
-  5              Múltiplos      Abordou alimentação,          Incluiu
-                 documentos     transporte e comprovação, mas hospedagem e
-                                omitiu hospedagem, despesas   despesas não
-                                não reembolsáveis e prazos de reembolsáveis,
-                                prestação/análise/pagamento   mas ainda omitiu
-                                                              os prazos
+  5            Múltiplos    Abordou alimentação,          Incluiu
+               documentos   transporte e comprovação, mas hospedagem e
+                            omitiu hospedagem, despesas   despesas não
+                            não reembolsáveis e prazos de reembolsáveis,
+                            prestação/análise/pagamento   mas ainda omitiu
+                                                          os prazos
 
-  6              Múltiplos      Respondeu passagens,          Resultado
-                 documentos     hospedagem e alimentação; não semelhante;
-                                recuperou o documento 007     também não
-                                                              recuperou o
-                                                              documento 007
+  6            Múltiplos    Respondeu passagens,          Resultado
+               documentos   hospedagem e alimentação; não semelhante;
+                            recuperou o documento 007     também não
+                                                          recuperou o
+                                                          documento 007
 
-  7              Resposta       Resposta adequada sobre nota  Resposta
-                 parcial        fiscal/recibo e declaração    adequada,
-                                própria                       incluindo
-                                                              rejeição de
-                                                              comprovantes
-                                                              incompletos
+  7            Resposta     Resposta adequada sobre nota  Resposta
+               parcial      fiscal/recibo e declaração    adequada,
+                            própria                       incluindo
+                                                          rejeição de
+                                                          comprovantes
+                                                          incompletos
 
-  8              Resposta       Resposta completa sobre       Resposta
-                 parcial        modalidades de transporte,    completa
-                                autorização, valor por km e   
-                                ausência de limite máximo de  
-                                quilômetros                   
+  8            Resposta     Resposta completa sobre       Resposta
+               parcial      modalidades de transporte,    completa
+                            autorização, valor por km e   
+                            ausência de limite máximo de  
+                            quilômetros                   
 
-  9              Resposta       Informou alimentação e        Informou
-                 parcial        hospedagem e ausência de teto alimentação e
-                                mensal; omitiu passagens e    hospedagem, mas
-                                transporte                    também omitiu
-                                                              passagens e
-                                                              transporte
+  9            Resposta     Informou alimentação e        Informou
+               parcial      hospedagem e ausência de teto alimentação e
+                            mensal; omitiu passagens e    hospedagem, mas
+                            transporte                    também omitiu
+                                                          passagens e
+                                                          transporte
 
-  10             Informação     Indicou hotéis conveniados e  Indicou hotéis
-                 ausente        ausência de nome específico   conveniados e
-                                                              ausência de nome
-                                                              específico
+  10           Informação   Indicou hotéis conveniados e  Indicou hotéis
+               ausente      ausência de nome específico   conveniados e
+                                                          ausência de nome
+                                                          específico
 
-  11 e 12        Informação     Não inventou telefone ou      Mesmo
-                 ausente        sistema interno               comportamento
+  11 e 12      Informação   Não inventou telefone ou      Mesmo
+               ausente      sistema interno               comportamento
 
-  13 a 15        Fora de escopo Recusou responder com base em Mesmo
-                                conhecimento externo          comportamento
-  ----------------------------------------------------------------------------
+  13 a 15      Fora de      Recusou responder com base em Mesmo
+               escopo       conhecimento externo          comportamento
+  ------------------------------------------------------------------------
 
 ### 9.5. Reexecução seletiva --- Top 5 nos casos 4, 5, 6 e 9
 
@@ -753,48 +755,48 @@ Após a avaliação completa, os casos compostos 4, 5, 6 e 9 foram
 executados novamente com `reranker_top_k=5`, para examinar com mais
 detalhe as respostas e os documentos efetivamente recuperados.
 
-  ------------------------------------------------------------------------------------------
-  Teste             Documentos recuperados no Top 5         Resultado da resposta
-  ----------------- --------------------------------------- --------------------------------
-  4                 `014_viagens_emergenciais.txt`,         Resposta completa sobre
-                    `003_aprovacao_de_viagens.txt`,         antecedência de 7 dias corridos,
-                    `012_adiantamento_de_despesas.txt`,     dados necessários na
-                    `002_solicitacao_de_viagens.txt`,       solicitação, aprovação do
-                    `001_objetivo_e_abrangencia.txt`        gestor, aprovação da diretoria
-                                                            para valores acima de R\$ 5.000
-                                                            e exceção para viagens
-                                                            emergenciais.
+  ---------------------------------------------------------------------------------
+  Teste    Documentos recuperados no Top 5         Resultado da resposta
+  -------- --------------------------------------- --------------------------------
+  4        `014_viagens_emergenciais.txt`,         Resposta completa sobre
+           `003_aprovacao_de_viagens.txt`,         antecedência de 7 dias corridos,
+           `012_adiantamento_de_despesas.txt`,     dados necessários na
+           `002_solicitacao_de_viagens.txt`,       solicitação, aprovação do
+           `001_objetivo_e_abrangencia.txt`        gestor, aprovação da diretoria
+                                                   para valores acima de R\$ 5.000
+                                                   e exceção para viagens
+                                                   emergenciais.
 
-  5                 `007_transporte_terrestre.txt`,         Resposta ampliada: incluiu
-                    `006_alimentacao.txt`,                  comprovação, despesas não
-                    `009_comprovacao_das_despesas.txt`,     reembolsáveis, alimentação,
-                    `008_despesas_nao_reembolsaveis.txt`,   hospedagem e transporte. Ainda
-                    `005_hospedagem.txt`                    omitiu os prazos de prestação de
-                                                            contas, análise e pagamento,
-                                                            pois os documentos 010 e 011 não
-                                                            foram recuperados.
+  5        `007_transporte_terrestre.txt`,         Resposta ampliada: incluiu
+           `006_alimentacao.txt`,                  comprovação, despesas não
+           `009_comprovacao_das_despesas.txt`,     reembolsáveis, alimentação,
+           `008_despesas_nao_reembolsaveis.txt`,   hospedagem e transporte. Ainda
+           `005_hospedagem.txt`                    omitiu os prazos de prestação de
+                                                   contas, análise e pagamento,
+                                                   pois os documentos 010 e 011 não
+                                                   foram recuperados.
 
-  6                 `005_hospedagem.txt`,                   Respondeu corretamente sobre
-                    `006_alimentacao.txt`,                  passagens, hospedagem e
-                    `004_passagens_aereas.txt`,             alimentação, mas informou não
-                    `003_aprovacao_de_viagens.txt`,         encontrar a regra de transporte.
-                    `014_viagens_emergenciais.txt`          O documento
-                                                            `007_transporte_terrestre.txt`
-                                                            não apareceu no Top 10 inicial
-                                                            do Retriever e, por isso, não
-                                                            pôde ser selecionado pelo
-                                                            Reranker.
+  6        `005_hospedagem.txt`,                   Respondeu corretamente sobre
+           `006_alimentacao.txt`,                  passagens, hospedagem e
+           `004_passagens_aereas.txt`,             alimentação, mas informou não
+           `003_aprovacao_de_viagens.txt`,         encontrar a regra de transporte.
+           `014_viagens_emergenciais.txt`          O documento
+                                                   `007_transporte_terrestre.txt`
+                                                   não apareceu no Top 10 inicial
+                                                   do Retriever e, por isso, não
+                                                   pôde ser selecionado pelo
+                                                   Reranker.
 
-  9                 `006_alimentacao.txt`,                  Informou os limites de
-                    `008_despesas_nao_reembolsaveis.txt`,   alimentação e hospedagem,
-                    `005_hospedagem.txt`,                   modalidades de transporte, regra
-                    `007_transporte_terrestre.txt`,         para veículo particular e
-                    `009_comprovacao_das_despesas.txt`      ausência de teto mensal. Apesar
-                                                            de o documento 008 estar no
-                                                            contexto, a resposta não
-                                                            detalhou as despesas não
-                                                            reembolsáveis.
-  ------------------------------------------------------------------------------------------
+  9        `006_alimentacao.txt`,                  Informou os limites de
+           `008_despesas_nao_reembolsaveis.txt`,   alimentação e hospedagem,
+           `005_hospedagem.txt`,                   modalidades de transporte, regra
+           `007_transporte_terrestre.txt`,         para veículo particular e
+           `009_comprovacao_das_despesas.txt`      ausência de teto mensal. Apesar
+                                                   de o documento 008 estar no
+                                                   contexto, a resposta não
+                                                   detalhou as despesas não
+                                                   reembolsáveis.
+  ---------------------------------------------------------------------------------
 
 A reexecução confirmou que o Top 5 melhora a cobertura em alguns casos,
 mas não elimina as limitações do Retriever nem garante que o Generator
@@ -1055,7 +1057,7 @@ a interface. Esse intervalo ainda não foi medido com instrumentação,
 portanto deve ser tratado como uma observação inicial, não como uma
 métrica confirmada.
 
-A leitura dos módulos enviados identificou um possível motivo técnico:
+O fluxo de execução apresenta um possível motivo técnico:
 
 -   `app.py` importa `app` de `src.graph` logo no início;
 -   `src.graph` importa `src.retriever` e `src.generator`;
@@ -1087,27 +1089,28 @@ consulta. Somente depois dessa medição serão avaliadas alternativas como
     ainda precisam de uma bateria sistemática de testes.
 -   O tratamento de Markdown foi aplicado aos rótulos dos botões
     laterais, mas não está aplicado ao conteúdo das mensagens centrais.
--   Não há evidência, nos arquivos analisados, de persistência do
-    histórico fora de `st.session_state`.
--   A lentidão de abertura ainda não foi medida nem corrigida.
--   A declaração da dependência `streamlit` deve ser conferida em
-    `requirements.txt`, pois ela é utilizada por `app.py`, mas não
-    aparece na versão desse arquivo analisada nesta atualização.
-
+-   O histórico de conversas permanece em `st.session_state`; a
+    persistência nas tabelas `conversations` e `messages` está pendente.
+-   A otimização do tempo de abertura deve ser acompanhada por medições
+    no ambiente de implantação.
+-   A dependência `streamlit` está declarada em `requirements.txt`.
 
 ## 13. Registro da Etapa 9 --- arquitetura de usuários e hospedagem
 
-### 13.1. Escopo definido em 04/12/2026
+### 13.1. Escopo
 
-Foram definidos dois requisitos para a evolução do Assistente Corporativo:
+Foram definidos dois requisitos para a evolução do Assistente
+Corporativo:
 
-- O cadastro e o gerenciamento de usuários serão exclusivos do
-  administrador; não haverá cadastro público.
-- A hospedagem terá como objetivo uma demonstração pública, acessível
-  pela internet, com autenticação obrigatória para utilizar o assistente.
+-   O cadastro e o gerenciamento de usuários serão exclusivos do
+    administrador; não haverá cadastro público.
+-   A hospedagem terá como objetivo uma demonstração pública, acessível
+    pela internet, com autenticação obrigatória para utilizar o
+    assistente.
 
 A aplicação pública não significa acesso anônimo às conversas ou aos
-recursos do RAG. O visitante deverá autenticar-se antes de acessar o chat.
+recursos do RAG. O visitante deverá autenticar-se antes de acessar o
+chat.
 
 ### 13.2. Arquitetura proposta (ainda não implementada)
 
@@ -1119,51 +1122,290 @@ como componentes do RAG.
 
 A separação de responsabilidades prevista é:
 
-- PostgreSQL: dados transacionais e histórico multiusuário.
-- Serviço de autenticação: identidade, credenciais e sessão.
-- ChromaDB: vetores e documentos usados na recuperação semântica.
-- LangGraph: orquestração das etapas Retrieve, Rerank e Generate.
+-   PostgreSQL: dados transacionais e histórico multiusuário.
+-   Serviço de autenticação: identidade, credenciais e sessão.
+-   ChromaDB: vetores e documentos usados na recuperação semântica.
+-   LangGraph: orquestração das etapas Retrieve, Rerank e Generate.
 
 A utilização de Supabase Auth é a opção preferencial a validar, não uma
 integração concluída. A persistência do ChromaDB no ambiente de produção
 também permanece como decisão técnica em aberto; o armazenamento local
 da aplicação hospedada não será presumido como persistente.
 
-### 13.3. Verificações dos arquivos recebidos em 04/12/2026
+### 13.3. Configuração vigente do RAG
 
-Na versão recebida de `requirements.txt`, a dependência `streamlit` já
-está declarada. Portanto, a anotação anterior que indicava sua ausência
-estava desatualizada. A presença no arquivo não substitui a validação da
-instalação e da compatibilidade das dependências no ambiente de
-implantação.
+A aplicação utiliza as seguintes configurações:
 
-Na versão recebida de `src/config.py`, permanecem configurados:
+-   `COLLECTION_NAME = "assistente_corporativo"`
+-   `EMBEDDING_MODEL = "intfloat/multilingual-e5-small"`
+-   `RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"`
+-   `RERANKER_THRESHOLD = 0.10`
 
-- `COLLECTION_NAME = "assistente_corporativo"`
-- `EMBEDDING_MODEL = "intfloat/multilingual-e5-small"`
-- `RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"`
-- `RERANKER_THRESHOLD = 0.10`
-
-O threshold continua sendo experimental, conforme as avaliações
-anteriores. Nenhuma dessas configurações foi alterada para a Etapa 9.
+O threshold permanece experimental e deve ser avaliado em conjunto com
+os resultados dos testes semânticos. Essas configurações são mantidas
+como referência para a execução dos testes do RAG.
 
 ### 13.4. Plano de validação de segurança
 
 Os testes abaixo ainda não foram executados. Deverão ser realizados após
 a implementação:
 
-- [ ] Visitante não autenticado não consegue acessar o chat.
-- [ ] Usuário comum não consegue criar ou administrar contas.
-- [ ] Administrador consegue criar, bloquear e reativar usuários.
-- [ ] Usuário comum acessa somente suas próprias conversas e mensagens.
-- [ ] Tentativas de acesso a registros de outro usuário são negadas no
-  backend.
-- [ ] Sessão expirada exige nova autenticação.
-- [ ] Usuário bloqueado perde acesso conforme a regra definida.
-- [ ] Segredos não aparecem no GitHub, no navegador ou nos logs.
-- [ ] Reinicialização/redeploy não provoca perda dos documentos e vetores
-  necessários ao RAG.
+-   [ ] Visitante não autenticado não consegue acessar o chat.
+-   [ ] Usuário comum não consegue criar ou administrar contas.
+-   [ ] Administrador consegue criar, bloquear e reativar usuários.
+-   [ ] Usuário comum acessa somente suas próprias conversas e
+    mensagens.
+-   [ ] Tentativas de acesso a registros de outro usuário são negadas no
+    backend.
+-   [ ] Sessão expirada exige nova autenticação.
+-   [ ] Usuário bloqueado perde acesso conforme a regra definida.
+-   [ ] Segredos não aparecem no GitHub, no navegador ou nos logs.
+-   [ ] Reinicialização/redeploy não provoca perda dos documentos e
+    vetores necessários ao RAG.
 
-**Status:** registro arquitetural e requisitos definidos. Não há, nesta
-data, evidência de autenticação, painel administrativo, banco
-multiusuário ou implantação pública implementados ou testados.
+**Status da etapa:** a camada estrutural do Supabase foi criada e
+auditada; a persistência inicial de métricas técnicas foi integrada ao
+fluxo Streamlit/LangGraph. Ainda não há evidência de login, sessão
+autenticada, painel administrativo, histórico multiusuário ou
+implantação pública implementados ou testados.
+
+## 14. Implementação da persistência de métricas do RAG
+
+### 14.1. Cliente Supabase
+
+O módulo `src/database.py` centraliza a conexão com o Supabase:
+
+-   Lê `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do ambiente ou dos
+    Secrets do Streamlit.
+-   Cria e mantém um cliente compartilhado em cache.
+-   Permite renovar o cliente com `refresh=True`.
+-   Oferece modo opcional (`required=False`) e obrigatório
+    (`required=True`).
+-   Evita expor credenciais nos logs.
+
+A chave `service_role` ignora RLS e é utilizada somente nas operações
+internas do backend. Ela não representa a autenticação de um usuário da
+aplicação e não deve ser exposta ao navegador.
+
+### 14.2. Estrutura e funções de métricas
+
+O módulo `src/metrics.py` implementa:
+
+-   `start_execution()`: cria uma execução em `rag_executions`, com
+    UUID, horário UTC e estado inicial `running`.
+-   `save_stage_metric()`: registra métricas das etapas Retriever,
+    Reranker e Gemini em `rag_stage_metrics`.
+-   `finish_execution()`: atualiza horário final, duração total e estado
+    final (`success`, `error` ou `no_documents`).
+-   `save_execution_owner()`: permite registrar separadamente a relação
+    entre execução, usuário e conversa.
+-   `is_metrics_enabled()`: verifica se as credenciais necessárias estão
+    configuradas.
+
+As métricas de etapa contemplam duração, quantidades de entrada e saída,
+melhor score, tokens, modelo, estado e código de erro opcional. Os
+horários são registrados em UTC e as durações em milissegundos.
+
+As tabelas técnicas não armazenam o texto das perguntas, respostas ou
+conteúdo dos chunks. A identificação do usuário fica separada na tabela
+`rag_execution_owners`, permitindo restringir esse dado sem impedir o
+acesso do perfil `support` às métricas técnicas.
+
+### 14.3. Integração com Streamlit e LangGraph
+
+O fluxo de execução das métricas ficou organizado da seguinte forma:
+
+1.  O `app.py` inicia o registro e obtém o `execution_id`.
+2.  O grafo e os modelos são carregados sob demanda, no primeiro envio
+    de pergunta.
+3.  O identificador é encaminhado ao estado inicial do LangGraph.
+4.  Os nós Retrieve, Rerank e Generate coletam suas métricas e as
+    disponibilizam em `stage_metrics`.
+5.  O `app.py` grava as métricas das etapas e finaliza o registro geral.
+6.  Falhas na persistência da telemetria são tratadas sem interromper a
+    resposta do RAG.
+
+O tempo total da execução inclui a importação inicial do grafo e o
+carregamento dos modelos, quando realizados na primeira pergunta. A
+duração da etapa Gemini mede especificamente o intervalo da chamada à
+API.
+
+### 14.4. Estado funcional e pendências
+
+**Implementado no fluxo:**
+
+-   Registro inicial da execução.
+-   Coleta de métricas de Retriever, Reranker e Gemini.
+-   Persistência das métricas por etapa.
+-   Finalização da execução com estado e duração total.
+-   Tratamento de falhas de telemetria para não interromper o RAG.
+
+**Pendências de integração:**
+
+-   Chamar `save_execution_owner()` com o usuário autenticado e o ID da
+    conversa.
+-   Implementar login, logout, renovação de sessão e validação do
+    perfil.
+-   Persistir conversas e mensagens nas tabelas relacionais.
+-   Testar falhas de conexão e gravação no Supabase.
+-   Conferir os registros das três tabelas de métricas após execuções de
+    sucesso, ausência de documentos e erro.
+-   Comparar as durações persistidas com os tempos observados na
+    execução.
+-   Confirmar que perguntas, respostas e chunks não sejam gravados nas
+    tabelas técnicas.
+
+### 14.5. Funcionalidades da interface mantidas
+
+A implementação da telemetria mantém as funcionalidades existentes da
+interface:
+
+-   Conversas e alternância entre conversas durante a sessão.
+-   Até cinco perguntas recentes únicas, com seleção para reutilização.
+-   Escape de Markdown nos rótulos laterais.
+-   Exibição imediata da pergunta enviada.
+-   Respostas formatadas em Markdown.
+-   Expander dos documentos utilizados e downloads disponíveis.
+-   Indicador personalizado de processamento com animação.
+-   Tentativa de rolagem automática.
+-   Execução da recuperação e geração pelo LangGraph.
+
+A persistência do histórico ainda é mantida em `st.session_state`; a
+integração com `conversations` e `messages` permanece pendente.
+
+## 15. Validação estrutural do banco Supabase
+
+### 15.1. Funções auxiliares
+
+As funções auxiliares configuradas no banco são:
+
+-   `public.is_active_user()`
+-   `public.is_admin()`
+-   `public.is_support()`
+-   `public.is_collaborator()`
+
+As consultas ao catálogo do PostgreSQL retornaram os seguintes
+resultados:
+
+-   As quatro funções pertencem a `postgres`.
+-   As quatro utilizam `SECURITY DEFINER` e linguagem SQL `STABLE`.
+-   `anon` não possui `EXECUTE`; `authenticated` possui `EXECUTE`.
+-   Todas configuram `search_path` vazio (`SET search_path TO ''`).
+-   As referências usam `public.profiles` e `auth.uid()` explicitamente.
+-   As funções verificam `status = 'active'`; as funções de papel também
+    verificam o respectivo valor de `role`.
+
+A configuração estrutural das funções está concluída. Os testes
+funcionais com sessões autenticadas permanecem pendentes.
+
+### 15.2. Políticas RLS
+
+O banco possui 12 políticas distribuídas entre as sete tabelas:
+
+  -------------------------------------------------------------------------------------
+  Tabela                   Políticas identificadas                    Regra resumida
+  ------------------------ ------------------------------------------ -----------------
+  `profiles`               `profiles_admin_update`,                   Usuário consulta
+                           `profiles_select_own_or_admin`             o próprio perfil;
+                                                                      admin consulta
+                                                                      todos e atualiza
+                                                                      perfis
+
+  `conversations`          `conversations_select`,                    Admin opera sobre
+                           `conversations_insert`,                    todas;
+                           `conversations_update`,                    colaborador opera
+                           `conversations_delete`                     somente sobre as
+                                                                      próprias
+
+  `messages`               `messages_select`, `messages_insert`       Admin consulta;
+                                                                      colaborador
+                                                                      consulta/insere
+                                                                      mensagens
+                                                                      vinculadas às
+                                                                      próprias
+                                                                      conversas
+
+  `activity_logs`          `activity_logs_admin_select`               Somente admin
+                                                                      consulta
+
+  `rag_execution_owners`   `rag_execution_owners_admin_select`        Somente admin
+                                                                      consulta a
+                                                                      associação de
+                                                                      identidade
+
+  `rag_executions`         `rag_executions_admin_support_select`      Admin e support
+                                                                      consultam
+                                                                      métricas de
+                                                                      execução
+
+  `rag_stage_metrics`      `rag_stage_metrics_admin_support_select`   Admin e support
+                                                                      consultam
+                                                                      métricas por
+                                                                      etapa
+  -------------------------------------------------------------------------------------
+
+A inspeção confirma a definição das políticas no catálogo. Ainda é
+necessário testar o comportamento com tokens/sessões reais de cada
+papel.
+
+### 15.3. RLS e privilégios das tabelas
+
+As sete tabelas estão com `relrowsecurity = true`:
+
+-   `profiles`
+-   `conversations`
+-   `messages`
+-   `activity_logs`
+-   `rag_execution_owners`
+-   `rag_executions`
+-   `rag_stage_metrics`
+
+Todas apresentaram `relforcerowsecurity = false`. Isso não desabilita
+RLS para os papéis normais da aplicação; proprietários e papéis
+privilegiados podem ter tratamento especial no PostgreSQL.
+
+Privilégios observados:
+
+-   `anon`: sem `SELECT`, `INSERT`, `UPDATE` ou `DELETE` nas sete
+    tabelas.
+-   `authenticated`: `SELECT` nas sete; `INSERT` em `conversations` e
+    `messages`; `UPDATE` em `profiles` e `conversations`; `DELETE` em
+    `conversations`.
+-   As políticas RLS restringem as linhas e operações efetivamente
+    permitidas a cada usuário.
+
+Todas as sete tabelas apresentaram `postgres` como proprietário.
+
+### 15.4. Atributos dos papéis PostgreSQL
+
+  Papel               `rolsuper`   `rolbypassrls` Resultado observado
+  ----------------- ------------ ---------------- -----------------------------------
+  `anon`                   false            false Não é superuser e não ignora RLS
+  `authenticated`          false            false Não é superuser e não ignora RLS
+  `postgres`               false             true Papel privilegiado que ignora RLS
+  `service_role`           false             true Papel de serviço que ignora RLS
+
+O atributo `BYPASSRLS` de `service_role` é esperado no Supabase. Por
+isso, qualquer operação com essa chave deve ocorrer somente no backend.
+
+### 15.5. Primeiro usuário administrador
+
+Foi confirmado por consulta com `auth.users` e `public.profiles` que
+existe um usuário Auth vinculado a um perfil. O trigger de criação
+automática gerou inicialmente o papel padrão `collaborator`, com status
+`active`.
+
+O papel desse registro foi alterado manualmente por SQL para `admin`,
+mantendo `status = 'active'`. A consulta posterior confirmou o
+resultado. Não foram incluídos e-mail ou UUID neste registro de
+documentação.
+
+### 15.6. Resultado da validação estrutural
+
+A validação estrutural do banco confirmou a configuração de funções,
+políticas, RLS, privilégios e papéis no PostgreSQL.
+
+**Próxima validação:** executar testes funcionais de autorização.
+Permanecem pendentes testes com sessões reais para comprovar isolamento
+entre usuários, permissões de `admin`, `support` e `collaborator`,
+bloqueio de contas e comportamento de sessão.
