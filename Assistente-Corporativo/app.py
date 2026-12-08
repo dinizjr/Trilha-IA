@@ -16,6 +16,16 @@ import time
 # CHUNKS_DIR: diretório dos arquivos TXT que servem como fontes documentais do RAG.
 from src.config import CHUNKS_DIR
 
+# Funções responsáveis pela autenticação individual dos usuários.
+# O módulo auth.py utiliza a chave pública do Supabase e respeita as políticas RLS.
+from src.auth import (
+    sign_in,
+    sign_out,
+    restore_session,
+    AuthenticationError,
+    SESSION_USER,
+)
+
 # ============================================================
 # 1. CONFIGURAÇÃO DA PÁGINA
 # ============================================================
@@ -28,8 +38,192 @@ st.set_page_config(
 
 
 # ============================================================
-# 1.1. PERSONALIZAÇÃO VISUAL DO STREAMLIT
+# 1.0. AJUSTES GERAIS DE LAYOUT
 # ============================================================
+# A barra lateral nativa deixa de ser utilizada nesta versão.
+# Isso devolve sua largura à área principal da conversa.
+# As informações da conta e o botão de logout serão apresentados
+# em uma faixa horizontal no topo da aplicação.
+st.markdown(
+    """
+    <style>
+        /* Oculta a barra lateral nativa do Streamlit. */
+        [data-testid="stSidebar"] {
+            display: none;
+        }
+
+        /* Aproveita melhor a largura disponível na janela. */
+        [data-testid="stMainBlockContainer"] {
+            max-width: 1600px;
+            width: 100%;
+            padding-left: 3rem;
+            padding-right: 3rem;
+        }
+
+        /* Mantém o formulário de login compacto e centralizado. */
+        .stForm {
+            max-width: 480px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* Em telas menores, reduz os espaçamentos laterais. */
+        @media (max-width: 900px) {
+            [data-testid="stMainBlockContainer"] {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# ============================================================
+# 1.1. AUTENTICAÇÃO E PROTEÇÃO DE ACESSO
+# ============================================================
+# A autenticação é verificada antes de inicializar conversas ou exibir
+# qualquer conteúdo da aplicação.
+#
+# O módulo auth.py valida a sessão Supabase, o perfil, o status da conta
+# e o limite absoluto de 10 minutos contado desde o login.
+#
+# O cliente administrativo/service_role não é utilizado neste fluxo.
+
+def limpar_estado_aplicacao():
+    """
+    Remove dados de interface associados ao usuário anterior.
+
+    O estado de conversas é mantido somente durante a sessão atual do navegador.
+    Ao sair, removemos essas informações para evitar que outro usuário que
+    utilize a mesma sessão do Streamlit visualize conversas anteriores.
+    """
+    chaves_aplicacao = (
+        "conversations",
+        "active_conversation",
+        "next_conversation_id",
+        "pending_question",
+    )
+
+    for chave in chaves_aplicacao:
+        st.session_state.pop(chave, None)
+
+
+def exibir_tela_login():
+    """
+    Apresenta um formulário compacto e centralizado quando não existe
+    uma sessão válida.
+
+    O formulário chama sign_in(), que autentica no Supabase Auth e valida
+    o perfil correspondente na tabela public.profiles.
+    """
+    # As colunas laterais funcionam como margens flexíveis para manter
+    # o formulário centralizado sem ocupar toda a largura da página.
+    coluna_esquerda, coluna_login, coluna_direita = st.columns(
+        [1, 1.25, 1],
+        gap="small",
+    )
+
+    with coluna_login:
+        st.markdown(
+            "<h1 style='text-align:center;'>🔐 Assistente Corporativo</h1>",
+            unsafe_allow_html=True,
+        )
+        st.caption("Entre com sua conta corporativa autorizada.")
+
+        with st.form("form_login_assistente"):
+            email_login = st.text_input(
+                "E-mail",
+                autocomplete="username",
+            )
+            senha_login = st.text_input(
+                "Senha",
+                type="password",
+                autocomplete="current-password",
+            )
+            enviar_login = st.form_submit_button(
+                "Entrar",
+                use_container_width=True,
+            )
+
+        if enviar_login:
+            if not email_login.strip() or not senha_login:
+                st.warning("Informe o e-mail e a senha.")
+            else:
+                try:
+                    with st.spinner("Validando suas credenciais..."):
+                        sign_in(email_login.strip(), senha_login)
+
+                    # Uma nova autenticação inicia um contexto limpo de interface.
+                    limpar_estado_aplicacao()
+                    st.rerun()
+
+                except AuthenticationError as erro:
+                    st.error(str(erro))
+
+                except Exception:
+                    # Não exibe dados internos, tokens ou credenciais na interface.
+                    st.error(
+                        "Não foi possível concluir a autenticação. "
+                        "Tente novamente ou contate o administrador."
+                    )
+
+
+# Verifica a sessão antes de permitir a execução do restante da aplicação.
+# restore_session() também aplica o limite máximo de duração configurado
+# no auth.py e revalida o perfil do usuário.
+sessao_autenticada = restore_session()
+
+if not sessao_autenticada:
+    exibir_tela_login()
+    st.stop()
+
+
+# Uma restauração bem-sucedida confirma que existe uma sessão Supabase
+# válida e que o perfil do usuário foi revalidado pelo módulo auth.py.
+
+
+# Identifica o usuário e seu papel para uso na interface e nas próximas
+# etapas de controle de acesso por perfil.
+usuario_autenticado = st.session_state.get(SESSION_USER, {})
+perfil_autenticado = st.session_state.get("auth_profile", {})
+
+
+# Monitoramento periódico do limite absoluto de sessão.
+# O fragmento verifica a sessão a cada 30 segundos. Quando o prazo expira,
+# auth.py encerra a sessão e remove os dados de autenticação; em seguida,
+# uma reexecução completa apresenta novamente a tela de login.
+@st.fragment(run_every="30s")
+def monitorar_expiracao_sessao():
+    if not restore_session():
+        st.rerun(scope="app")
+
+
+monitorar_expiracao_sessao()
+
+
+# ============================================================
+# 1.2. FAIXA SUPERIOR DA CONTA
+# ============================================================
+# Os dados de identificação e o logout ficam no topo da página,
+# sem reservar uma coluna lateral permanente para esses controles.
+col_identificacao, col_saida = st.columns([8, 1.5], vertical_alignment="center")
+
+with col_identificacao:
+    st.caption(
+        f"Conectado: {usuario_autenticado.get('email', 'Usuário')} "
+        f"  ·  Perfil: {perfil_autenticado.get('role', 'Não identificado')}"
+    )
+
+with col_saida:
+    if st.button("Sair da conta", use_container_width=True):
+        sign_out()
+        limpar_estado_aplicacao()
+        st.rerun()
+
+st.divider()
+
 
 # Remove o indicador nativo de execução do Streamlit.
 # Utilizaremos nosso próprio indicador personalizado.
@@ -101,7 +295,7 @@ st.write(
 # ============================================================
 
 col_conversa, col_recentes = st.columns(
-    [7, 3],
+    [7.5, 2.5],
     gap="large"
 )
 

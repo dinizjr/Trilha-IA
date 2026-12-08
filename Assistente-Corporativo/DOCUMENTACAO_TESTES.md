@@ -4,6 +4,31 @@
 > registrados os experimentos, as métricas, os diagnósticos, os
 > problemas técnicos e as decisões tomadas durante a avaliação do RAG.
 
+## Navegação pela documentação
+
+Este documento reúne os experimentos do RAG, os diagnósticos, as
+comparações e as validações da interface e da infraestrutura. Os links
+abaixo permitem acessar diretamente cada bloco.
+
+| Seção | Conteúdo |
+|---|---|
+| [1. Objetivo e escopo](#1-objetivo-e-escopo) | O que foi avaliado e limites dos resultados. |
+| [2. Ambiente e componentes](#2-ambiente-e-componentes-avaliados) | Modelos, banco vetorial e configurações. |
+| [3. Organização dos scripts](#3-organização-dos-scripts) | Inventário dos testes automatizados e experimentais. |
+| [4. Testes iniciais](#4-testes-iniciais) | Recuperação semântica e reranking. |
+| [5. Diagnóstico do Retriever](#5-diagnóstico-do-retriever-e-dos-documentos) | Formulações e comportamento da base documental. |
+| [6. Multi-Query e Reranker](#6-experimentos-com-multi-query-e-reranker) | Experimentos anteriores com consultas alternativas. |
+| [7. Variações de formulação](#7-variações-de-formulação-do-reranker) | Efeito da redação das perguntas. |
+| [8. Comparação de embeddings](#8-comparação-de-modelos-de-embeddings----teste-09) | Métricas e decisão do modelo de embeddings. |
+| [9. Avaliação do Generator](#9-avaliação-do-generator----teste-10) | Qualidade das respostas, tokens e latência. |
+| [10. Conclusões gerais](#10-conclusões-gerais) | Resultados consolidados. |
+| [11. Próximas atividades](#11-próximas-atividades) | Experimentos e tarefas ainda pendentes. |
+| [12. Interface Streamlit](#12-integração-da-interface-streamlit----implementação-e-validação-inicial) | Integração e validação funcional da interface. |
+| [13. Arquitetura de usuários](#13-registro-da-etapa-9----arquitetura-de-usuários-e-hospedagem) | Requisitos de identidade e hospedagem. |
+| [14. Métricas do RAG](#14-implementação-da-persistência-de-métricas-do-rag) | Instrumentação e gravação da telemetria. |
+| [15. Validação estrutural do Supabase](#15-validação-estrutural-do-banco-supabase) | Funções, políticas RLS e privilégios. |
+| [16. Testes de autenticação](#16-validação-funcional-da-autenticação-e-da-sessão) | Login, logout, expiração e limites ainda não cobertos. |
+
 ## 1. Objetivo e escopo
 
 A Etapa 7 avalia o comportamento do sistema de recuperação aumentada por
@@ -1244,8 +1269,8 @@ API.
 
 -   Chamar `save_execution_owner()` com o usuário autenticado e o ID da
     conversa.
--   Implementar login, logout, renovação de sessão e validação do
-    perfil.
+-   Concluir os testes de autorização dos papéis e o isolamento
+    multiusuário.
 -   Persistir conversas e mensagens nas tabelas relacionais.
 -   Testar falhas de conexão e gravação no Supabase.
 -   Conferir os registros das três tabelas de métricas após execuções de
@@ -1409,3 +1434,92 @@ políticas, RLS, privilégios e papéis no PostgreSQL.
 Permanecem pendentes testes com sessões reais para comprovar isolamento
 entre usuários, permissões de `admin`, `support` e `collaborator`,
 bloqueio de contas e comportamento de sessão.
+
+
+## 16. Validação funcional da autenticação e da sessão
+
+A autenticação foi integrada ao `app.py` por meio do módulo
+`src/auth.py`. Esta seção registra os testes manuais realizados pela
+interface após a integração. Os resultados abaixo se referem à conta
+administrativa inicial utilizada na validação e não substituem os testes
+de autorização com contas distintas.
+
+### 16.1. Cenários executados
+
+| Cenário | Resultado observado |
+|---|---|
+| Abrir a aplicação sem sessão autenticada | A tela de login foi apresentada. |
+| Entrar com credenciais válidas | O acesso foi liberado e a identificação da conta foi exibida. |
+| Enviar perguntas ao assistente | As perguntas foram processadas e as respostas foram apresentadas. |
+| Criar novas conversas | A criação ocorreu sem interromper o fluxo. |
+| Alternar entre conversas da sessão | A navegação entre conversas funcionou. |
+| Selecionar uma pergunta recente | A pergunta foi recuperada para nova consulta. |
+| Verificar rolagem da conversa | A rolagem automática continuou funcionando nos cenários observados. |
+| Executar o RAG após o login | O fluxo de recuperação, reranking e geração continuou operacional. |
+| Encerrar a sessão pelo botão de logout | O usuário retornou à tela de login. |
+| Permanecer na aplicação até o limite de dez minutos | A sessão expirou e a aplicação retornou à tela de login. |
+| Entrar novamente após a expiração | Foi possível autenticar novamente. |
+
+### 16.2. Regra de duração da sessão
+
+A sessão possui duração máxima de dez minutos, contados a partir do
+login. O limite não é renovado pela atividade do usuário. A interface
+realiza verificações periódicas em intervalos de trinta segundos por
+meio de `st.fragment(run_every="30s")`.
+
+O controle do tempo utiliza `time.monotonic()` no módulo
+`src/auth.py`. A verificação também ocorre nos caminhos de recuperação
+da sessão e obtenção do cliente autenticado, para que a expiração não
+seja tratada apenas como um elemento visual.
+
+O teste manual confirmou a expiração no fluxo observado. Não foi
+realizado, nesta etapa, um teste automatizado que simule diferentes
+tempos, falhas de rede durante o logout ou tentativas concorrentes de
+utilização de uma sessão expirada.
+
+### 16.3. Preservação das funcionalidades existentes
+
+Durante os testes de autenticação, também verifiquei o comportamento
+das funcionalidades já existentes na interface. Permaneceram operacionais
+nos cenários exercitados:
+
+- criação e alternância de conversas mantidas na sessão;
+- envio e exibição das perguntas;
+- geração e apresentação das respostas;
+- perguntas recentes e sua reutilização;
+- rolagem automática;
+- fontes utilizadas e recursos de download;
+- execução do fluxo RAG integrado ao LangGraph.
+
+O histórico ainda permanece em `st.session_state`. A validação de
+criação e alternância de conversas comprova o funcionamento dentro da
+sessão ativa, mas não comprova persistência após logout, reinicialização
+ou entrada em outro dispositivo.
+
+### 16.4. Escopo ainda não validado
+
+Os testes realizados não devem ser interpretados como aprovação completa
+da segurança multiusuário. Permanecem pendentes:
+
+- autenticação e autorização com contas separadas para `admin`,
+  `support` e `collaborator`;
+- comprovação das permissões específicas de cada papel;
+- tentativa de leitura e alteração de conversas pertencentes a outro
+  usuário;
+- validação funcional das políticas RLS com tokens reais de cada papel;
+- bloqueio e reativação de contas e confirmação do efeito no acesso;
+- criação e gerenciamento de usuários pelo administrador;
+- testes de falhas de rede e de indisponibilidade do Supabase;
+- persistência e recuperação de conversas e mensagens no PostgreSQL.
+
+### 16.5. Conclusão da validação inicial
+
+A integração básica de login, logout e expiração de sessão foi
+confirmada manualmente com a conta administrativa utilizada. A interface
+e o fluxo RAG continuaram funcionando nos cenários exercitados.
+
+A próxima etapa de validação deve concentrar-se na autorização dos três
+papéis e no isolamento de dados. Em seguida, o histórico mantido em
+`st.session_state` deverá ser integrado às tabelas `conversations` e
+`messages`, respeitando a identidade autenticada e as políticas RLS.
+

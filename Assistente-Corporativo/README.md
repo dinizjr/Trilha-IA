@@ -1,5 +1,32 @@
 # Assistente Corporativo --- RAG
 
+## Navegação pela documentação
+
+Este documento acompanha a construção do Assistente Corporativo, desde a
+definição da solução RAG até a integração da interface, do banco relacional
+e da autenticação. O menu está organizado na mesma sequência dos capítulos
+e das etapas de desenvolvimento.
+
+| Seção | Conteúdo |
+|---|---|
+| [1. Sobre o projeto](#1-sobre-o-projeto) | Objetivo, escopo e situação geral da solução. |
+| [2. Tecnologias utilizadas](#2-tecnologias-utilizadas) | Bibliotecas, modelos e serviços empregados. |
+| [3. Desenvolvimento](#3-desenvolvimento) | Visão geral da construção do pipeline RAG. |
+| [Etapa 1 — Definição da solução](#etapa-1-definicao-da-solucao) | Entendimento do problema e desenho da arquitetura RAG. |
+| [Etapa 2 — Indexação dos documentos](#etapa-2-indexacao-dos-documentos) | Ingestão, embeddings e armazenamento no ChromaDB. |
+| [Etapa 3 — Retriever](#etapa-3-recuperacao-semantica-retriever) | Busca semântica e recuperação dos documentos. |
+| [Etapa 4 — Reranking](#etapa-4-reranking-dos-documentos) | Reordenação dos documentos com Cross-Encoder. |
+| [Etapa 5 — Generator](#etapa-5-geracao-de-respostas-com-llm) | Geração das respostas com o Gemini. |
+| [Etapa 6 — LangGraph](#etapa-6-orquestracao-do-fluxo-com-langgraph) | Orquestração dos nós e roteamento condicional. |
+| [7. Testes avançados](#7-etapa-7----testes-avancados-e-avaliacao-do-rag) | Experimentos e decisões da V1. |
+| [8. Interface web](#8-interface-web-com-streamlit) | Interface e interação com o assistente. |
+| [9. Arquitetura do LangGraph](#9-arquitetura-atual-do-langgraph) | Fluxo integrado de execução. |
+| [10. Estrutura do projeto](#10-estrutura-atual-do-projeto) | Organização dos diretórios e arquivos. |
+| [11. Como executar](#11-como-executar) | Comandos para executar ingestão, testes e aplicação. |
+| [12. Próximas etapas](#12-proximas-etapas) | Itens planejados para conclusão do projeto. |
+| [13. Documentação do desafio](#13-documentacao-do-desafio) | Referência aos requisitos originais. |
+| [14. Etapa 9 — Usuários e hospedagem](#14-etapa-9----cadastro-de-usuarios-administracao-e-hospedagem) | Supabase, PostgreSQL, RLS, métricas e autenticação. |
+
 ## 1. Sobre o projeto
 
 Este projeto consiste no desenvolvimento de um assistente corporativo
@@ -19,13 +46,15 @@ geração de respostas e a orquestração do fluxo com LangGraph.
 > **Status do projeto:** as etapas 1 a 7 tiveram sua implementação e
 > avaliação inicial concluídas para o escopo da V1, com limitações
 > documentadas. A interface Streamlit foi implementada e integrada ao
-> LangGraph (Etapa 8), ainda com validações funcionais e de desempenho
-> pendentes. Na Etapa 9, a arquitetura do Supabase/PostgreSQL foi
-> definida e a estrutura inicial do banco, políticas RLS, privilégios
-> SQL e tabelas de métricas foi criada e verificada estruturalmente. A
-> integração do login, persistência multiusuário, gravação das métricas
-> pelo Python, testes reais de autorização e hospedagem ainda não foi
-> implementada.
+> LangGraph. A autenticação com Supabase Auth já está integrada à
+> aplicação, incluindo login, logout, validação do perfil e limite máximo
+> de sessão de dez minutos; o fluxo foi validado manualmente com a conta
+> administrativa inicial. A estrutura relacional, as políticas RLS e a
+> telemetria técnica também foram criadas e verificadas estruturalmente.
+> Permanecem pendentes a autorização funcional completa dos três papéis,
+> a administração de usuários, a persistência e recuperação de conversas
+> e mensagens, os testes de isolamento multiusuário e a preparação da
+> hospedagem.
 
 ## 2. Tecnologias utilizadas
 
@@ -58,6 +87,7 @@ geração de respostas e a orquestração do fluxo com LangGraph.
 
 ## 3. Desenvolvimento
 
+<a id="etapa-1-definicao-da-solucao"></a>
 ### Etapa 1 --- Entendimento do problema e definição da solução
 
 O primeiro passo foi compreender o objetivo do desafio e definir como a
@@ -92,6 +122,7 @@ desafio. Portanto, não foi necessário implementar uma etapa de divisão
 dos documentos (*chunking*). Os arquivos disponibilizados são utilizados
 diretamente.
 
+<a id="etapa-2-indexacao-dos-documentos"></a>
 ### Etapa 2 --- Indexação dos documentos
 
 Nesta etapa foi implementado o processo de ingestão dos documentos,
@@ -189,6 +220,7 @@ Os caminhos são definidos utilizando `pathlib`, com base na localização
 do próprio arquivo de configuração. Isso evita depender de caminhos
 absolutos específicos da máquina utilizada para executar o projeto.
 
+<a id="etapa-3-recuperacao-semantica-retriever"></a>
 ### Etapa 3 --- Recuperação semântica (Retriever)
 
 Após a indexação, foi implementado o mecanismo responsável por localizar
@@ -245,6 +277,7 @@ O teste demonstrou que a busca semântica conseguiu recuperar os dois
 documentos necessários para responder à pergunta, mesmo estando
 separados em arquivos diferentes.
 
+<a id="etapa-4-reranking-dos-documentos"></a>
 ### Etapa 4 --- Reranking dos documentos
 
 Após implementar a recuperação semântica, foi adicionada uma etapa de
@@ -405,6 +438,7 @@ foram recuperados inicialmente pelo Retriever. Portanto, se um documento
 importante não estiver entre os resultados da busca vetorial, o
 Cross-Encoder não conseguirá recuperá-lo por conta própria.
 
+<a id="etapa-5-geracao-de-respostas-com-llm"></a>
 ### Etapa 5 --- Geração de respostas com LLM
 
 Nesta etapa foi implementada a geração de respostas utilizando um modelo
@@ -446,6 +480,7 @@ Fonte indicada na resposta: `004_passagens_aereas.txt`.
 O teste demonstrou a integração entre recuperação, reranking e geração
 de resposta fundamentada em um documento da base.
 
+<a id="etapa-6-orquestracao-do-fluxo-com-langgraph"></a>
 ### Etapa 6 --- Orquestração do fluxo com LangGraph
 
 Após implementar separadamente a recuperação, o reranking e a geração de
@@ -1060,6 +1095,14 @@ módulos permanecem no cache de importação do Python.
     `requirements.txt` declara `streamlit`. Ainda será necessário
     validar a instalação completa e a compatibilidade das versões no
     ambiente de implantação.
+-   [ ] **Avaliação de migração do banco vetorial:** após concluir os
+    testes de qualidade do RAG, incluindo o experimento MultiQuery,
+    avaliar a substituição do ChromaDB por PostgreSQL com a extensão
+    pgvector. Comparar qualidade da recuperação, latência, custos e
+    limites do Supabase, manutenção e compatibilidade com a ingestão e
+    o Retriever. Manter o ChromaDB como referência até validar a
+    alternativa e preservar um caminho de retorno. Esta atividade é
+    independente da persistência relacional de conversas e mensagens.
 -   [ ] **Finalização:** revisar o código, documentar a instalação e
     execução completas, treinar a apresentação do projeto e
     disponibilizar a versão final no GitHub.
@@ -1106,8 +1149,8 @@ usuários, os dados transacionais e a recuperação vetorial:
                           Cloud                   web
 
   Identidade e            Supabase Auth           Login, sessão e
-  autenticação                                    credenciais (integração
-                                                  ainda pendente)
+  autenticação                                    validação do perfil já
+                                                  integrados à aplicação
 
   Banco relacional        PostgreSQL gerenciado   Perfis, papéis,
                           pelo Supabase           conversas, mensagens,
@@ -1249,15 +1292,15 @@ preservada durante essa evolução.
     iniciais.
 -   [x] Criar as tabelas de métricas técnicas do RAG e suas políticas
     RLS.
--   [ ] Configurar e validar as opções de autenticação do Supabase Auth.
--   [ ] Implementar a integração de autenticação e autorização no
-    backend.
--   [ ] Implementar autenticação e autorização no backend.
+-   [x] Configurar as opções do Supabase Auth e integrar login, logout,
+    validação do perfil e controle de duração da sessão ao Streamlit.
+-   [ ] Concluir a autorização funcional dos papéis e validar as
+    permissões no backend com sessões reais.
 -   [ ] Implementar cadastro, bloqueio e reativação de usuários pelo
     administrador.
 -   [ ] Integrar o histórico persistente, isolado por usuário.
--   [ ] Adaptar o `app.py` para exigir login sem remover os recursos
-    atuais da interface.
+-   [x] Adaptar o `app.py` para exigir login, preservando os recursos
+    existentes da interface e do fluxo RAG.
 -   [ ] Definir e validar a persistência do ChromaDB/documentos no
     ambiente de hospedagem.
 -   [ ] Preparar a implantação pública e configurar as variáveis
@@ -1606,3 +1649,128 @@ administração de contas.
 Os próximos componentes da aplicação são a autenticação e gestão de
 sessões, o provisionamento administrativo de usuários e a persistência
 relacional do histórico de conversas e mensagens.
+
+
+### 14.17. Integração da autenticação e controle de sessão
+
+Implementei a autenticação da aplicação utilizando o Supabase Auth,
+mantendo separadas as responsabilidades do serviço de identidade, do
+banco relacional e do fluxo RAG.
+
+No módulo `src/auth.py`, concentrei as operações de autenticação e
+gerenciamento da sessão. O módulo utiliza a chave pública do Supabase
+para criar um cliente individual de autenticação, sem reutilizar o
+cliente administrativo baseado em `service_role`. Essa separação permite
+que as consultas realizadas com a identidade do usuário sejam submetidas
+às políticas de Row Level Security (RLS).
+
+O processo de entrada ficou organizado nas seguintes operações:
+
+1. Recebo o e-mail e a senha informados na interface.
+2. Envio as credenciais ao Supabase Auth por meio de
+   `sign_in_with_password()`.
+3. Recupero a identidade e a sessão retornadas pelo serviço.
+4. Consulto o registro correspondente em `public.profiles`.
+5. Verifico se a conta está ativa e se o papel pertence ao conjunto
+   permitido pela aplicação: `admin`, `support` ou `collaborator`.
+6. Armazeno o cliente autenticado, os dados básicos do usuário, o perfil
+   validado e os tokens necessários à sessão no estado do Streamlit.
+
+A aplicação não considera o usuário autorizado apenas porque o
+Supabase Auth aceitou a senha. A validação do perfil também precisa ser
+concluída. Contas inativas, bloqueadas, sem perfil ou com papel não
+reconhecido não devem prosseguir para o assistente.
+
+#### 14.17.1. Separação entre cliente de autenticação e cliente administrativo
+
+Mantive dois usos distintos do SDK:
+
+- O cliente de autenticação utiliza a chave pública e a sessão individual
+  do usuário. É a identidade utilizada nas operações que devem respeitar
+  as políticas RLS.
+- O cliente administrativo de `src/database.py` utiliza a chave
+  `service_role` e permanece restrito às operações internas do backend,
+  como a persistência da telemetria técnica.
+
+O cliente administrativo não representa a identidade do colaborador e
+não deve ser utilizado para consultar ou alterar conversas em nome de
+um usuário. A chave `service_role` não deve ser enviada ao navegador,
+incluída em componentes visuais ou versionada no repositório.
+
+#### 14.17.2. Duração máxima da sessão
+
+Defini uma duração máxima de dez minutos a partir do login. O controle
+utiliza `time.monotonic()` e não é renovado por atividade do usuário nem
+pela renovação dos tokens do Supabase.
+
+O módulo mantém o instante inicial do login e verifica o tempo decorrido
+antes de liberar o cliente autenticado. Ao atingir o limite, a aplicação
+encerra a sessão, limpa os dados locais de autenticação e exige novo
+login.
+
+Na interface Streamlit, a verificação periódica foi integrada por meio
+de `st.fragment(run_every="30s")`, compatível com a versão utilizada no
+ambiente de desenvolvimento. O limite é de duração total da sessão, e
+não um temporizador de inatividade.
+
+#### 14.17.3. Integração com `app.py`
+
+Adaptei o `app.py` para apresentar a tela de login antes de inicializar
+e disponibilizar a interface de conversação. Depois da autenticação e
+da validação do perfil, a aplicação libera o fluxo que já existia.
+
+Também incluí a identificação da conta autenticada e a ação de logout.
+Ao sair, a sessão do Supabase é encerrada quando possível e os dados
+locais de autenticação e de conversação mantidos na sessão do Streamlit
+são limpos, evitando que o próximo usuário da mesma sessão do navegador
+herde o estado visual anterior.
+
+A integração preservou os recursos existentes: criação e alternância
+de conversas em sessão, perguntas recentes, apresentação imediata da
+pergunta enviada, respostas em Markdown, fontes em expander, downloads
+dos documentos disponíveis, indicador de processamento, rolagem
+automática e execução do LangGraph com registro das métricas técnicas.
+
+#### 14.17.4. Validação funcional realizada
+
+Validei manualmente o fluxo pela interface, utilizando a conta
+administrativa inicial. Os testes realizados confirmaram:
+
+- apresentação da tela de login para uma sessão sem autenticação;
+- entrada com credenciais válidas e exibição do perfil;
+- envio de perguntas e apresentação das respostas do RAG;
+- criação e alternância de conversas mantidas na sessão;
+- seleção de perguntas recentes;
+- funcionamento da rolagem automática;
+- logout manual e retorno à tela de login;
+- expiração automática após o limite de dez minutos;
+- retorno à tela de login após a expiração e possibilidade de autenticar
+  novamente.
+
+Durante a validação, também executei perguntas e naveguei pela interface
+para verificar se a integração de autenticação havia afetado o
+comportamento anterior. Os recursos observados permaneceram funcionais.
+
+Esses resultados correspondem a testes manuais com a conta utilizada.
+Ainda não representam a validação completa dos três papéis, nem
+comprovam isolamento entre usuários ou autorização de todas as operações
+diretamente no banco.
+
+#### 14.17.5. Estado atual e próximas atividades
+
+A autenticação básica e o controle de duração da sessão estão
+integrados e tiveram seu fluxo principal validado manualmente. A
+autorização específica de `admin`, `support` e `collaborator` ainda
+precisa ser exercitada com contas e sessões distintas.
+
+As próximas atividades são concluir os testes de autorização, implementar
+o provisionamento e gerenciamento administrativo de contas e integrar
+a persistência de conversas e mensagens ao PostgreSQL. A interface
+continua mantendo o histórico em `st.session_state`; portanto, a
+recuperação de conversas entre sessões ainda não está implementada.
+
+Os ajustes visuais adicionais da tela de login e da área principal
+permanecem como refinamento posterior. A prioridade é concluir as
+funcionalidades, a segurança e os testes antes de realizar o acabamento
+visual.
+
