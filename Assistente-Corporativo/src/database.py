@@ -95,6 +95,11 @@ def has_supabase_config() -> bool:
 #
 # refresh=True força uma nova inicialização, útil quando as credenciais foram
 # alteradas ou quando um teste precisa validar uma nova configuração.
+# PONTO ÚNICO DE ACESSO AO SUPABASE
+# Os módulos de backend devem obter o cliente por esta função, em vez de
+# inicializar clientes independentes. A chave service_role é restrita ao
+# servidor e ignora RLS; por isso, cada operação protegida precisa validar
+# autorização explicitamente antes de consultar ou alterar dados.
 def get_supabase_client(*, required: bool = False, refresh: bool = False) -> Any | None:
     """Retorna o cliente Supabase compartilhado, inicializando-o sob demanda.
 

@@ -31,6 +31,10 @@ from src.config import (
 from src.embeddings import generate_embeddings
 
 
+# INGESTÃO E INDEXAÇÃO DA BASE DOCUMENTAL
+# Lê os arquivos de chunks, gera embeddings e grava documentos, vetores e
+# metadados no ChromaDB. Para incorporar alterações nos TXT, execute este
+# processo novamente; a ingestão não monitora a pasta automaticamente.
 def ingest_documents():
 
     # ============================================================

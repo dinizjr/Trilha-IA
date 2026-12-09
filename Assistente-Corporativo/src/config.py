@@ -1,6 +1,12 @@
+"""Configurações centralizadas de caminhos, modelos e parâmetros do RAG."""
+
 
 from pathlib import Path
 
+# CONFIGURAÇÃO CENTRAL DO PROJETO
+# Este arquivo concentra caminhos, nomes de coleções e identificadores
+# dos modelos. Altere configurações compartilhadas aqui, evitando valores
+# duplicados e divergentes nos demais módulos.
 # Diretório raiz do projeto
 BASE_DIR = Path(__file__).resolve().parent.parent
 

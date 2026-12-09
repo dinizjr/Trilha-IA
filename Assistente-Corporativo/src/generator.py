@@ -1,3 +1,5 @@
+"""Preparação do contexto e geração de respostas com o modelo Gemini."""
+
 # Importa recursos da biblioteca padrão para variáveis de ambiente e medição de tempo.
 import os
 import time
@@ -34,6 +36,9 @@ MODEL_NAME = "gemini-3.5-flash-lite"
 # 2. CONSTRUÇÃO DO CONTEXTO
 # ============================================================
 
+# PREPARAÇÃO DO CONTEXTO DOCUMENTAL
+# Converte os documentos selecionados pelo Reranker em um texto organizado
+# para ser incluído no prompt enviado ao Gemini.
 def build_context(documents):
     # Prepara uma lista de blocos de texto, um para cada documento selecionado.
     context = []
@@ -63,6 +68,9 @@ Conteúdo:
 # 3. GERAÇÃO DA RESPOSTA
 # ============================================================
 
+# CHAMADA AO MODELO DE LINGUAGEM (GEMINI)
+# Recebe a pergunta e os documentos selecionados, monta o prompt e solicita
+# a resposta. Esta é a fronteira entre o pipeline de recuperação e o LLM.
 def generate_answer(query, documents):
     # Evita chamar a API quando não há documentos selecionados para fundamentar a resposta.
     if not documents:

@@ -1,3 +1,5 @@
+"""Reordenação de documentos recuperados usando Cross-Encoder."""
+
 # Importa o recurso de medição de tempo da biblioteca padrão.
 import time
 
@@ -59,6 +61,10 @@ print(f"[TEMPO] Carregamento do CrossEncoder: {time.perf_counter() - _inicio:.2f
 # 2. REORDENAÇÃO DOS DOCUMENTOS
 # ============================================================
 
+# REORDENAÇÃO DOS DOCUMENTOS (CROSS-ENCODER)
+# Avalia cada par pergunta-documento, atribui um score de relevância e
+# devolve os candidatos ordenados do maior para o menor score. O score não
+# deve ser interpretado como probabilidade.
 def rerank_documents(query, documents, top_k=None):
     """
     Calcula a relevância de cada documento em relação à pergunta.

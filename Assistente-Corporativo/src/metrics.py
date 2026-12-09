@@ -65,6 +65,9 @@ def is_metrics_enabled() -> bool:
 # Uma execução representa o processamento de uma pergunta pelo RAG.
 # O UUID retornado será usado como chave de ligação entre o registro geral
 # (rag_executions) e os registros individuais das etapas (rag_stage_metrics).
+# INÍCIO DA EXECUÇÃO E REGISTRO NO POSTGRESQL
+# Cria o registro principal de uma pergunta no RAG. O execution_id conecta
+# o registro geral às métricas individuais de cada etapa.
 def start_execution(execution_id: str | None = None) -> str:
     """Cria o registro inicial de uma execução e devolve seu UUID.
 
@@ -104,6 +107,9 @@ def start_execution(execution_id: str | None = None) -> str:
 # Os campos opcionais permitem que cada etapa informe somente o que faz sentido
 # para ela. Por exemplo, best_score é relevante para o reranker, enquanto os
 # tokens e o nome do modelo são relevantes para a chamada ao Gemini.
+# GRAVAÇÃO DAS MÉTRICAS POR ETAPA
+# Persiste os dados específicos de Retriever, Reranker ou Gemini, incluindo
+# detalhes estruturados em JSON quando disponíveis.
 def save_stage_metric(
     execution_id: str,
     stage_name: str,
@@ -117,6 +123,7 @@ def save_stage_metric(
     model_name: str | None = None,
     status: str = "success",
     error_code: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> bool:
     """Grava uma métrica de etapa. Não armazena pergunta, resposta ou chunks."""
     # Valida os valores antes de enviar dados ao banco. Isso ajuda a detectar
@@ -153,6 +160,11 @@ def save_stage_metric(
     # Não enviamos campos opcionais sem valor. Assim, uma etapa não precisa
     # preencher artificialmente métricas que não se aplicam a ela.
     payload.update({key: value for key, value in optional_values.items() if value is not None})
+
+    # Detalhes técnicos estruturados são opcionais e ficam no campo JSONB.
+    # Não enviar pergunta, resposta ou conteúdo dos documentos nesse campo.
+    if details is not None:
+        payload["details"] = details
 
     try:
         client.table(_STAGE_METRICS_TABLE).insert(payload).execute()
@@ -210,6 +222,112 @@ def finish_execution(
         )
         return False
 
+
+
+# ---------------------------------------------------------------------------
+# CONSULTA DE MÉTRICAS PARA O PAINEL ADMINISTRATIVO
+# ---------------------------------------------------------------------------
+# Estas consultas retornam exclusivamente dados técnicos das execuções e das
+# etapas do RAG. Não consultam profiles, auth.users nem rag_execution_owners.
+# Assim, o painel de suporte pode exibir indicadores operacionais sem receber
+# identificadores ou dados pessoais dos usuários.
+#
+# A autorização de acesso ao painel deve ser validada na camada da aplicação
+# (app.py), antes de chamar estas funções. Como o cliente utiliza service_role,
+# as políticas RLS do Supabase não substituem essa validação no backend.
+
+
+# CONSULTA PARA O PAINEL ESTATÍSTICO
+# Consolida execuções e métricas técnicas para gráficos e tabelas. A função
+# não deve ser confundida com o expander de métricas de uma resposta: este
+# painel apresenta uma visão agregada da operação.
+def get_dashboard_data(
+    *,
+    start_at: str | None = None,
+    end_at: str | None = None,
+    limit: int = 500,
+) -> dict[str, list[dict[str, Any]]]:
+    """Retorna execuções e etapas para compor o painel de métricas.
+
+    Args:
+        start_at: Limite inferior ISO 8601 aplicado a started_at (inclusivo).
+        end_at: Limite superior ISO 8601 aplicado a started_at (exclusivo).
+        limit: Quantidade máxima de execuções retornadas (1 a 2000).
+
+    Returns:
+        Dicionário com as listas ``executions`` e ``stage_metrics``.
+        Em caso de indisponibilidade, retorna listas vazias para que a
+        falha do painel não interrompa o restante da aplicação.
+
+    Observação:
+        A consulta de etapas é limitada aos execution_id retornados pela
+        primeira consulta. Nenhum dado de usuário ou conversa é selecionado.
+    """
+    if not isinstance(limit, int) or isinstance(limit, bool):
+        raise TypeError("O limite do painel deve ser um número inteiro.")
+    if not 1 <= limit <= 2000:
+        raise ValueError("O limite do painel deve estar entre 1 e 2000.")
+
+    client = _get_client()
+    if client is None:
+        return {"executions": [], "stage_metrics": []}
+
+    try:
+        # A consulta principal traz somente colunas técnicas necessárias
+        # para indicadores, filtros e histórico de execuções.
+        executions_query = (
+            client.table(_EXECUTIONS_TABLE)
+            .select(
+                "execution_id,started_at,finished_at,total_time_ms,status,error_stage"
+            )
+            .order("started_at", desc=True)
+            .limit(limit)
+        )
+        if start_at:
+            executions_query = executions_query.gte("started_at", start_at)
+        if end_at:
+            executions_query = executions_query.lt("started_at", end_at)
+
+        executions_response = executions_query.execute()
+        executions = executions_response.data or []
+
+        # Sem execuções no período, não há necessidade de consultar as etapas.
+        execution_ids = [
+            str(item["execution_id"])
+            for item in executions
+            if item.get("execution_id") is not None
+        ]
+        if not execution_ids:
+            return {"executions": executions, "stage_metrics": []}
+
+        # A tabela de etapas é consultada separadamente e vinculada apenas
+        # às execuções do período. Campos details permanecem disponíveis
+        # para análises técnicas, sem incluir pergunta ou resposta do usuário.
+        stages_response = (
+            client.table(_STAGE_METRICS_TABLE)
+            .select(
+                "execution_id,stage_name,duration_ms,input_items,output_items,"
+                "best_score,input_tokens,output_tokens,model_name,status,"
+                "error_code,created_at,details"
+            )
+            .in_("execution_id", execution_ids)
+            .order("created_at", desc=True)
+            .limit(min(limit * 10, 10000))
+            .execute()
+        )
+        stage_metrics = stages_response.data or []
+
+        return {
+            "executions": executions,
+            "stage_metrics": stage_metrics,
+        }
+
+    except Exception as erro:
+        print(
+            "[METRICS][AVISO] Falha ao consultar dados do painel "
+            f"({type(erro).__name__})."
+        )
+        return {"executions": [], "stage_metrics": []}
 
 # ---------------------------------------------------------------------------
 # ASSOCIAÇÃO FUTURA ENTRE EXECUÇÃO, USUÁRIO E CONVERSA

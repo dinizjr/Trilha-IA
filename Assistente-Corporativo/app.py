@@ -104,6 +104,8 @@ def limpar_estado_aplicacao():
         "active_conversation",
         "next_conversation_id",
         "pending_question",
+        "history_loaded_for_user",
+        "conversation_title_draft",
     )
 
     for chave in chaves_aplicacao:
@@ -183,6 +185,10 @@ if not sessao_autenticada:
 # Uma restauração bem-sucedida confirma que existe uma sessão Supabase
 # válida e que o perfil do usuário foi revalidado pelo módulo auth.py.
 
+# O módulo history centraliza a persistência das conversas e revalida a sessão
+# antes de cada operação administrativa executada com service_role.
+from src import history as history_api
+
 
 # Identifica o usuário e seu papel para uso na interface e nas próximas
 # etapas de controle de acesso por perfil.
@@ -225,6 +231,339 @@ with col_saida:
 st.divider()
 
 
+
+# ============================================================
+# 1.3. NAVEGAÇÃO E PAINEL ESTATÍSTICO
+# ============================================================
+# Somente os perfis admin e support podem abrir o painel técnico.
+# O perfil collaborator permanece restrito à interface de conversa.
+#
+# IMPORTANTE: o módulo src.metrics utiliza o cliente service_role.
+# Por isso, a autorização é conferida explicitamente nesta camada antes
+# de executar qualquer consulta administrativa ao Supabase.
+
+papel_usuario = str(perfil_autenticado.get("role", "")).strip().lower()
+pode_acessar_painel = papel_usuario in {"admin", "support"}
+
+if pode_acessar_painel:
+    area_selecionada = st.radio(
+        "Área da aplicação",
+        options=["Assistente", "Painel Estatístico"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="navegacao_area_aplicacao",
+    )
+else:
+    area_selecionada = "Assistente"
+
+
+def exibir_painel_metricas():
+    """Apresenta indicadores operacionais sem expor dados de usuários."""
+    from datetime import datetime, timedelta, timezone
+    from collections import Counter
+    from statistics import mean
+
+    st.title("📊 Painel Estatístico do Assistente Corporativo")
+    st.caption(
+        "Indicadores técnicos de execução, desempenho e falhas. "
+        "Este painel não exibe perguntas, respostas, e-mails ou identificadores de usuários."
+    )
+
+    # Consulta limitada às últimas 500 execuções. O intervalo é calculado
+    # em UTC para manter consistência com os timestamps gravados no Supabase.
+    agora_utc = datetime.now(timezone.utc)
+    inicio_periodo = agora_utc - timedelta(days=30)
+
+    try:
+        from src.metrics import get_dashboard_data
+
+        with st.spinner("Carregando métricas..."):
+            dados_painel = get_dashboard_data(
+                start_at=inicio_periodo.isoformat(),
+                end_at=agora_utc.isoformat(),
+                limit=500,
+            )
+    except Exception as erro:
+        print(
+            "[METRICS][PAINEL] Falha ao carregar dados "
+            f"({type(erro).__name__})."
+        )
+        st.error(
+            "Não foi possível carregar as métricas. "
+            "Verifique a configuração do Supabase e a versão instalada de src.metrics."
+        )
+        return
+
+    execucoes = dados_painel.get("executions", [])
+    etapas = dados_painel.get("stage_metrics", [])
+
+    if not execucoes:
+        st.info("Não há execuções registradas nos últimos 30 dias.")
+        st.caption(
+            "Quando novas perguntas forem processadas, os indicadores aparecerão aqui."
+        )
+        return
+
+    # Normaliza os status para evitar diferenças de maiúsculas/minúsculas.
+    total_execucoes = len(execucoes)
+    quantidade_sucesso = sum(
+        1 for item in execucoes
+        if str(item.get("status", "")).lower() == "success"
+    )
+    quantidade_erro = sum(
+        1 for item in execucoes
+        if str(item.get("status", "")).lower() == "error"
+    )
+    quantidade_sem_documentos = sum(
+        1 for item in execucoes
+        if str(item.get("status", "")).lower() == "no_documents"
+    )
+    taxa_sucesso = (
+        quantidade_sucesso / total_execucoes * 100
+        if total_execucoes else 0
+    )
+
+    tempos_totais = [
+        float(item["total_time_ms"])
+        for item in execucoes
+        if item.get("total_time_ms") is not None
+    ]
+    tempo_medio_total = mean(tempos_totais) if tempos_totais else None
+
+    # Indicadores gerais.
+    col1, col2, col3, col4, col5 = st.columns(5)
+    col1.metric("Execuções", total_execucoes)
+    col2.metric("Concluídas", quantidade_sucesso)
+    col3.metric("Com erro", quantidade_erro)
+    col4.metric("Taxa de sucesso", f"{taxa_sucesso:.1f}%")
+    col5.metric(
+        "Tempo médio",
+        f"{tempo_medio_total / 1000:.2f} s"
+        if tempo_medio_total is not None else "—",
+    )
+
+    st.divider()
+
+    # Distribuição dos status.
+    st.subheader("Resultado das execuções")
+    status_contagem = Counter(
+        str(item.get("status") or "não informado")
+        for item in execucoes
+    )
+    dados_status = [
+        {"Status": status, "Execuções": quantidade}
+        for status, quantidade in status_contagem.items()
+    ]
+    st.bar_chart(dados_status, x="Status", y="Execuções")
+
+    col_esquerda, col_direita = st.columns(2)
+
+    with col_esquerda:
+        st.subheader("Desempenho por etapa")
+        etapas_por_nome = {}
+        for etapa in etapas:
+            nome = str(etapa.get("stage_name") or "não identificada")
+            etapas_por_nome.setdefault(nome, []).append(etapa)
+
+        resumo_etapas = []
+        for nome, registros in etapas_por_nome.items():
+            duracoes = [
+                float(registro["duration_ms"])
+                for registro in registros
+                if registro.get("duration_ms") is not None
+            ]
+            resumo_etapas.append({
+                "Etapa": nome,
+                "Execuções": len(registros),
+                "Tempo médio (ms)": round(mean(duracoes), 2) if duracoes else None,
+                "Entradas": sum(
+                    int(registro.get("input_items") or 0)
+                    for registro in registros
+                ),
+                "Saídas": sum(
+                    int(registro.get("output_items") or 0)
+                    for registro in registros
+                ),
+            })
+
+        if resumo_etapas:
+            st.dataframe(
+                resumo_etapas,
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info("Ainda não existem métricas de etapas registradas.")
+
+    with col_direita:
+        st.subheader("Falhas por etapa")
+        falhas_por_etapa = Counter(
+            str(item.get("error_stage") or "não identificada")
+            for item in execucoes
+            if str(item.get("status", "")).lower() == "error"
+        )
+        if falhas_por_etapa:
+            st.dataframe(
+                [
+                    {"Etapa": etapa, "Falhas": quantidade}
+                    for etapa, quantidade in falhas_por_etapa.items()
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.success("Nenhuma falha registrada no período.")
+
+    # Indicadores específicos do Gemini, quando disponíveis.
+    etapas_gemini = [
+        item for item in etapas
+        if str(item.get("stage_name", "")).lower() == "gemini"
+    ]
+    if etapas_gemini:
+        total_tokens_entrada = sum(
+            int(item.get("input_tokens") or 0) for item in etapas_gemini
+        )
+        total_tokens_saida = sum(
+            int(item.get("output_tokens") or 0) for item in etapas_gemini
+        )
+        modelos = sorted({
+            str(item.get("model_name"))
+            for item in etapas_gemini
+            if item.get("model_name")
+        })
+
+        st.divider()
+        st.subheader("Consumo do Gemini")
+        token1, token2, token3 = st.columns(3)
+        token1.metric("Tokens de entrada", f"{total_tokens_entrada:,}".replace(",", "."))
+        token2.metric("Tokens de saída", f"{total_tokens_saida:,}".replace(",", "."))
+        token3.metric("Chamadas registradas", len(etapas_gemini))
+        if modelos:
+            st.caption("Modelos registrados: " + ", ".join(modelos))
+
+    # Histórico técnico: somente campos operacionais, sem dados pessoais.
+    st.divider()
+    st.subheader("Histórico das execuções")
+
+    historico = []
+    for item in execucoes:
+        historico.append({
+            "Início": item.get("started_at"),
+            "Duração (ms)": item.get("total_time_ms"),
+            "Status": item.get("status"),
+            "Etapa com erro": item.get("error_stage"),
+        })
+
+    st.dataframe(
+        historico,
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    st.caption(
+        f"Período: últimos 30 dias · Limite de consulta: 500 execuções. "
+        f"Sem identificação de usuários ou conteúdo das perguntas."
+    )
+
+
+# A seleção do painel encerra a renderização da área de conversa nesta
+# execução do Streamlit. Registramos a área antes de interromper a renderização
+# para identificar, no próximo rerun, quando o usuário retornar ao Assistente.
+if area_selecionada == "Painel Estatístico" and pode_acessar_painel:
+    job_em_andamento = st.session_state.get("active_rag_job_id")
+    print(
+        f"[RAG][TRACE][UI] event=panel_opened | active_job={job_em_andamento or 'none'}",
+        flush=True,
+    )
+    st.session_state["ultima_area_aplicacao"] = "Painel Estatístico"
+    exibir_painel_metricas()
+    st.stop()
+
+
+# Ao retornar do painel técnico, sincronizamos somente a conversa ativa com o
+# Supabase. Isso permite recuperar uma resposta que tenha sido gravada enquanto
+# a interface estava em outra área, sem recarregar todas as conversas e mensagens.
+if (
+    area_selecionada == "Assistente"
+    and pode_acessar_painel
+    and st.session_state.get("ultima_area_aplicacao") == "Painel Estatístico"
+):
+    print(
+        f"[RAG][TRACE][UI] event=assistant_reopened | active_job="
+        f"{st.session_state.get('active_rag_job_id') or 'none'}",
+        flush=True,
+    )
+    conversa_ativa_id = st.session_state.get("active_conversation")
+    conversa_ativa = st.session_state.get("conversations", {}).get(conversa_ativa_id)
+
+    if conversa_ativa_id and conversa_ativa is not None:
+        try:
+            mensagens_atualizadas = history_api.load_messages(conversa_ativa_id)
+
+            # As métricas são recuperadas do banco por execution_id. Preservamos
+            # dados locais apenas como fallback quando a telemetria não existe,
+            # sem sobrescrever métricas válidas retornadas pelo histórico.
+            mensagens_em_memoria = {
+                str(item.get("message_id")): item
+                for item in conversa_ativa.get("messages", [])
+                if item.get("message_id")
+            }
+            for mensagem in mensagens_atualizadas:
+                anterior = mensagens_em_memoria.get(str(mensagem.get("message_id") or ""), {})
+                if not mensagem.get("metrics") and anterior.get("metrics"):
+                    mensagem["metrics"] = anterior["metrics"]
+                if mensagem.get("total_time_ms") is None and anterior.get("total_time_ms") is not None:
+                    mensagem["total_time_ms"] = anterior["total_time_ms"]
+
+            # Substitui a cópia local pela versão sincronizada e enriquecida do banco.
+            conversa_ativa["messages"] = mensagens_atualizadas
+
+            # O worker pode ter concluído enquanto o usuário estava no painel.
+            # Só liberamos o identificador quando a conclusão foi confirmada.
+            # Em caso de falha, preservamos o job para que o fragmento do
+            # Assistente apresente o erro em vez de descartá-lo silenciosamente.
+            job_id_concluido = st.session_state.get("active_rag_job_id")
+            if job_id_concluido:
+                from src.background_jobs import get_job_status, forget_job
+                estado_job = get_job_status(job_id_concluido)
+                if estado_job.get("state") == "completed":
+                    print(
+                        f"[RAG][TRACE][UI] event=job_completed_while_panel_open "
+                        f"| job={job_id_concluido}",
+                        flush=True,
+                    )
+                    forget_job(job_id_concluido)
+                    st.session_state.pop(f"rag_job_last_state_{job_id_concluido}", None)
+                    st.session_state.pop("active_rag_job_id", None)
+                elif estado_job.get("state") == "failed":
+                    print(
+                        "[RAG][BACKGROUND][ERRO] Job falhou enquanto o usuário "
+                        f"estava no painel (job={job_id_concluido}): "
+                        f"{estado_job.get('error', 'erro não informado')}"
+                    )
+
+            print(
+                "[HISTORY] Conversa ativa sincronizada ao retornar do painel "
+                f"({len(mensagens_atualizadas)} mensagens)."
+            )
+
+        except Exception as erro_sincronizacao:
+            # Uma falha pontual de leitura não deve apagar o histórico já exibido
+            # nem impedir o usuário de continuar utilizando o Assistente.
+            print(
+                "[HISTORY][AVISO] Falha ao sincronizar conversa ao retornar "
+                f"do painel ({type(erro_sincronizacao).__name__}): {erro_sincronizacao}"
+            )
+            st.warning(
+                "Não foi possível atualizar o histórico neste momento. "
+                "As mensagens já carregadas continuam disponíveis."
+            )
+
+    # Evita repetir a consulta em reruns seguintes enquanto o usuário permanecer
+    # na área do Assistente. Uma nova consulta ocorrerá no próximo retorno do painel.
+    st.session_state["ultima_area_aplicacao"] = "Assistente"
+
+
 # Remove o indicador nativo de execução do Streamlit.
 # Utilizaremos nosso próprio indicador personalizado.
 st.markdown(
@@ -240,27 +579,59 @@ st.markdown(
 
 
 # ============================================================
-# 2. INICIALIZAÇÃO DAS VARIÁVEIS DE SESSÃO
+# 2. INICIALIZAÇÃO E RECUPERAÇÃO DO HISTÓRICO PERSISTENTE
 # ============================================================
+# O histórico deixa de depender exclusivamente do session_state. Na primeira
+# execução após o login, carregamos as conversas autorizadas pelo backend e
+# suas mensagens. O UUID do banco passa a ser a identidade da conversa.
+usuario_id_atual = str(usuario_autenticado.get("id") or "")
 
-# Armazena todas as conversas criadas durante a sessão.
-if "conversations" not in st.session_state:
-    st.session_state.conversations = {
-        1: {
-            "title": "Nova conversa",
-            "messages": []
+if st.session_state.get("history_loaded_for_user") != usuario_id_atual:
+    try:
+        with st.spinner("Carregando seu histórico..."):
+            registros_conversas = history_api.list_conversations()
+            conversas_carregadas = {}
+            for registro in registros_conversas:
+                conversa_id = str(registro["id"])
+                conversas_carregadas[conversa_id] = {
+                    "title": registro.get("title") or "Nova conversa",
+                    "messages": history_api.load_messages(conversa_id),
+                    "user_id": registro.get("user_id"),
+                    "created_at": registro.get("created_at"),
+                    "updated_at": registro.get("updated_at"),
+                }
+
+        st.session_state.conversations = conversas_carregadas
+        st.session_state.active_conversation = (
+            next(iter(conversas_carregadas)) if conversas_carregadas else None
+        )
+        st.session_state.history_loaded_for_user = usuario_id_atual
+    except Exception as erro_historico:
+        print(f"[HISTORY][ERRO] Falha ao carregar histórico ({type(erro_historico).__name__}).")
+        st.error("Não foi possível carregar o histórico. Verifique a conexão e as permissões do Supabase.")
+        st.stop()
+
+# Cria uma conversa inicial quando a conta ainda não possui histórico.
+if not st.session_state.conversations:
+    try:
+        primeira_conversa = history_api.create_conversation()
+        primeira_id = str(primeira_conversa["id"])
+        st.session_state.conversations[primeira_id] = {
+            "title": primeira_conversa.get("title") or "Nova conversa",
+            "messages": [],
+            "user_id": primeira_conversa.get("user_id"),
+            "created_at": primeira_conversa.get("created_at"),
+            "updated_at": primeira_conversa.get("updated_at"),
         }
-    }
+        st.session_state.active_conversation = primeira_id
+    except Exception as erro_historico:
+        print(f"[HISTORY][ERRO] Falha ao criar conversa inicial ({type(erro_historico).__name__}).")
+        st.error("Não foi possível iniciar uma conversa. Verifique a conexão com o Supabase.")
+        st.stop()
 
-# Identifica qual conversa está aberta.
-if "active_conversation" not in st.session_state:
-    st.session_state.active_conversation = 1
+if "active_conversation" not in st.session_state or st.session_state.active_conversation not in st.session_state.conversations:
+    st.session_state.active_conversation = next(iter(st.session_state.conversations))
 
-# Controla o identificador da próxima conversa.
-if "next_conversation_id" not in st.session_state:
-    st.session_state.next_conversation_id = 2
-
-# Armazena perguntas selecionadas na lateral.
 if "pending_question" not in st.session_state:
     st.session_state.pending_question = None
 
@@ -269,12 +640,7 @@ if "pending_question" not in st.session_state:
 # 3. IDENTIFICAÇÃO DA CONVERSA ATUAL
 # ============================================================
 
-# Recupera a conversa que está aberta no momento.
-conversa_atual = st.session_state.conversations[
-    st.session_state.active_conversation
-]
-
-# Recupera as mensagens da conversa atual.
+conversa_atual = st.session_state.conversations[st.session_state.active_conversation]
 messages = conversa_atual["messages"]
 
 
@@ -313,32 +679,43 @@ with col_conversa:
         st.subheader("💬 Conversa")
 
     with col_botao:
+        # Cada conversa recebe seu UUID diretamente do PostgreSQL.
+        if st.button("＋ Nova conversa", use_container_width=True):
+            try:
+                registro_novo = history_api.create_conversation()
+                novo_id = str(registro_novo["id"])
+                st.session_state.conversations[novo_id] = {
+                    "title": registro_novo.get("title") or "Nova conversa",
+                    "messages": [],
+                    "user_id": registro_novo.get("user_id"),
+                    "created_at": registro_novo.get("created_at"),
+                    "updated_at": registro_novo.get("updated_at"),
+                }
+                st.session_state.active_conversation = novo_id
+                st.session_state.pending_question = None
+                st.rerun()
+            except Exception as erro_historico:
+                print(f"[HISTORY][ERRO] Falha ao criar conversa ({type(erro_historico).__name__}).")
+                st.error("Não foi possível criar uma nova conversa.")
 
-        # Cria uma nova conversa quando o botão é acionado.
-        if st.button(
-            "＋ Nova conversa",
-            use_container_width=True
-        ):
-
-            novo_id = st.session_state.next_conversation_id
-
-            # Registra a nova conversa sem apagar as anteriores.
-            st.session_state.conversations[novo_id] = {
-                "title": "Nova conversa",
-                "messages": []
-            }
-
-            # Atualiza o identificador da conversa ativa.
-            st.session_state.active_conversation = novo_id
-
-            # Atualiza o próximo identificador disponível.
-            st.session_state.next_conversation_id += 1
-
-            # Limpa qualquer pergunta que estivesse selecionada.
-            st.session_state.pending_question = None
-
-            # Atualiza a interface.
-            st.rerun()
+    # Permite alterar o título sem modificar mensagens já gravadas.
+    with st.expander("✏️ Renomear conversa"):
+        titulo_atual = conversa_atual.get("title", "Nova conversa")
+        titulo_editado = st.text_input(
+            "Título da conversa",
+            value=titulo_atual,
+            max_chars=200,
+            key=f"titulo_conversa_{st.session_state.active_conversation}",
+        )
+        if st.button("Salvar título", key=f"salvar_titulo_{st.session_state.active_conversation}"):
+            try:
+                history_api.rename_conversation(st.session_state.active_conversation, titulo_editado)
+                conversa_atual["title"] = titulo_editado.strip()
+                st.success("Título atualizado.")
+                st.rerun()
+            except Exception as erro_historico:
+                print(f"[HISTORY][ERRO] Falha ao renomear conversa ({type(erro_historico).__name__}).")
+                st.error("Não foi possível renomear esta conversa.")
 
 
     # Exibe as mensagens da conversa atual.
@@ -354,6 +731,119 @@ with col_conversa:
             else:
                 # Mantém a formatação Markdown das respostas do assistente.
                 st.markdown(message["content"])
+
+            # As métricas técnicas são exibidas somente para admin e support.
+            # Cada mensagem recebe sua própria lista de métricas no momento da
+            # execução; não consultamos "a última execução" no banco, evitando
+            # associar dados de uma pergunta a outra.
+            metricas_resposta = message.get("metrics", [])
+            if (
+                message["role"] == "assistant"
+                and pode_acessar_painel
+                and metricas_resposta
+            ):
+                with st.expander("📊 Métricas desta execução"):
+                    metricas_por_etapa = {
+                        item.get("stage_name"): item
+                        for item in metricas_resposta
+                        if item.get("stage_name")
+                    }
+
+                    # Retriever: documentos recuperados e suas distâncias.
+                    metrica_retriever = metricas_por_etapa.get("retriever")
+                    if metrica_retriever:
+                        st.markdown("**1. Retriever — documentos recuperados**")
+                        st.caption(
+                            f"Tempo: {float(metrica_retriever.get('duration_ms') or 0):.2f} ms · "
+                            f"Documentos: {metrica_retriever.get('output_items', 0)}"
+                        )
+                        recuperados = metrica_retriever.get("retrieved_details", [])
+                        if recuperados:
+                            st.dataframe(
+                                [
+                                    {
+                                        "Posição": item.get("position"),
+                                        "Documento": item.get("source"),
+                                        "Distância": (
+                                            round(float(item["distance"]), 6)
+                                            if item.get("distance") is not None else None
+                                        ),
+                                    }
+                                    for item in recuperados
+                                ],
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+                        else:
+                            st.info("Detalhes dos documentos recuperados não disponíveis.")
+
+                    # Reranker: documentos selecionados e scores individuais.
+                    metrica_reranker = metricas_por_etapa.get("reranker")
+                    if metrica_reranker:
+                        st.markdown("**2. Reranker — documentos selecionados**")
+                        st.caption(
+                            f"Tempo: {float(metrica_reranker.get('duration_ms') or 0):.2f} ms · "
+                            f"Documentos: {metrica_reranker.get('output_items', 0)}"
+                        )
+                        reclassificados = metrica_reranker.get("reranked_details", [])
+                        if reclassificados:
+                            st.dataframe(
+                                [
+                                    {
+                                        "Posição": item.get("position"),
+                                        "Documento": item.get("source"),
+                                        "Score": (
+                                            round(float(item["score"]), 6)
+                                            if item.get("score") is not None else None
+                                        ),
+                                    }
+                                    for item in reclassificados
+                                ],
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+                        else:
+                            st.info("Detalhes dos scores do Reranker não disponíveis.")
+
+                    # Gemini: consumo de tokens, modelo e duração da chamada.
+                    metrica_gemini = metricas_por_etapa.get("gemini")
+                    if metrica_gemini:
+                        st.markdown("**3. Gemini — geração da resposta**")
+                        gemini_col1, gemini_col2, gemini_col3 = st.columns(3)
+                        gemini_col1.metric(
+                            "Tokens de entrada",
+                            metrica_gemini.get("input_tokens", "—"),
+                        )
+                        gemini_col2.metric(
+                            "Tokens de saída",
+                            metrica_gemini.get("output_tokens", "—"),
+                        )
+                        gemini_col3.metric(
+                            "Tempo da chamada",
+                            f"{float(metrica_gemini.get('duration_ms') or 0):.2f} ms",
+                        )
+                        if metrica_gemini.get("model_name"):
+                            st.caption(f"Modelo: {metrica_gemini['model_name']}")
+
+                    # Tempo total da execução, medido pelo app.py.
+                    if message.get("total_time_ms") is not None:
+                        st.markdown(
+                            f"**Tempo total da execução:** "
+                            f"{float(message['total_time_ms']):.2f} ms"
+                        )
+
+                    # Exibe falhas de etapa sem mostrar conteúdo sensível.
+                    etapas_com_erro = [
+                        item for item in metricas_resposta
+                        if str(item.get("status", "")).lower() == "error"
+                    ]
+                    if etapas_com_erro:
+                        st.warning("Uma ou mais etapas apresentaram falha.")
+                        for item in etapas_com_erro:
+                            st.caption(
+                                f"Etapa: {item.get('stage_name', 'não identificada')} · "
+                                f"Código: {item.get('error_code') or 'não informado'}"
+                            )
 
             # Exibe as fontes armazenadas junto à resposta do assistente.
             # Mensagens antigas, anteriores a esta funcionalidade, não possuem
@@ -427,7 +917,8 @@ with col_conversa:
 
     # Campo de entrada de novas perguntas.
     pergunta_digitada = st.chat_input(
-        "Digite sua pergunta..."
+        "Digite sua pergunta...",
+        disabled=bool(st.session_state.get("active_rag_job_id")),
     )
 # ============================================================
 # FUNÇÃO: PROTEÇÃO CONTRA FORMATAÇÃO MARKDOWN
@@ -502,10 +993,8 @@ with col_recentes:
 
     st.subheader("📚 Conversas anteriores")
 
-    # Percorre as conversas registradas.
-    for conversa_id, conversa in reversed(
-        list(st.session_state.conversations.items())
-    ):
+    # As conversas foram carregadas do banco já ordenadas por updated_at DESC.
+    for conversa_id, conversa in st.session_state.conversations.items():
 
         # Não exibe a conversa que já está aberta.
         if conversa_id == st.session_state.active_conversation:
@@ -690,168 +1179,181 @@ def mostrar_processamento():
 
 if pergunta:
 
-    # Recupera novamente a conversa ativa.
+    # Recupera a conversa ativa e persiste a pergunta antes de agendar o RAG.
+    # Assim, a pergunta permanece no histórico mesmo que o usuário navegue para
+    # o Painel Estatístico durante o processamento.
     conversa_atual = st.session_state.conversations[
         st.session_state.active_conversation
     ]
-
     messages = conversa_atual["messages"]
 
-    # Armazena a pergunta do usuário.
+    try:
+        registro_pergunta = history_api.save_message(
+            conversation_id=st.session_state.active_conversation,
+            role="user",
+            content=pergunta,
+            sources=[],
+        )
+    except Exception as erro_historico:
+        print(
+            "[HISTORY][ERRO] Falha ao persistir pergunta "
+            f"({type(erro_historico).__name__}): {erro_historico}"
+        )
+        st.error(
+            "Sua pergunta não foi processada porque não foi possível "
+            "salvá-la no histórico."
+        )
+        st.stop()
+
+    # Atualiza a cópia local para que a pergunta apareça imediatamente.
     messages.append({
         "role": "user",
-        "content": pergunta
+        "content": pergunta,
+        "sources": [],
+        "message_id": registro_pergunta.get("id"),
     })
-
-    # Exibe imediatamente a pergunta enviada, antes de iniciar o processamento
-    # do RAG. Assim, o colaborador consegue conferir o que perguntou mesmo
-    # quando a recuperação dos documentos ou a API Gemini demoram a responder.
-    with col_conversa:
-        with st.chat_message("user"):
-            st.text(pergunta)
 
     # Define o título da conversa a partir da primeira pergunta.
     if conversa_atual["title"] == "Nova conversa":
-
         conversa_atual["title"] = pergunta[:45]
-
         if len(pergunta) > 45:
             conversa_atual["title"] += "..."
-
-
-    # Inicializa a coleta de métricas de forma opcional.
-    # Se o módulo/Supabase não estiver disponível, o RAG continua normalmente.
-    metrics_api = None
-    execution_id = None
-    inicio_execucao = time.perf_counter()
-    status_execucao = "error"
+        try:
+            history_api.rename_conversation(
+                st.session_state.active_conversation,
+                conversa_atual["title"],
+            )
+        except Exception as erro_historico:
+            print(
+                "[HISTORY][AVISO] Não foi possível atualizar o título "
+                f"({type(erro_historico).__name__})."
+            )
 
     try:
-        from src import metrics as metrics_api
-        execution_id = metrics_api.start_execution()
-    except Exception as erro_metricas:
+        # O cliente é obtido na thread principal, onde o contexto do Streamlit
+        # está disponível. O objeto já inicializado é entregue ao worker.
+        from src.database import get_supabase_client
+        from src.background_jobs import submit_rag_job
+
+        cliente_supabase = get_supabase_client(required=True)
+        job_id = submit_rag_job(
+            client=cliente_supabase,
+            user_id=usuario_id_atual,
+            conversation_id=st.session_state.active_conversation,
+            question=pergunta,
+        )
+        st.session_state["active_rag_job_id"] = job_id
+        print(f"[RAG][BACKGROUND] Execução agendada: {job_id}")
+        st.rerun()
+
+    except Exception as erro_agendamento:
         print(
-            "[METRICS][AVISO] Não foi possível iniciar o registro "
-            f"({type(erro_metricas).__name__}). O RAG continuará sem persistência."
+            "[RAG][ERRO] Não foi possível agendar o processamento "
+            f"({type(erro_agendamento).__name__}): {erro_agendamento}"
         )
-        metrics_api = None
-
-    try:
-
-        # Exibe nosso indicador personalizado antes de carregar os modelos.
-        mostrar_processamento()
-
-        # Importação sob demanda: o grafo e os modelos pesados só são
-        # carregados quando a primeira pergunta é enviada.
-        # Após a primeira importação, o Python mantém os módulos em cache,
-        # evitando carregar novamente os modelos a cada rerun do Streamlit.
-        # Mede separadamente a importação do grafo. Na primeira pergunta,
-        # esse intervalo inclui a carga dos modelos E5 e CrossEncoder.
-        # Nas perguntas seguintes, os módulos permanecem no cache do Python.
-        inicio_importacao = time.perf_counter()
-        from src.graph import app as rag_graph
-        print(f"[TEMPO] Importação do grafo (inclui carga inicial dos modelos): {time.perf_counter() - inicio_importacao:.2f} s")
-
-        # Mede a execução do grafo depois que os módulos já foram importados.
-        # Essa medição inclui Retrieve, Rerank e, quando aplicável, Generate.
-        inicio_grafo = time.perf_counter()
-
-        # O estado inicial recebe a lista vazia para acumular as métricas
-        # de cada nó. O execution_id identifica esta execução no Supabase.
-        estado_inicial = {
-            "query": pergunta,
-            "stage_metrics": [],
-        }
-        if execution_id:
-            estado_inicial["execution_id"] = execution_id
-
-        resultado = rag_graph.invoke(estado_inicial)
-        print(f"[TEMPO] Tempo total do invoke do LangGraph: {time.perf_counter() - inicio_grafo:.2f} s")
-
-        # Recupera a resposta produzida pelo grafo.
-        resposta = resultado["answer"]
-
-        # Recupera somente os documentos efetivamente enviados ao Gemini.
-        # O grafo preenche esse campo apenas quando a etapa Generate é executada.
-        documentos_utilizados = resultado.get("used_documents", [])
-
-        # Persiste as métricas coletadas pelo LangGraph.
-        # Cada chamada de persistência é protegida no próprio metrics.py;
-        # uma falha no Supabase não deve interromper a resposta ao usuário.
-        metricas_etapas = resultado.get("stage_metrics", [])
-        if any(item.get("stage_name") == "gemini" for item in metricas_etapas):
-            status_execucao = "success"
-        else:
-            status_execucao = "no_documents"
-
-        if metrics_api and execution_id:
-            for metrica in metricas_etapas:
-                try:
-                    campos_permitidos = {
-                        "input_items",
-                        "output_items",
-                        "best_score",
-                        "input_tokens",
-                        "output_tokens",
-                        "model_name",
-                        "status",
-                        "error_code",
-                    }
-                    detalhes = {
-                        chave: valor
-                        for chave, valor in metrica.items()
-                        if chave in campos_permitidos
-                    }
-                    metrics_api.save_stage_metric(
-                        execution_id=execution_id,
-                        stage_name=metrica["stage_name"],
-                        duration_ms=metrica["duration_ms"],
-                        **detalhes,
-                    )
-                except Exception as erro_metricas:
-                    print(
-                        "[METRICS][AVISO] Falha ao encaminhar métrica "
-                        f"({type(erro_metricas).__name__})."
-                    )
-
-    except Exception as erro:
-
-        print(f"Erro na execução do RAG: {erro}")
-        status_execucao = "error"
-
-        resposta = (
-            "Não foi possível processar sua pergunta. "
-            "Tente novamente."
+        st.error(
+            "Não foi possível iniciar o processamento da pergunta. "
+            "A pergunta foi salva no histórico; tente enviá-la novamente."
         )
 
-        # Em caso de erro, não há documentos associados a uma resposta gerada.
-        documentos_utilizados = []
 
-    finally:
-        # Finaliza o registro mesmo quando o processamento do RAG falhar.
-        # O tempo total inclui a carga inicial dos modelos quando aplicável.
-        if metrics_api and execution_id:
+# ============================================================
+# 11. ACOMPANHAMENTO DO PROCESSAMENTO EM SEGUNDO PLANO
+# ============================================================
+# O fragmento atualiza somente o estado do trabalho. O LangGraph e a gravação
+# da resposta continuam no worker mesmo quando o script principal sofre rerun
+# ou o usuário abre o Painel Estatístico.
+
+job_id_ativo = st.session_state.get("active_rag_job_id")
+
+if job_id_ativo:
+    from src.background_jobs import get_job_status, forget_job
+
+    @st.fragment(run_every="1s")
+    def acompanhar_processamento_rag(job_id: str):
+        estado_job = get_job_status(job_id)
+        estado_anterior = st.session_state.get(f"rag_job_last_state_{job_id}")
+        estado_atual = estado_job.get("state", "unknown")
+        if estado_atual != estado_anterior:
+            print(
+                f"[RAG][TRACE][UI] event=job_state_changed | job={job_id} "
+                f"| from={estado_anterior or 'not_seen'} | to={estado_atual}",
+                flush=True,
+            )
+            st.session_state[f"rag_job_last_state_{job_id}"] = estado_atual
+
+        if estado_job.get("state") == "running":
+            # Restaura o indicador visual personalizado (avião) durante todo o
+            # processamento. O worker continua independente deste rerun.
+            print(f"[RAG][TRACE][UI] event=loading_indicator_rendered | job={job_id}", flush=True)
+            mostrar_processamento()
+            st.caption(
+                "O processamento continua em segundo plano. "
+                "Você pode navegar pelo painel; a resposta será salva no histórico."
+            )
+            return
+
+        if estado_job.get("state") == "completed":
+            # A gravação no Supabase ocorre antes do Future ser marcado como concluído.
+            # Recarregamos o histórico pela função autorizada para exibir a resposta.
+            print(f"[RAG][TRACE][UI] event=completion_ui_refresh_start | job={job_id}", flush=True)
             try:
-                metrics_api.finish_execution(
-                    execution_id=execution_id,
-                    started_perf_counter=inicio_execucao,
-                    status=status_execucao,
-                )
-            except Exception as erro_metricas:
+                conversa_id = st.session_state.get("active_conversation")
+                if conversa_id:
+                    mensagens_atualizadas = history_api.load_messages(conversa_id)
+                    conversa = st.session_state.conversations.get(conversa_id)
+                    if conversa is not None:
+                        conversa["messages"] = mensagens_atualizadas
+                    print(
+                        f"[RAG][TRACE][UI] event=completion_history_loaded | job={job_id} "
+                        f"| conversation={conversa_id} | messages={len(mensagens_atualizadas)}",
+                        flush=True,
+                    )
                 print(
-                    "[METRICS][AVISO] Falha ao finalizar execução "
-                    f"({type(erro_metricas).__name__})."
+                    "[RAG][BACKGROUND] Resposta persistida e histórico atualizado "
+                    f"(job={job_id})."
+                )
+            except Exception as erro_historico:
+                print(
+                    "[HISTORY][ERRO] Falha ao atualizar a interface após o worker "
+                    f"({type(erro_historico).__name__}): {erro_historico}"
+                )
+                st.warning(
+                    "A resposta foi salva no banco, mas não foi possível atualizar "
+                    "a tela. Atualize a página para carregar o histórico."
                 )
 
+            forget_job(job_id)
+            st.session_state.pop(f"rag_job_last_state_{job_id}", None)
+            st.session_state.pop("active_rag_job_id", None)
+            st.rerun(scope="app")
 
-    # Armazena a resposta do assistente.
-    # As fontes ficam vinculadas à mensagem para continuarem disponíveis
-    # ao alternar entre conversas durante a mesma sessão.
-    messages.append({
-        "role": "assistant",
-        "content": resposta,
-        "sources": documentos_utilizados
-    })
+        if estado_job.get("state") == "failed":
+            st.error(
+                "O processamento terminou, mas ocorreu uma falha ao finalizar "
+                "ou salvar a resposta. A pergunta continua no histórico."
+            )
+            st.code(estado_job.get("error", "Falha não identificada."))
+            print(
+                "[RAG][BACKGROUND][ERRO] Falha retornada à interface "
+                f"(job={job_id}): {estado_job.get('error', 'erro não informado')}"
+            )
+            forget_job(job_id)
+            st.session_state.pop(f"rag_job_last_state_{job_id}", None)
+            st.session_state.pop("active_rag_job_id", None)
+            st.rerun(scope="app")
 
-    # Atualiza a interface com a nova mensagem.
-    st.rerun()
+        if estado_job.get("state") == "unknown":
+            # Pode ocorrer após reinicialização do processo. O histórico do banco
+            # continua sendo a fonte da verdade; a sincronização é feita ao voltar
+            # do painel ou ao atualizar a página.
+            st.warning(
+                "O acompanhamento desta execução não está mais disponível neste "
+                "processo. Consulte o histórico; se a resposta não estiver lá, "
+                "envie a pergunta novamente."
+            )
+            st.session_state.pop(f"rag_job_last_state_{job_id}", None)
+            st.session_state.pop("active_rag_job_id", None)
+            st.rerun(scope="app")
+
+    acompanhar_processamento_rag(job_id_ativo)

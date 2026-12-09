@@ -11,6 +11,7 @@ database/chroma_db/
 # Pastas
 Imagens/
 BKP/
+Querys/
 
 # Arquivos Python temporários
 __pycache__/

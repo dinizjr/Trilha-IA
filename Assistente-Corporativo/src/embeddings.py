@@ -1,3 +1,5 @@
+"""Carregamento do modelo E5 e geração de embeddings para consultas e documentos."""
+
 # Importa o recurso de medição de tempo da biblioteca padrão.
 # Ele será utilizado apenas para registrar a duração das operações, sem alterar
 # o resultado ou o comportamento da geração dos embeddings.
@@ -33,6 +35,10 @@ print(f"[TEMPO] Carregamento do modelo E5: {time.perf_counter() - _inicio:.2f} s
 # 2. GERAÇÃO DOS EMBEDDINGS
 # ============================================================
 
+# GERAÇÃO DE EMBEDDINGS
+# Recebe uma lista de textos e transforma cada item em um vetor numérico.
+# O Retriever reutiliza esta função para perguntas; o Ingest utiliza a mesma
+# implementação para documentos, mantendo o espaço vetorial consistente.
 def generate_embeddings(texts):
     """
     Transforma uma lista de textos em vetores numéricos.

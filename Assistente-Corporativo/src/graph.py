@@ -1,3 +1,5 @@
+"""Orquestração do pipeline RAG, roteamento condicional e métricas por etapa."""
+
 # Importa o recurso de medição de tempo da biblioteca padrão.
 import time
 from typing import TypedDict
@@ -13,6 +15,10 @@ from src.config import RERANKER_THRESHOLD
 # 1. DEFINIÇÃO DO ESTADO DO GRAFO
 # ============================================================
 
+# ESTADO COMPARTILHADO DO LANGGRAPH
+# Define os campos que circulam entre os nós. Ao adicionar uma informação
+# necessária em mais de uma etapa, avalie incluí-la aqui e atualizar os nós
+# que produzem ou consomem esse campo.
 class GraphState(TypedDict):
     # Estado compartilhado entre todos os nós do LangGraph.
     # Cada nó pode consultar os dados e atualizar os campos necessários
@@ -40,33 +46,66 @@ def retrieve_node(state: GraphState):
     # O Retriever busca os 10 documentos mais próximos no ChromaDB.
     results = search_documents(query=state["query"], top_k=10)
 
-    # Extrai os documentos e seus respectivos metadados do retorno do ChromaDB.
+    # Extrai os documentos, metadados e distâncias retornados pelo ChromaDB.
     documents = results["documents"][0]
     metadatas = results["metadatas"][0]
+    distances = results["distances"][0]
 
-    # Combina textos e metadados em uma lista de dicionários.
-    retrieved = [{"document": doc, "metadata": meta} for doc, meta in zip(documents, metadatas)]
+    # Combina cada documento com seus metadados e sua distância vetorial.
+    # A distância é mantida individualmente para permitir analisar
+    # a proximidade de cada resultado em relação à pergunta original.
+    retrieved = [
+        {
+            "document": doc,
+            "metadata": meta,
+            "retriever_distance": distance,
+        }
+        for doc, meta, distance in zip(documents, metadatas, distances)
+    ]
+
 
     # Calcula a duração em milissegundos para registro posterior no Supabase.
     duration_ms = (time.perf_counter() - inicio) * 1000
     print(f"[TEMPO] Nó Retrieve: {duration_ms / 1000:.2f} s")
 
+
     # Apenas coleta os dados; a persistência será feita pelo app.py.
+    # Além das métricas gerais, preserva os detalhes individuais dos
+    # documentos para apresentação posterior no painel técnico.
     stage_metrics = list(state.get("stage_metrics", []))
     stage_metrics.append({
         "stage_name": "retriever",
         "duration_ms": duration_ms,
         "input_items": 1,
         "output_items": len(retrieved),
+        "retrieved_details": [
+            {
+                "position": index,
+                "source": item["metadata"].get("source", "Fonte não identificada"),
+                "distance": item["retriever_distance"],
+            }
+            for index, item in enumerate(retrieved, start=1)
+        ],
         "status": "success",
     })
-    return {"retrieved_documents": retrieved, "stage_metrics": stage_metrics}
+
+    # Devolve os documentos recuperados e as métricas ao estado compartilhado.
+    # Sem esse retorno, o próximo nó (Reranker) não consegue acessar
+    # retrieved_documents, e as métricas do Retriever também são perdidas.
+    return {
+        "retrieved_documents": retrieved,
+        "stage_metrics": stage_metrics
+    }
 
 
 # ============================================================
 # 2.1. ROTEAMENTO CONDICIONAL APÓS O RERANKER
 # ============================================================
 
+# ROTEAMENTO CONDICIONAL APÓS O RERANKER
+# Decide se a relevância encontrada permite chamar o Gemini ou se o fluxo
+# deve responder que não há documentos suficientes. O threshold é
+# experimental e está centralizado em config.py.
 def route_after_rerank(state: GraphState):
     # Recupera os documentos selecionados pelo Reranker.
     documents = state["documents"]
@@ -137,7 +176,10 @@ def rerank_node(state: GraphState):
     )
     print(f"[TEMPO] Nó Rerank: {duration_ms / 1000:.2f} s")
 
+   
     # Apenas coleta os dados; a persistência será feita pelo app.py.
+    # Preserva os scores individuais dos documentos selecionados,
+    # além das métricas gerais da execução do Reranker.
     stage_metrics = list(state.get("stage_metrics", []))
     stage_metrics.append({
         "stage_name": "reranker",
@@ -145,9 +187,24 @@ def rerank_node(state: GraphState):
         "input_items": len(documents),
         "output_items": len(final_documents),
         "best_score": best_score,
+        "reranked_details": [
+            {
+                "position": index,
+                "source": item["metadata"].get("source", "Fonte não identificada"),
+                "score": item["rerank_score"],
+            }
+            for index, item in enumerate(final_documents, start=1)
+        ],
         "status": "success",
     })
-    return {"documents": final_documents, "stage_metrics": stage_metrics}
+
+    # Devolve os documentos selecionados e as métricas ao estado compartilhado.
+    # O campo documents será utilizado pelo roteamento condicional e pelo Gemini.
+    # As métricas acumuladas preservam também os detalhes coletados pelo Retriever.
+    return {
+        "documents": final_documents,
+        "stage_metrics": stage_metrics,
+    }
 
 
 # ============================================================
@@ -219,21 +276,91 @@ def generate_node(state: GraphState):
 
 
 # ============================================================
-# 5. CONSTRUÇÃO DO GRAFO
+# 5. CAPTURA DE FALHAS DAS ETAPAS
+# ============================================================
+
+class StageExecutionError(RuntimeError):
+    """Erro de uma etapa do RAG com métricas preservadas para persistência."""
+
+    def __init__(
+        self,
+        stage_name: str,
+        duration_ms: float,
+        stage_metrics: list,
+        error_code: str,
+    ):
+        super().__init__(f"Falha na etapa {stage_name}.")
+        self.stage_name = stage_name
+        self.duration_ms = duration_ms
+        self.stage_metrics = stage_metrics
+        self.error_code = error_code
+
+
+# EXECUÇÃO INSTRUMENTADA DE UMA ETAPA
+# Mede duração, registra sucesso/falha e mantém detalhes técnicos para que
+# a interface possa exibir as métricas associadas à resposta correta.
+def _execute_stage(stage_name: str, node_function, state: GraphState):
+    # O LangGraph não devolve o estado parcial quando um nó lança exceção.
+    # Por isso, anexamos ao erro as métricas anteriores e a métrica da falha.
+    inicio = time.perf_counter()
+    try:
+        return node_function(state)
+    except Exception as erro:
+        duration_ms = (time.perf_counter() - inicio) * 1000
+        metricas = list(state.get("stage_metrics", []))
+        metricas.append({
+            "stage_name": stage_name,
+            "duration_ms": duration_ms,
+            "input_items": (
+                len(state.get("retrieved_documents", []))
+                if stage_name == "reranker"
+                else len(state.get("documents", []))
+                if stage_name == "gemini"
+                else 1
+            ),
+            "output_items": 0,
+            "status": "error",
+            # Somente o tipo da exceção é armazenado; a mensagem pode conter
+            # dados da pergunta, documentos ou credenciais e não deve ir ao banco.
+            "error_code": type(erro).__name__,
+            "details": {"exception_type": type(erro).__name__},
+        })
+        raise StageExecutionError(
+            stage_name=stage_name,
+            duration_ms=duration_ms,
+            stage_metrics=metricas,
+            error_code=type(erro).__name__,
+        ) from erro
+
+
+def retrieve_node_with_metrics(state: GraphState):
+    return _execute_stage("retriever", retrieve_node, state)
+
+
+def rerank_node_with_metrics(state: GraphState):
+    return _execute_stage("reranker", rerank_node, state)
+
+
+def generate_node_with_metrics(state: GraphState):
+    return _execute_stage("gemini", generate_node, state)
+
+
+# ============================================================
+# 6. CONSTRUÇÃO DO GRAFO
 # ============================================================
 
 # Inicializa o grafo utilizando a estrutura GraphState.
 workflow = StateGraph(GraphState)
 
 # Registra os nós responsáveis por cada etapa do RAG.
-workflow.add_node("retrieve", retrieve_node)
-workflow.add_node("rerank", rerank_node)
-workflow.add_node("generate", generate_node)
+workflow.add_node("retrieve", retrieve_node_with_metrics)
+workflow.add_node("rerank", rerank_node_with_metrics)
+workflow.add_node("generate", generate_node_with_metrics)
 workflow.add_node("no_documents", no_documents_node)
 
 
 # ============================================================
-# 6. CONEXÃO DOS NÓS E ROTEAMENTO CONDICIONAL
+# 7. CONEXÃO DOS NÓS E ROTEAMENTO CONDICIONAL
 # ============================================================
 
 # Define o início do fluxo no nó Retrieve.
@@ -268,7 +395,7 @@ app = workflow.compile()
 
 if __name__ == "__main__":
     # Pergunta de exemplo para executar o fluxo completo sem a interface Streamlit.
-    pergunta = "Meu voo foi cancelado e precisei comprar outra passagem. Como devo proceder?"
+    pergunta = "Quais regras devo observar antes de viajar?"
     print("\nExecutando o Assistente Corporativo...\n")
 
     # Mede o tempo total de execução do LangGraph.

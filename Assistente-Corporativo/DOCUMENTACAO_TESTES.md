@@ -1523,3 +1523,208 @@ papéis e no isolamento de dados. Em seguida, o histórico mantido em
 `st.session_state` deverá ser integrado às tabelas `conversations` e
 `messages`, respeitando a identidade autenticada e as políticas RLS.
 
+
+
+## 17. Padronização da documentação do código e definição do piloto
+
+Foi estabelecido um padrão de comentários didáticos para apoiar a manutenção
+e o aprendizado sobre a arquitetura. Comentários preexistentes devem ser
+preservados integralmente; as alterações acrescentam explicações nos blocos
+funcionais e nas funções, sem comentários redundantes em cada linha. O arquivo
+`app.py` recebe atenção especial por concentrar a navegação, o painel
+estatístico, a interface de conversação e a execução do RAG. Os demais módulos
+mantêm suas explicações atuais e recebem complementos pontuais.
+
+A nomenclatura foi definida da seguinte forma: “Painel de métricas” designa
+exclusivamente o expander associado a uma resposta individual; “Painel
+estatístico” designa a página agregada com indicadores, gráficos e tabelas.
+O rótulo de navegação da página foi alinhado para “Painel estatístico”.
+
+Para o piloto, os três papéis utilizam o assistente e consultam somente
+as próprias conversas e mensagens. `admin` e `support` podem visualizar
+métricas técnicas; `collaborator` não possui acesso às métricas nem ao painel
+estatístico. `support` não administra usuários. `admin` possui as permissões
+administrativas previstas para a aplicação. Uma eventual auditoria de
+conversas de terceiros deverá ser uma funcionalidade separada, com regras
+próprias de autorização.
+
+A persistência relacional do histórico e a associação das métricas às mensagens
+foram integradas ao fluxo e submetidas a testes funcionais manuais. A coluna
+`messages.execution_id` permite relacionar respostas novas às respectivas
+execuções. Mensagens antigas podem permanecer sem métricas quando foram
+gravadas antes dessa associação. A validação completa do isolamento
+multiusuário e da autorização de cada papel ainda precisa ser concluída.
+
+Como o backend utiliza `service_role`, a autorização deve ser aplicada
+explicitamente no servidor antes de cada consulta ou operação protegida.
+Esta atualização registra o estado observado e as decisões vigentes; não
+representa aprovação integral dos testes de segurança multiusuário.
+
+## 18. Diagnóstico e correção da recuperação das métricas no histórico
+
+### 18.1. Problema identificado
+
+Durante a validação funcional da persistência de métricas, identifiquei uma
+inconsistência entre a gravação dos dados no PostgreSQL e sua apresentação na
+interface Streamlit. Os registros das execuções e das etapas do RAG eram
+persistidos, mas as métricas não apareciam em algumas respostas. O problema
+também ocorria ao recuperar conversas anteriores e ao navegar entre o chat e
+o painel estatístico.
+
+Os registros de execução indicavam que o processo RAG havia sido concluído e
+que a persistência das etapas havia sido acionada com três registros. A
+investigação passou então a considerar a associação entre mensagens,
+execuções e recuperação dos dados.
+
+### 18.2. Causas identificadas
+
+A análise dos módulos envolvidos apontou três problemas:
+
+1. **Recuperação incompleta no histórico:** `history.py` recuperava as
+   mensagens, mas não consultava `rag_stage_metrics` e `rag_executions` para
+   reconstruir as métricas de cada resposta.
+2. **Ausência do identificador na mensagem:** `background_jobs.py` persistia
+   a execução e suas métricas, mas a mensagem do assistente não recebia o
+   `execution_id`.
+3. **Sobrescrita na interface:** a sincronização do `app.py`, ao retornar do
+   painel estatístico, podia substituir as métricas recuperadas do banco por
+   valores vazios ou nulos mantidos no estado da sessão.
+
+Os três pontos precisavam ser tratados em conjunto. Corrigir somente a
+gravação no banco não resolveria a recuperação do histórico nem a preservação
+dos dados na interface.
+
+### 18.3. Alteração estrutural no PostgreSQL
+
+Para permitir a associação direta entre uma mensagem e sua execução RAG,
+adicionei a coluna `execution_id` à tabela `public.messages` e criei um índice
+parcial:
+
+```sql
+ALTER TABLE public.messages
+    ADD COLUMN IF NOT EXISTS execution_id uuid;
+
+CREATE INDEX IF NOT EXISTS idx_messages_execution_id
+    ON public.messages (execution_id)
+    WHERE execution_id IS NOT NULL;
+```
+
+A alteração foi executada no Supabase. O índice parcial otimiza a busca por
+mensagens que possuem identificador de execução, sem exigir que todas as
+mensagens tenham esse campo preenchido.
+
+### 18.4. Correções nos módulos Python
+
+A correção foi distribuída entre três módulos:
+
+**`background_jobs.py`**
+
+- O processo responsável por salvar a resposta passou a receber o
+  `execution_id`.
+- O identificador passou a ser incluído no registro da mensagem do
+  assistente.
+- A execução continua responsável por persistir as métricas técnicas e
+  finalizar o registro geral.
+
+**`history.py`**
+
+- A consulta das mensagens passou a incluir `execution_id`.
+- Foram adicionadas consultas a `rag_stage_metrics` e `rag_executions`.
+- As métricas foram organizadas por identificador de execução.
+- Os dados de `details` foram preparados para os campos utilizados na
+  apresentação das informações de recuperação e reranking.
+- A recuperação passou a devolver as métricas das etapas, o tempo total e
+  os identificadores da mensagem e da execução.
+- O parâmetro `execution_id` foi incluído como opcional na gravação de
+  mensagens.
+
+**`app.py`**
+
+- A sincronização ao retornar do painel estatístico foi ajustada.
+- As métricas recuperadas do banco deixaram de ser substituídas
+  automaticamente por valores incompletos da memória.
+- Os dados mantidos em sessão passaram a funcionar como alternativa quando
+  o histórico não fornece informações de execução.
+
+### 18.5. Verificação sintática
+
+Após as alterações, os três módulos foram submetidos à compilação sintática
+utilizando `py_compile`.
+
+| Arquivo | Resultado |
+|---|---|
+| `history.py` | Sem erros de compilação |
+| `background_jobs.py` | Sem erros de compilação |
+| `app.py` | Sem erros de compilação |
+
+A compilação confirmou que os arquivos não apresentavam erros sintáticos.
+Ela não comprova, isoladamente, a execução de todas as consultas ou a
+integração completa com o banco.
+
+### 18.6. Validação funcional pela interface
+
+Após a substituição dos arquivos corrigidos, foram realizados testes manuais
+para verificar o comportamento da aplicação. Os cenários observados
+incluíram envio de novas perguntas, geração e persistência das respostas,
+apresentação das métricas individuais, navegação para o painel estatístico
+durante o processamento, retorno ao chat e recuperação das informações no
+histórico.
+
+O comportamento observado passou a corresponder ao esperado nos cenários
+exercitados. A validação foi funcional e manual; não representa uma bateria
+automatizada de integração ou um teste completo de concorrência.
+
+### 18.7. Mensagens anteriores à implementação
+
+Algumas respostas antigas permaneceram sem métricas. Esse comportamento é
+esperado para mensagens gravadas antes da inclusão de `execution_id` na
+tabela `messages` e da integração dessa associação ao processo de persistência.
+
+As métricas de uma execução antiga podem existir nas tabelas técnicas, mas a
+ausência de associação direta com a mensagem impede uma recuperação
+inequívoca. Não foi realizado preenchimento artificial dos identificadores
+antigos. Qualquer associação retroativa deverá considerar os vínculos
+existentes em `rag_execution_owners`, a conversa correspondente e os horários
+de execução, evitando relacionamentos incorretos.
+
+### 18.8. Decisões técnicas
+
+Foram mantidas as seguintes decisões:
+
+1. A telemetria técnica continua separada do conteúdo das conversas.
+2. O `execution_id` estabelece o relacionamento entre a resposta e sua
+   execução.
+3. A recuperação do histórico deve reconstruir as métricas a partir do
+   PostgreSQL, e não depender exclusivamente do estado da sessão.
+4. A navegação da interface não deve sobrescrever informações recuperadas
+   do banco.
+5. Mensagens antigas sem associação permanecem sem métricas, salvo se
+   futuramente houver um procedimento seguro de migração.
+6. A telemetria não deve impedir a geração da resposta caso ocorra uma
+   falha isolada de persistência.
+
+### 18.9. Regras de acesso e próximos testes
+
+O histórico normal deve ser restrito ao usuário autenticado para todos os
+papéis. `admin`, `support` e `collaborator` consultam somente as próprias
+conversas e mensagens. `admin` e `support` podem visualizar métricas técnicas;
+`collaborator` não possui acesso às métricas nem ao painel estatístico.
+`support` não administra usuários. `admin` possui as permissões
+administrativas previstas para a aplicação. Uma eventual auditoria de
+conversas de terceiros deverá ser uma funcionalidade separada, com
+autorização própria.
+
+Próximas verificações:
+
+- [ ] Conferir se todas as novas mensagens do assistente recebem
+  `execution_id`.
+- [ ] Verificar a correspondência entre `messages.execution_id`,
+  `rag_executions.execution_id` e `rag_stage_metrics.execution_id`.
+- [ ] Testar falhas de persistência de uma ou mais etapas.
+- [ ] Testar execuções simultâneas em conversas diferentes.
+- [ ] Confirmar o isolamento das conversas entre usuários.
+- [ ] Confirmar a visualização de métricas por `admin` e `support`.
+- [ ] Confirmar que `collaborator` não visualiza métricas individuais nem
+  o painel estatístico.
+- [ ] Avaliar eventual recuperação retroativa de métricas antigas somente
+  se houver vínculo seguro.

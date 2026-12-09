@@ -1774,3 +1774,170 @@ permanecem como refinamento posterior. A prioridade é concluir as
 funcionalidades, a segurança e os testes antes de realizar o acabamento
 visual.
 
+
+
+## 15. Padrão de comentários e manutenção do código
+
+O código-fonte mantém os comentários explicativos já existentes. As novas
+implementações devem complementar essas explicações, sem apagar ou resumir
+comentários anteriores. A documentação deve priorizar blocos funcionais,
+funções, decisões técnicas, entradas e saídas e pontos seguros de manutenção,
+sem inserir comentários redundantes em todas as linhas.
+
+No `app.py`, os blocos de navegação, painel estatístico, estado das conversas,
+renderização das mensagens e execução do RAG devem possuir comentários que
+permitam localizar rapidamente cada responsabilidade pelo recurso de busca
+do VS Code (`Ctrl+Shift+F`). Nos módulos menores, os comentários existentes
+permanecem e são complementados quando necessário. Todo novo arquivo também
+deve nascer com documentação didática em português.
+
+### 15.1. Nomenclatura dos painéis
+
+- **Painel de métricas:** expander exibido junto à resposta do assistente,
+  contendo os detalhes da execução específica (Retriever, Reranker, Gemini,
+  tokens e tempos).
+- **Painel estatístico:** página independente para indicadores agregados,
+  gráficos e tabelas sobre a operação da plataforma.
+
+A nomenclatura visual do menu do Streamlit foi alinhada para “Painel
+estatístico”.
+
+### 15.2. Escopo de acesso definido para o piloto
+
+- `admin`: utiliza o assistente, consulta exclusivamente as próprias conversas,
+  visualiza o painel estatístico e administra usuários e acessos conforme as
+  permissões administrativas implementadas.
+- `support`: utiliza o assistente, consulta exclusivamente as próprias
+  conversas e visualiza métricas técnicas, sem administrar usuários.
+- `collaborator`: utiliza o assistente e consulta exclusivamente as próprias
+  conversas e mensagens; não acessa métricas nem o painel estatístico.
+
+O histórico normal da aplicação não concede acesso global às conversas de
+terceiros a nenhum dos três papéis. Uma eventual funcionalidade futura de
+auditoria ou consulta de conversas de terceiros deverá ser separada e possuir
+regras próprias de autorização.
+
+O acesso ao painel Supabase é independente da conta do Assistente Corporativo.
+Uma conta de suporte ou colaborador no aplicativo não recebe, por isso,
+permissão de acesso ao projeto Supabase. Como o backend utiliza `service_role`,
+a autorização precisa ser aplicada explicitamente no servidor antes de cada
+consulta ou operação protegida.
+
+### 15.3. Persistência e isolamento do histórico
+
+As tabelas `conversations` e `messages` são utilizadas para persistir o
+histórico relacional. As operações de listagem, leitura, renomeação e gravação
+devem restringir os registros ao `user_id` autenticado, independentemente do
+papel. A utilização de `service_role` no backend exige filtros e verificações
+explícitas, pois essa credencial ignora RLS.
+
+A associação entre uma mensagem e sua execução RAG é realizada por
+`execution_id` quando disponível. A implementação deve preservar as
+funcionalidades existentes da interface, incluindo fontes e recursos de
+apresentação das métricas conforme o papel autorizado.
+
+O planejamento permanece: concluir os testes de isolamento e permissões dos
+três perfis; validar o painel estatístico e a administração de usuários;
+retomar os experimentos de MultiQuery; avaliar ChromaDB versus PostgreSQL
+pgvector; preparar hospedagem; e consolidar a documentação final.
+
+### 14.18. Associação das métricas às mensagens e recuperação no histórico
+
+Após integrar a persistência das métricas do RAG, iniciei a validação da
+apresentação dessas informações junto às respostas do assistente. Durante os
+testes, identifiquei que as métricas eram gravadas no banco de dados, mas nem
+sempre eram exibidas corretamente na interface, principalmente ao navegar
+entre o chat e o painel estatístico ou ao recuperar conversas anteriores.
+
+A investigação identificou três pontos principais:
+
+- O módulo `history.py` recuperava as mensagens sem consultar as tabelas
+  `rag_stage_metrics` e `rag_executions` para reconstruir as métricas.
+- A mensagem do assistente não recebia diretamente o `execution_id` da
+  execução que produziu a resposta.
+- A sincronização do `app.py`, ao retornar do painel estatístico, podia
+  substituir métricas recuperadas do banco por valores vazios ou nulos
+  mantidos no estado da sessão.
+
+#### 14.18.1. Associação entre mensagens e execuções
+
+Adicionei a coluna `execution_id` à tabela `public.messages` e criei um índice
+parcial para facilitar a consulta das mensagens associadas a execuções:
+
+```sql
+ALTER TABLE public.messages
+    ADD COLUMN IF NOT EXISTS execution_id uuid;
+
+CREATE INDEX IF NOT EXISTS idx_messages_execution_id
+    ON public.messages (execution_id)
+    WHERE execution_id IS NOT NULL;
+```
+
+A alteração permite relacionar diretamente uma mensagem de resposta à
+execução registrada em `rag_executions`, que possui as métricas individuais
+armazenadas em `rag_stage_metrics`.
+
+#### 14.18.2. Persistência e recuperação
+
+No `background_jobs.py`, ajustei o processo de persistência para encaminhar
+o `execution_id` ao salvamento da resposta do assistente. Assim, novas
+mensagens podem manter a referência direta à execução correspondente.
+
+No `history.py`, ampliei a recuperação para consultar o identificador da
+execução, buscar as métricas das etapas e recuperar a duração total e o estado
+em `rag_executions`. Os dados são organizados para utilização pelo componente
+de apresentação de métricas. O parâmetro `execution_id` foi mantido opcional
+na gravação de mensagens, preservando a compatibilidade com registros sem
+execução associada.
+
+#### 14.18.3. Sincronização da interface
+
+No `app.py`, corrigi a sincronização executada ao retornar do painel
+estatístico. As métricas recuperadas do histórico passaram a ser preservadas,
+e os dados mantidos em memória são utilizados como alternativa quando o
+histórico não fornece informações de execução.
+
+#### 14.18.4. Validação e resultado
+
+Após a substituição dos módulos corrigidos, foram realizados testes manuais
+pela interface, incluindo envio de novas perguntas, apresentação das métricas,
+navegação para o painel estatístico durante o processamento, retorno ao chat
+e recuperação das informações no histórico.
+
+A compilação sintática dos três módulos alterados (`history.py`,
+`background_jobs.py` e `app.py`) foi validada sem erros. Essa verificação não
+substitui uma bateria automatizada de integração com o Supabase.
+
+O comportamento observado passou a corresponder ao esperado nos cenários
+exercitados. Algumas mensagens antigas continuam sem métricas porque foram
+gravadas antes da implementação da associação direta por `execution_id`.
+Não foi realizado preenchimento artificial desses identificadores, pois isso
+poderia associar uma resposta a uma execução incorreta.
+
+#### 14.18.5. Regras de acesso
+
+A apresentação das métricas individuais permanece subordinada aos papéis
+definidos para a aplicação:
+
+- `admin`: pode utilizar o assistente, consultar suas próprias conversas,
+  visualizar métricas e administrar usuários e acessos conforme as
+  funcionalidades administrativas.
+- `support`: pode utilizar o assistente, consultar suas próprias conversas
+  e visualizar métricas técnicas, sem administrar usuários.
+- `collaborator`: pode utilizar o assistente e consultar exclusivamente
+  suas próprias conversas, sem acesso às métricas.
+
+O painel estatístico apresenta indicadores agregados da operação; o painel
+de métricas apresenta detalhes técnicos de uma execução específica. O
+histórico normal não concede acesso global às conversas de terceiros.
+
+#### 14.18.6. Estado atual
+
+A persistência e a recuperação das métricas foram ajustadas para manter a
+associação entre a mensagem de resposta e sua execução RAG. Os testes
+funcionais realizados indicaram comportamento adequado nas situações
+verificadas.
+
+Permanecem como atividades de validação a conferência sistemática dos
+identificadores nas três tabelas, os testes de falha de persistência e a
+validação de autorização com contas distintas para os três papéis.

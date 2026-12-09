@@ -1,3 +1,5 @@
+"""Busca semântica no ChromaDB e integração com o reranking."""
+
 # Importa o recurso de medição de tempo da biblioteca padrão.
 import time
 
@@ -18,6 +20,9 @@ from src.reranker import rerank_documents
 # 1. CONEXÃO COM A COLEÇÃO DO CHROMADB
 # ============================================================
 
+# CONEXÃO COM A COLEÇÃO VETORIAL
+# Recupera a coleção persistida no ChromaDB. Use esta função quando outra
+# rotina precisar acessar a base sem recriar a configuração do cliente.
 def get_collection():
     # Inicia a medição do tempo necessário para abrir a coleção persistida.
     inicio = time.perf_counter()
@@ -37,6 +42,10 @@ def get_collection():
 # 2. BUSCA SEMÂNTICA DOS DOCUMENTOS
 # ============================================================
 
+# BUSCA SEMÂNTICA (RETRIEVER)
+# Transforma a pergunta em embedding e consulta o ChromaDB. top_k controla
+# quantos candidatos iniciais são recuperados; distâncias menores indicam
+# maior proximidade vetorial.
 def search_documents(query, top_k=3):
     # Mede o tempo total da operação de recuperação vetorial.
     inicio_total = time.perf_counter()
@@ -69,6 +78,10 @@ def search_documents(query, top_k=3):
 # 3. BUSCA SEMÂNTICA + RERANKING
 # ============================================================
 
+# PIPELINE COMBINADO: RETRIEVER + RERANKER
+# Executa a recuperação inicial e entrega os candidatos ao Cross-Encoder.
+# Os parâmetros permitem ajustar separadamente o volume recuperado e a
+# quantidade final selecionada.
 def search_and_rerank(query, retriever_top_k=10, reranker_top_k=5):
     # 1. Recupera os documentos pelo Retriever.
     results = search_documents(query, top_k=retriever_top_k)

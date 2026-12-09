@@ -19,6 +19,10 @@ contendo as regras, o contexto recuperado e a pergunta.
 # ============================================================
 
 
+# CONSTRUÇÃO DO PROMPT
+# Centraliza as instruções de comportamento do assistente. Ajustes de tom,
+# limites de resposta, uso das fontes e tratamento de falta de contexto
+# devem ser feitos aqui, sem espalhar regras pelo generator.py.
 def build_prompt(query, context):
     """
     Monta o prompt completo que será enviado ao Gemini.
