@@ -128,7 +128,7 @@ SESSION_PROFILE = "auth_profile"
 
 SESSION_LOGIN_TIMESTAMP = "auth_login_timestamp"
 
-SESSION_TIMEOUT_SECONDS = 600
+SESSION_TIMEOUT_SECONDS = 1800
 
 # ---------------------------------------------------------------------------
 # 3. EXCEÇÃO PERSONALIZADA
