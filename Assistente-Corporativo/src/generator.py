@@ -17,20 +17,49 @@ from src.prompts import build_prompt
 # 1. CONFIGURAÇÃO DO GEMINI
 # ============================================================
 
-# Carrega as variáveis do arquivo .env.
+
+# Carrega as variáveis do arquivo .env quando ele existe.
+# No Streamlit Community Cloud, a chave será obtida de st.secrets.
 load_dotenv()
 
-# Recupera a chave da API sem deixá-la escrita diretamente no código.
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if not GEMINI_API_KEY:
-    raise ValueError("A chave GEMINI_API_KEY não foi encontrada no arquivo .env.")
+
+def _get_gemini_api_key():
+    """
+    Recupera a chave do Gemini sem armazená-la no código-fonte.
+
+    A variável de ambiente/.env é priorizada para preservar o fluxo local.
+    Se não estiver definida, consulta os Secrets do Streamlit Cloud.
+    """
+    api_key = os.getenv("GEMINI_API_KEY")
+    if api_key:
+        return api_key
+
+    try:
+        # Importação dentro da função para preservar a compatibilidade
+        # com a execução local, mesmo quando st.secrets não está configurado.
+        import streamlit as st
+
+        api_key = st.secrets.get("GEMINI_API_KEY")
+    except Exception:
+        api_key = None
+
+    if not api_key:
+        raise ValueError(
+            "A chave GEMINI_API_KEY não foi encontrada. "
+            "Configure-a no arquivo .env ou nos Secrets do Streamlit."
+        )
+
+    return api_key
+
+
+# Recupera a chave usando a configuração correspondente ao ambiente.
+GEMINI_API_KEY = _get_gemini_api_key()
 
 # Inicializa o cliente do Gemini.
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 # Modelo utilizado para geração.
 MODEL_NAME = "gemini-3.5-flash-lite"
-
 
 # ============================================================
 # 2. CONSTRUÇÃO DO CONTEXTO

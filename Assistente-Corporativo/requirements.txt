@@ -1,11 +1,25 @@
+# Dependências de produção — Assistente Corporativo RAG
+# Preparado para Python 3.13 e implantação Linux/CPU no Streamlit Community Cloud.
+#
+# PyTorch: instalar a distribuição CPU oficial, pois o Streamlit Community
+# Cloud não deve depender de GPU NVIDIA/CUDA.
+--extra-index-url https://download.pytorch.org/whl/cpu
 
-langgraph
-langchain
-langchain-chroma
-langchain-huggingface
-sentence-transformers
-python-dotenv
-pytest
+# Orquestração e pipeline RAG
+langgraph==1.2.25
+langchain==1.5.2
+langchain-chroma==1.2.0
+langchain-huggingface==1.3.0
+
+# Modelos de embeddings e reranking
+sentence-transformers==6.3.0
+torch==2.14.1+cpu
+
+# Integrações e aplicação
 google-genai==3.6.1
-streamlit
-supabase
+streamlit==1.68.0
+supabase==2.34.1
+python-dotenv==1.2.4
+
+# ChromaDB é dependência direta do retriever e deve ser declarada explicitamente.
+chromadb==1.5.9
