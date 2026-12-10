@@ -422,9 +422,13 @@ def _load_profile(client: Client, user_id: str) -> dict:
 # Se alguma etapa de autorização falhar, os dados de autenticação não serão
 # mantidos como uma sessão válida da aplicação.
 
+
 def sign_in(email: str, password: str) -> dict:
     """
     Autentica um usuário utilizando e-mail e senha.
+
+    Registra informações técnicas nos logs para identificar a etapa
+    responsável por eventuais falhas, sem expor credenciais ou tokens.
 
     Args:
         email:
@@ -447,14 +451,23 @@ def sign_in(email: str, password: str) -> dict:
             "Informe o e-mail e a senha."
         )
 
-    # Cria um cliente independente para a autenticação.
-    client = _create_auth_client()
+    # Identifica a etapa atual para facilitar o diagnóstico.
+    etapa = "criacao_cliente"
 
     try:
+        # Cria um cliente independente para a autenticação.
+        client = _create_auth_client()
 
-        # Solicita ao Supabase Auth a autenticação tradicional.
-        #
-        # O Supabase verifica a senha e retorna a sessão correspondente.
+        # --------------------------------------------------------
+        # ETAPA 1: AUTENTICAÇÃO NO SUPABASE AUTH
+        # --------------------------------------------------------
+        etapa = "supabase_auth_sign_in"
+
+        print(
+            "[AUTH][LOGIN] Iniciando autenticação no Supabase Auth.",
+            flush=True,
+        )
+
         response = client.auth.sign_in_with_password(
             {
                 "email": email.strip(),
@@ -465,19 +478,42 @@ def sign_in(email: str, password: str) -> dict:
         session = response.session
         user = response.user
 
-        # Confirma que a autenticação retornou uma sessão e uma identidade.
+        # Confirma que o Supabase retornou uma sessão e identidade.
         if not session or not user:
             raise AuthenticationError(
                 "O Supabase não retornou uma sessão válida."
             )
 
-        # Consulta o perfil e valida o estado e o papel da conta.
-        #
-        # O usuário somente será considerado autenticado na aplicação
-        # depois que essa validação também for concluída.
-        profile = _load_profile(client, str(user.id))
+        print(
+            "[AUTH][LOGIN] Autenticação no Supabase Auth concluída.",
+            flush=True,
+        )
 
-        # Armazena a sessão e os dados básicos do usuário.
+        # --------------------------------------------------------
+        # ETAPA 2: CONSULTA E VALIDAÇÃO DO PERFIL
+        # --------------------------------------------------------
+        etapa = "consulta_perfil_profiles"
+
+        print(
+            "[AUTH][PERFIL] Consultando perfil na tabela profiles.",
+            flush=True,
+        )
+
+        profile = _load_profile(
+            client,
+            str(user.id),
+        )
+
+        print(
+            "[AUTH][PERFIL] Perfil validado com sucesso.",
+            flush=True,
+        )
+
+        # --------------------------------------------------------
+        # ETAPA 3: ARMAZENAMENTO DA SESSÃO
+        # --------------------------------------------------------
+        etapa = "armazenamento_sessao"
+
         _save_session(client, session)
 
         st.session_state[SESSION_USER] = {
@@ -485,38 +521,69 @@ def sign_in(email: str, password: str) -> dict:
             "email": user.email,
         }
 
-        
         st.session_state[SESSION_PROFILE] = profile
 
         # Registra o instante inicial do login.
-        #
-        # O horário é definido somente após a autenticação e a validação
-        # do perfil. Não será atualizado durante a renovação dos tokens.
         st.session_state[SESSION_LOGIN_TIMESTAMP] = time.monotonic()
+
+        print(
+            "[AUTH][LOGIN] Login concluído com sucesso.",
+            flush=True,
+        )
 
         return profile
 
+    except AuthenticationError as error:
 
-    except AuthenticationError:
+        # Registra falhas controladas, como perfil inexistente,
+        # conta inativa ou papel não autorizado.
+        print(
+            f"[AUTH][ERRO] etapa={etapa} "
+            f"tipo={type(error).__name__} "
+            f"mensagem={str(error)}",
+            flush=True,
+        )
 
-        # Se a validação do perfil falhar, tenta encerrar a sessão criada.
-        # Isso impede que uma conta bloqueada permaneça autenticada.
+        # Se uma sessão chegou a ser criada, tenta encerrá-la.
         try:
-            client.auth.sign_out()
-        except Exception:
-            pass
+            if "client" in locals():
+                client.auth.sign_out()
+        except Exception as erro_logout:
+            print(
+                "[AUTH][AVISO] Falha ao encerrar sessão após erro "
+                f"tipo={type(erro_logout).__name__}.",
+                flush=True,
+            )
 
+        _clear_auth_state()
         raise
 
     except Exception as error:
 
-        # Não devolvemos detalhes técnicos da exceção diretamente à interface.
-        #
-        # Isso evita expor informações internas do serviço ou do processo
-        # de autenticação.
-        #
-        # O erro original permanece associado à exceção para diagnóstico
-        # técnico controlado durante o desenvolvimento.
+        # Registra a exceção original no log do servidor.
+        # Não registra senha, tokens ou chaves de acesso.
+        print(
+            f"[AUTH][ERRO] etapa={etapa} "
+            f"tipo={type(error).__name__} "
+            f"mensagem={str(error)}",
+            flush=True,
+        )
+
+        # Se uma sessão chegou a ser criada, tenta encerrá-la.
+        try:
+            if "client" in locals():
+                client.auth.sign_out()
+        except Exception as erro_logout:
+            print(
+                "[AUTH][AVISO] Falha ao encerrar sessão após erro "
+                f"tipo={type(erro_logout).__name__}.",
+                flush=True,
+            )
+
+        _clear_auth_state()
+
+        # Mantém a mensagem genérica na interface.
+        # O diagnóstico detalhado fica restrito aos logs do servidor.
         raise AuthenticationError(
             "Não foi possível autenticar. Verifique as credenciais, "
             "a conexão e a confirmação do endereço de e-mail."
