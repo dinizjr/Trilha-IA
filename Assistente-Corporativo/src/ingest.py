@@ -32,10 +32,12 @@ from src.embeddings import generate_embeddings
 
 
 # INGESTÃO E INDEXAÇÃO DA BASE DOCUMENTAL
-# Lê os arquivos de chunks, gera embeddings e grava documentos, vetores e
-# metadados no ChromaDB. Para incorporar alterações nos TXT, execute este
-# processo novamente; a ingestão não monitora a pasta automaticamente.
-def ingest_documents():
+# Lê os arquivos da pasta chunks, gera embeddings e grava documentos,
+# vetores e metadados no ChromaDB.
+# A ingestão pode ser executada manualmente para incorporar alterações
+# nos arquivos TXT ou automaticamente pela aplicação quando identificar
+# que a coleção ainda não existe ou está vazia.
+def ingest_documents(client=None):
 
     # ============================================================
     # 1. LOCALIZAÇÃO E VALIDAÇÃO DOS DOCUMENTOS
@@ -138,12 +140,13 @@ def ingest_documents():
     # exist_ok=True evita erro quando a pasta já estiver criada.
     DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Cria um cliente persistente do ChromaDB apontando para o diretório local.
-    # Os dados ficam armazenados em disco e continuam disponíveis
-    # depois que o script termina ou a aplicação é reiniciada.
-    client = PersistentClient(
-        path=str(DATABASE_DIR)
-    )
+    # Se um cliente foi fornecido pelo chamador, reutiliza a conexão existente.
+    # Caso contrário, cria um novo cliente persistente, preservando o
+    # comportamento original quando o script é executado diretamente.
+    if client is None:
+        client = PersistentClient(
+            path=str(DATABASE_DIR)
+        )
 
     # ============================================================
     # 5. CRIAÇÃO OU RECUPERAÇÃO DA COLEÇÃO

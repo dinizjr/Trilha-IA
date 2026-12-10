@@ -1,0 +1,69 @@
+RELATÓRIO DO TESTE INTEGRADO DO RAG
+=================================================================
+Data/hora: 10/12/2026 14:00:48
+Pergunta: Quais são os principais objetivos do Assistente Corporativo?
+Tempo total: 6.64 segundos
+
+
+1. DOCUMENTOS RECUPERADOS PELO RETRIEVER
+-----------------------------------------------------------------
+1. 002_solicitacao_de_viagens.txt
+   Distância: 0.1576
+2. 001_objetivo_e_abrangencia.txt
+   Distância: 0.1600
+3. 015_responsabilidades_do_colaborador.txt
+   Distância: 0.1826
+4. 007_transporte_terrestre.txt
+   Distância: 0.1834
+5. 012_adiantamento_de_despesas.txt
+   Distância: 0.1850
+6. 003_aprovacao_de_viagens.txt
+   Distância: 0.1905
+7. 008_despesas_nao_reembolsaveis.txt
+   Distância: 0.1947
+8. 013_devolucao_de_valores_nao_utilizados.txt
+   Distância: 0.1982
+9. 010_prazo_para_prestacao_de_contas.txt
+   Distância: 0.2044
+10. 014_viagens_emergenciais.txt
+   Distância: 0.2051
+
+
+2. DOCUMENTOS SELECIONADOS PELO RERANKER
+-----------------------------------------------------------------
+1. 015_responsabilidades_do_colaborador.txt
+   Score: 0.0015
+2. 001_objetivo_e_abrangencia.txt
+   Score: 0.0010
+3. 007_transporte_terrestre.txt
+   Score: 0.0008
+4. 002_solicitacao_de_viagens.txt
+   Score: 0.0002
+5. 012_adiantamento_de_despesas.txt
+   Score: 0.0001
+
+
+3. RESPOSTA FINAL
+-----------------------------------------------------------------
+Não encontrei documentos relevantes na base de conhecimento para responder à sua pergunta.
+
+
+4. FONTES DECLARADAS PELO GEMINI
+-----------------------------------------------------------------
+Nenhuma fonte declarada pelo Gemini.
+
+
+5. MÉTRICAS DAS ETAPAS
+-----------------------------------------------------------------
+Etapa: retriever
+Tempo: 0.41 segundos
+Entrada: 1
+Saída: 10
+Status: success
+----------------------------------------
+Etapa: reranker
+Tempo: 6.22 segundos
+Entrada: 10
+Saída: 5
+Status: success
+----------------------------------------

@@ -15,26 +15,74 @@ from src.embeddings import generate_embeddings
 # Importa a função de reranking.
 from src.reranker import rerank_documents
 
+# Importa a rotina de ingestão para inicializar a base vetorial
+# automaticamente quando a coleção ainda não possuir documentos.
+from src.ingest import ingest_documents
 
 # ============================================================
 # 1. CONEXÃO COM A COLEÇÃO DO CHROMADB
 # ============================================================
 
-# CONEXÃO COM A COLEÇÃO VETORIAL
-# Recupera a coleção persistida no ChromaDB. Use esta função quando outra
-# rotina precisar acessar a base sem recriar a configuração do cliente.
+# CONEXÃO E INICIALIZAÇÃO DA COLEÇÃO VETORIAL
+# Recupera a coleção persistida no ChromaDB.
+# Se ela não existir ou estiver vazia, executa a ingestão dos arquivos
+# disponíveis em chunks antes de disponibilizá-la para as consultas.
 def get_collection():
-    # Inicia a medição do tempo necessário para abrir a coleção persistida.
+
+    # Inicia a medição do tempo necessário para conectar e preparar a coleção.
     inicio = time.perf_counter()
 
-    # PersistentClient conecta ao banco vetorial armazenado localmente.
+    # Garante que o diretório do banco vetorial exista.
+    DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Cria o cliente persistente do ChromaDB.
     client = PersistentClient(path=str(DATABASE_DIR))
 
-    # Recupera a coleção já criada durante a etapa de ingestão.
-    collection = client.get_collection(name=COLLECTION_NAME)
+    # Recupera a coleção existente ou cria uma nova.
+    # A métrica cosseno permanece igual à utilizada na ingestão original.
+    collection = client.get_or_create_collection(
+        name=COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine"}
+    )
 
-    # Exibe o tempo de conexão para identificar eventual custo de acesso ao banco.
-    print(f"[TEMPO] Conexão com ChromaDB: {time.perf_counter() - inicio:.2f} s")
+    # Verifica se a coleção possui documentos.
+    # Uma coleção vazia indica que a base ainda precisa ser indexada.
+    if collection.count() == 0:
+
+        print("[CHROMADB] Coleção vazia. Iniciando ingestão documental...")
+
+        # Reutiliza o mesmo cliente para executar a ingestão.
+        # Isso evita abrir uma segunda conexão com o banco vetorial.
+        ingest_documents(client=client)
+
+        # Recupera novamente a coleção após a ingestão.
+        collection = client.get_collection(name=COLLECTION_NAME)
+
+        # Impede que o Retriever continue com uma base sem documentos.
+        if collection.count() == 0:
+            raise RuntimeError(
+                "A coleção ChromaDB continua vazia após a ingestão. "
+                "Verifique os arquivos TXT disponíveis na pasta chunks."
+            )
+
+        print(
+            f"[CHROMADB] Ingestão concluída. "
+            f"Documentos disponíveis: {collection.count()}"
+        )
+
+    else:
+        # Se já existem documentos, reutiliza a coleção normalmente.
+        print(
+            f"[CHROMADB] Coleção existente. "
+            f"Documentos disponíveis: {collection.count()}"
+        )
+
+    # Exibe o tempo total de conexão e eventual inicialização da base.
+    print(
+        f"[TEMPO] Conexão/inicialização ChromaDB: "
+        f"{time.perf_counter() - inicio:.2f} s"
+    )
+
     return collection
 
 
