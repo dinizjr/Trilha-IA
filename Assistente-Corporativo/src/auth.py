@@ -115,7 +115,7 @@ SESSION_PROFILE = "auth_profile"
 # ---------------------------------------------------------------------------
 # 2.1. CONTROLE DE DURAÇÃO DA SESSÃO
 # ---------------------------------------------------------------------------
-# A sessão terá duração máxima de 10 minutos a partir do login.
+# A sessão terá duração máxima de 30 minutos a partir do login.
 #
 # Esse prazo é fixo: interações, consultas ou movimentações na aplicação
 # NÃO renovam o tempo de duração.
@@ -569,7 +569,7 @@ def enforce_session_timeout() -> bool:
     # Calcula o tempo transcorrido desde o login.
     elapsed_seconds = time.monotonic() - login_timestamp
 
-    # Ao atingir 600 segundos, encerra a sessão.
+    # Ao atingir 1800 segundos, encerra a sessão.
     if elapsed_seconds >= SESSION_TIMEOUT_SECONDS:
         sign_out()
         return False
@@ -604,7 +604,7 @@ def restore_session() -> bool:
     # Verifica o limite máximo de duração antes de tentar restaurar
     # ou renovar os tokens do Supabase.
     #
-    # Uma sessão que atingiu os 10 minutos não poderá ser recuperada
+    # Uma sessão que atingiu os 30 minutos não poderá ser recuperada
     # pela renovação do refresh_token.
     if not enforce_session_timeout():
         return False
