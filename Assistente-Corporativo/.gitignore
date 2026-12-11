@@ -6,13 +6,14 @@
 .env
 
 # Banco vetorial
-database/chroma_db/
+database/
 
 # Pastas
 Imagens/
 BKP/
 Queries/
 Demais/
+logs_execucao/
 
 # Arquivos Python temporários
 __pycache__/
@@ -27,6 +28,4 @@ Thumbs.db
 
 #Demais Arquivos
 *.zip
-SupaBase.txt
-dependencias_antes_teste09.txt
 *.crt

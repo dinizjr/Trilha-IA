@@ -1,3 +1,10 @@
+# Captura stdout/stderr em arquivo local sem retirar a saída do terminal.
+# Deve ser configurado antes das demais importações para registrar também
+# os logs de inicialização e os prints emitidos por módulos importados depois.
+from src.execution_logging import configure_execution_logging
+
+configure_execution_logging()
+
 # Streamlit: biblioteca utilizada para construir a interface web do Assistente Corporativo.
 import streamlit as st
 
@@ -16,15 +23,49 @@ import time
 # CHUNKS_DIR: diretório dos arquivos TXT que servem como fontes documentais do RAG.
 from src.config import CHUNKS_DIR
 
-# Funções responsáveis pela autenticação individual dos usuários.
-# O módulo auth.py utiliza a chave pública do Supabase e respeita as políticas RLS.
-from src.auth import (
-    sign_in,
-    sign_out,
-    restore_session,
-    AuthenticationError,
-    SESSION_USER,
+
+# ============================================================
+# CONFIGURAÇÃO DO AMBIENTE DE EXECUÇÃO
+# ============================================================
+# Identifica se a aplicação está sendo executada:
+# - local_demo: demonstração local sem Supabase.
+# - local_supabase: ambiente local integrado ao Supabase.
+# - cloud: Streamlit Community Cloud.
+#
+# Essa configuração precisa ser carregada antes de importar auth.py,
+# pois o modo local_demo não deve depender do SDK do Supabase.
+
+from src.runtime_config import (
+    RUNTIME_MODE,
+    IS_CLOUD,
+    IS_LOCAL_SUPABASE,
+    IS_LOCAL_DEMO,
+    AUTH_ENABLED,
+    SUPABASE_ENABLED,
 )
+
+
+# ============================================================
+# IMPORTAÇÃO CONDICIONAL DA AUTENTICAÇÃO
+# ============================================================
+# O módulo auth.py só é carregado nos ambientes integrados ao Supabase.
+# Dessa forma, local_demo funciona sem instalar ou importar o SDK Supabase.
+
+if AUTH_ENABLED:
+    from src.auth import (
+        sign_in,
+        sign_out,
+        restore_session,
+        AuthenticationError,
+        SESSION_USER,
+    )
+else:
+    # Valores locais para manter a interface compatível.
+    sign_in = None
+    sign_out = None
+    restore_session = None
+    AuthenticationError = Exception
+    SESSION_USER = "auth_user"
 
 # ============================================================
 # 1. CONFIGURAÇÃO DA PÁGINA
@@ -35,7 +76,6 @@ st.set_page_config(
     page_icon="🤖",
     layout="wide"
 )
-
 
 # ============================================================
 # 1.0. AJUSTES GERAIS DE LAYOUT
@@ -172,41 +212,73 @@ def exibir_tela_login():
                     )
 
 
-# Verifica a sessão antes de permitir a execução do restante da aplicação.
-# restore_session() também aplica o limite máximo de duração configurado
-# no auth.py e revalida o perfil do usuário.
-sessao_autenticada = restore_session()
+# ============================================================
+# 1.1. AUTENTICAÇÃO E SELEÇÃO DO HISTÓRICO
+# ============================================================
 
-if not sessao_autenticada:
-    exibir_tela_login()
-    st.stop()
+if AUTH_ENABLED:
+
+    # --------------------------------------------------------
+    # AMBIENTES INTEGRADOS AO SUPABASE
+    # --------------------------------------------------------
+    # Cloud e local_supabase continuam utilizando autenticação
+    # individual e histórico persistente no PostgreSQL.
+
+    sessao_autenticada = restore_session()
+
+    if not sessao_autenticada:
+        exibir_tela_login()
+        st.stop()
+
+    from src import history as history_api
+
+    usuario_autenticado = st.session_state.get(SESSION_USER, {})
+    perfil_autenticado = st.session_state.get("auth_profile", {})
+
+else:
+
+    # --------------------------------------------------------
+    # AMBIENTE LOCAL DE DEMONSTRAÇÃO
+    # --------------------------------------------------------
+    # Não existe login, usuário remoto ou conexão Supabase.
+    # O histórico é armazenado exclusivamente no SQLite local.
+
+    from src import local_history as history_api
+
+    usuario_autenticado = {
+        "id": "local_demo",
+        "email": "Demonstração local",
+    }
+
+    perfil_autenticado = {
+        "role": "admin",
+    }
+
+    print("[AUTH] Autenticação desabilitada no modo local_demo.")
 
 
-# Uma restauração bem-sucedida confirma que existe uma sessão Supabase
-# válida e que o perfil do usuário foi revalidado pelo módulo auth.py.
-
-# O módulo history centraliza a persistência das conversas e revalida a sessão
-# antes de cada operação administrativa executada com service_role.
-from src import history as history_api
-
-
-# Identifica o usuário e seu papel para uso na interface e nas próximas
-# etapas de controle de acesso por perfil.
-usuario_autenticado = st.session_state.get(SESSION_USER, {})
-perfil_autenticado = st.session_state.get("auth_profile", {})
+# Nos ambientes autenticados, restore_session() já validou e armazenou
+# usuário e perfil no session_state. No local_demo, preservamos os objetos
+# locais definidos acima: não existe sessão Supabase a recuperar.
+if AUTH_ENABLED:
+    usuario_autenticado = st.session_state.get(SESSION_USER, {})
+    perfil_autenticado = st.session_state.get("auth_profile", {})
 
 
-# Monitoramento periódico do limite absoluto de sessão.
-# O fragmento verifica a sessão a cada 30 segundos. Quando o prazo expira,
-# auth.py encerra a sessão e remove os dados de autenticação; em seguida,
-# uma reexecução completa apresenta novamente a tela de login.
-@st.fragment(run_every="30s")
-def monitorar_expiracao_sessao():
-    if not restore_session():
-        st.rerun(scope="app")
+# ============================================================
+# MONITORAMENTO DA SESSÃO
+# ============================================================
+# O monitoramento só existe nos ambientes autenticados.
+# No local_demo não há sessão Supabase para renovar ou expirar.
 
+if AUTH_ENABLED:
 
-monitorar_expiracao_sessao()
+    @st.fragment(run_every="30s")
+    def monitorar_expiracao_sessao():
+        if not restore_session():
+            st.rerun(scope="app")
+
+    monitorar_expiracao_sessao()
 
 
 # ============================================================
@@ -217,16 +289,24 @@ monitorar_expiracao_sessao()
 col_identificacao, col_saida = st.columns([8, 1.5], vertical_alignment="center")
 
 with col_identificacao:
-    st.caption(
-        f"Conectado: {usuario_autenticado.get('email', 'Usuário')} "
-        f"  ·  Perfil: {perfil_autenticado.get('role', 'Não identificado')}"
-    )
+    if IS_LOCAL_DEMO:
+        st.caption("Ambiente: demonstração local · Histórico armazenado neste computador")
+    else:
+        st.caption(
+            f"Conectado: {usuario_autenticado.get('email', 'Usuário')} "
+            f"  ·  Perfil: {perfil_autenticado.get('role', 'Não identificado')}"
+        )
 
 with col_saida:
-    if st.button("Sair da conta", use_container_width=True):
-        sign_out()
-        limpar_estado_aplicacao()
-        st.rerun()
+    # O modo local_demo não possui autenticação. Não renderizamos um botão
+    # de logout que tentaria chamar sign_out=None.
+    if AUTH_ENABLED:
+        if st.button("Sair da conta", use_container_width=True):
+            sign_out()
+            limpar_estado_aplicacao()
+            st.rerun()
+    else:
+        st.caption("Modo demonstração")
 
 st.divider()
 
@@ -243,7 +323,35 @@ st.divider()
 # de executar qualquer consulta administrativa ao Supabase.
 
 papel_usuario = str(perfil_autenticado.get("role", "")).strip().lower()
-pode_acessar_painel = papel_usuario in {"admin", "support"}
+
+# ------------------------------------------------------------
+# PERMISSÕES DE VISUALIZAÇÃO DAS MÉTRICAS
+# ------------------------------------------------------------
+
+# O Painel Estatístico agregado consulta as tabelas de telemetria
+# do Supabase. Portanto, seu acesso continua restrito aos perfis
+# admin e support nos ambientes autenticados.
+pode_acessar_painel = (
+    AUTH_ENABLED
+    and papel_usuario in {"admin", "support"}
+)
+
+# As métricas individuais de cada resposta são armazenadas junto
+# às mensagens, independentemente do backend utilizado.
+#
+# No local_demo, o usuário é o próprio avaliador da aplicação,
+# sem autenticação ou compartilhamento de dados entre contas.
+# Por isso, permitimos visualizar os detalhes técnicos das respostas.
+#
+# Nos ambientes Supabase, mantemos a restrição de acesso:
+# somente admin e support podem visualizar essas métricas.
+pode_visualizar_metricas_resposta = (
+    IS_LOCAL_DEMO
+    or (
+        AUTH_ENABLED
+        and papel_usuario in {"admin", "support"}
+    )
+)
 
 if pode_acessar_painel:
     area_selecionada = st.radio(
@@ -262,6 +370,16 @@ def exibir_painel_metricas():
     from datetime import datetime, timedelta, timezone
     from collections import Counter
     from statistics import mean
+
+    # Proteção adicional: mesmo que a função seja chamada futuramente por
+    # outro ponto do código, local_demo não deve consultar métricas remotas.
+    if not SUPABASE_ENABLED:
+        st.info(
+            "O Painel Estatístico está disponível somente nos ambientes "
+            "integrados ao Supabase. No modo demonstração, as métricas "
+            "individuais permanecem salvas junto às respostas no SQLite."
+        )
+        return
 
     st.title("📊 Painel Estatístico do Assistente Corporativo")
     st.caption(
@@ -484,7 +602,8 @@ if area_selecionada == "Painel Estatístico" and pode_acessar_painel:
 # Supabase. Isso permite recuperar uma resposta que tenha sido gravada enquanto
 # a interface estava em outra área, sem recarregar todas as conversas e mensagens.
 if (
-    area_selecionada == "Assistente"
+    AUTH_ENABLED
+    and area_selecionada == "Assistente"
     and pode_acessar_painel
     and st.session_state.get("ultima_area_aplicacao") == "Painel Estatístico"
 ):
@@ -608,7 +727,10 @@ if st.session_state.get("history_loaded_for_user") != usuario_id_atual:
         st.session_state.history_loaded_for_user = usuario_id_atual
     except Exception as erro_historico:
         print(f"[HISTORY][ERRO] Falha ao carregar histórico ({type(erro_historico).__name__}).")
-        st.error("Não foi possível carregar o histórico. Verifique a conexão e as permissões do Supabase.")
+        st.error(
+            "Não foi possível carregar o histórico. Verifique a configuração "
+            "do ambiente e as permissões de acesso ao armazenamento."
+        )
         st.stop()
 
 # Cria uma conversa inicial quando a conta ainda não possui histórico.
@@ -626,7 +748,10 @@ if not st.session_state.conversations:
         st.session_state.active_conversation = primeira_id
     except Exception as erro_historico:
         print(f"[HISTORY][ERRO] Falha ao criar conversa inicial ({type(erro_historico).__name__}).")
-        st.error("Não foi possível iniciar uma conversa. Verifique a conexão com o Supabase.")
+        st.error(
+            "Não foi possível iniciar uma conversa. Verifique a configuração "
+            "do ambiente e o acesso ao armazenamento do histórico."
+        )
         st.stop()
 
 if "active_conversation" not in st.session_state or st.session_state.active_conversation not in st.session_state.conversations:
@@ -739,7 +864,7 @@ with col_conversa:
             metricas_resposta = message.get("metrics", [])
             if (
                 message["role"] == "assistant"
-                and pode_acessar_painel
+                and pode_visualizar_metricas_resposta
                 and metricas_resposta
             ):
                 with st.expander("📊 Métricas desta execução"):
@@ -1230,12 +1355,18 @@ if pergunta:
             )
 
     try:
-        # O cliente é obtido na thread principal, onde o contexto do Streamlit
-        # está disponível. O objeto já inicializado é entregue ao worker.
-        from src.database import get_supabase_client
+        # O worker recebe um cliente Supabase somente nos ambientes integrados.
+        # No local_demo, client=None sinaliza que a resposta e suas métricas
+        # devem ser persistidas pelo backend SQLite (src.local_history).
         from src.background_jobs import submit_rag_job
 
-        cliente_supabase = get_supabase_client(required=True)
+        cliente_supabase = None
+        if SUPABASE_ENABLED:
+            # O cliente é obtido na thread principal, onde o contexto do
+            # Streamlit está disponível, e depois entregue ao worker.
+            from src.database import get_supabase_client
+            cliente_supabase = get_supabase_client(required=True)
+
         job_id = submit_rag_job(
             client=cliente_supabase,
             user_id=usuario_id_atual,
@@ -1294,8 +1425,8 @@ if job_id_ativo:
             return
 
         if estado_job.get("state") == "completed":
-            # A gravação no Supabase ocorre antes do Future ser marcado como concluído.
-            # Recarregamos o histórico pela função autorizada para exibir a resposta.
+            # O worker persiste a resposta antes de marcar o Future como concluído.
+            # O backend selecionado (Supabase ou SQLite) é abstraído por history_api.
             print(f"[RAG][TRACE][UI] event=completion_ui_refresh_start | job={job_id}", flush=True)
             try:
                 conversa_id = st.session_state.get("active_conversation")
@@ -1344,7 +1475,7 @@ if job_id_ativo:
             st.rerun(scope="app")
 
         if estado_job.get("state") == "unknown":
-            # Pode ocorrer após reinicialização do processo. O histórico do banco
+            # Pode ocorrer após reinicialização do processo. O histórico persistente
             # continua sendo a fonte da verdade; a sincronização é feita ao voltar
             # do painel ou ao atualizar a página.
             st.warning(

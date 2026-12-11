@@ -1,4 +1,3 @@
-
 # Teste integrado do Retriever e do Reranker.
 # Recupera os 10 documentos mais próximos e reordena os 5 mais relevantes.
 
