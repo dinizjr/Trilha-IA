@@ -1,3 +1,4 @@
+
 """
 Captura local de stdout/stderr para facilitar diagnóstico do Assistente.
 
@@ -29,9 +30,22 @@ class _TeeStream:
         self._log_path = log_path
         self._write_lock = _LOG_LOCK
 
-    def write(self, message: str):
+    def write(self, message: str | bytes):
+        """
+        Escreve no stream original e no arquivo de log.
+
+        Alguns componentes podem encaminhar bytes em vez de str.
+        Nesse caso, convertemos o conteúdo para texto antes de escrever,
+        evitando incompatibilidade com streams de texto do Python.
+        """
         if not message:
             return 0
+
+        # Normaliza mensagens binárias para texto.
+        # Usa a codificação do stream original quando disponível.
+        if isinstance(message, bytes):
+            encoding = self.encoding or "utf-8"
+            message = message.decode(encoding, errors="replace")
 
         with self._write_lock:
             # Mantém o comportamento normal do terminal/Streamlit.
@@ -40,7 +54,11 @@ class _TeeStream:
             # Abre em append por escrita: evita manter descritor aberto durante
             # reruns e permite que o TXT seja lido mesmo com o app em execução.
             try:
-                with self._log_path.open("a", encoding="utf-8", errors="replace") as log_file:
+                with self._log_path.open(
+                    "a",
+                    encoding="utf-8",
+                    errors="replace"
+                ) as log_file:
                     log_file.write(message)
                     log_file.flush()
             except Exception:
@@ -86,6 +104,7 @@ def configure_execution_logging() -> Path:
         if _LOG_PATH is None:
             timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
             _LOG_PATH = LOG_DIR / f"execucao_{timestamp}.txt"
+
             with _LOG_PATH.open("a", encoding="utf-8") as log_file:
                 log_file.write(
                     f"=== INÍCIO DA EXECUÇÃO: {datetime.now().isoformat()} ===\n"
