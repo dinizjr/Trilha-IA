@@ -58,6 +58,8 @@ if AUTH_ENABLED:
         restore_session,
         AuthenticationError,
         SESSION_USER,
+        SESSION_CLIENT,
+        SESSION_REFRESH_TOKEN,
     )
 else:
     # Valores locais para manter a interface compatível.

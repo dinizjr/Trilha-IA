@@ -80,6 +80,8 @@ import streamlit as st
 from dotenv import load_dotenv
 from supabase import Client, create_client
 
+from src.activity_logger import mask_email, record_activity
+
 
 
 # Carrega as variáveis definidas no arquivo .env.
@@ -145,6 +147,39 @@ SESSION_TIMEOUT_SECONDS = 1800
 
 class AuthenticationError(RuntimeError):
     """Representa erros controlados de autenticação e autorização."""
+
+
+def _record_auth_activity(
+    action: str,
+    *,
+    actor_user_id: str | None = None,
+    email: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Registra auditoria sem permitir que falhas afetem o fluxo de autenticação.
+
+    O activity_logger já captura erros do Supabase. Este invólucro adicional
+    protege o módulo caso ocorra uma falha inesperada na própria integração.
+    E-mails são mascarados antes de serem enviados aos detalhes do evento.
+    """
+    safe_details = dict(details or {})
+
+    if email:
+        safe_details["email_masked"] = mask_email(email)
+
+    try:
+        record_activity(
+            action,
+            actor_user_id=actor_user_id,
+            details=safe_details,
+        )
+    except Exception as error:
+        # A auditoria nunca deve impedir login, logout ou validação da sessão.
+        print(
+            "[AUTH][AUDITORIA][ERRO] Falha inesperada ao registrar "
+            f"{action}; tipo={type(error).__name__}.",
+            flush=True,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -445,8 +480,13 @@ def sign_in(email: str, password: str) -> dict:
             Quando ocorrer falha no login ou na autorização.
     """
 
-    # Impede requisições sem credenciais.
+    # Impede requisições sem credenciais e registra a tentativa sem senha.
     if not email or not password:
+        _record_auth_activity(
+            "login_failure",
+            email=email,
+            details={"stage": "validacao_credenciais", "reason": "credenciais_ausentes"},
+        )
         raise AuthenticationError(
             "Informe o e-mail e a senha."
         )
@@ -526,6 +566,14 @@ def sign_in(email: str, password: str) -> dict:
         # Registra o instante inicial do login.
         st.session_state[SESSION_LOGIN_TIMESTAMP] = time.monotonic()
 
+        # Auditoria de login concluído após autenticação e autorização.
+        _record_auth_activity(
+            "login_success",
+            actor_user_id=str(user.id),
+            email=user.email or email,
+            details={"stage": "login_concluido", "role": profile.get("role")},
+        )
+
         print(
             "[AUTH][LOGIN] Login concluído com sucesso.",
             flush=True,
@@ -534,6 +582,15 @@ def sign_in(email: str, password: str) -> dict:
         return profile
 
     except AuthenticationError as error:
+
+        # Registra falha de autenticação/autorização sem armazenar senha.
+        authenticated_user = locals().get("user")
+        _record_auth_activity(
+            "login_failure",
+            actor_user_id=str(authenticated_user.id) if authenticated_user else None,
+            email=(getattr(authenticated_user, "email", None) or email),
+            details={"stage": etapa, "reason": type(error).__name__},
+        )
 
         # Registra falhas controladas, como perfil inexistente,
         # conta inativa ou papel não autorizado.
@@ -559,6 +616,15 @@ def sign_in(email: str, password: str) -> dict:
         raise
 
     except Exception as error:
+
+        # Registra falhas inesperadas de login sem armazenar dados sensíveis.
+        authenticated_user = locals().get("user")
+        _record_auth_activity(
+            "login_failure",
+            actor_user_id=str(authenticated_user.id) if authenticated_user else None,
+            email=(getattr(authenticated_user, "email", None) or email),
+            details={"stage": etapa, "reason": type(error).__name__},
+        )
 
         # Registra a exceção original no log do servidor.
         # Não registra senha, tokens ou chaves de acesso.
@@ -625,8 +691,27 @@ def enforce_session_timeout() -> bool:
 
         # Se houver um cliente, tenta encerrar a sessão no Supabase.
         if st.session_state.get(SESSION_CLIENT) is not None:
-            sign_out()
+            sign_out(activity_action="session_invalid")
         else:
+            # Se restaram tokens sem cliente/horário de login, existe material
+            # de sessão inconsistente que deve ser auditado antes da limpeza.
+            has_orphaned_tokens = any(
+                st.session_state.get(key)
+                for key in (SESSION_ACCESS_TOKEN, SESSION_REFRESH_TOKEN)
+            )
+
+            if has_orphaned_tokens:
+                previous_user = st.session_state.get(SESSION_USER) or {}
+                _record_auth_activity(
+                    "session_invalid",
+                    actor_user_id=previous_user.get("id"),
+                    email=previous_user.get("email"),
+                    details={
+                        "stage": "controle_timeout",
+                        "reason": "login_timestamp_ausente",
+                    },
+                )
+
             # Mesmo sem cliente, remove tokens e demais dados eventualmente
             # deixados no estado da aplicação.
             _clear_auth_state()
@@ -638,7 +723,7 @@ def enforce_session_timeout() -> bool:
 
     # Ao atingir 1800 segundos, encerra a sessão.
     if elapsed_seconds >= SESSION_TIMEOUT_SECONDS:
-        sign_out()
+        sign_out(activity_action="session_expired")
         return False
 
     return True
@@ -662,96 +747,111 @@ def restore_session() -> bool:
     """
     Restaura e valida a sessão existente.
 
-
     Returns:
         True quando a sessão e o perfil forem válidos.
         False quando não houver uma sessão válida.
     """
 
+    # Guarda a identidade antes de qualquer limpeza para permitir auditoria.
+    previous_user = st.session_state.get(SESSION_USER) or {}
+    previous_user_id = previous_user.get("id")
+    previous_email = previous_user.get("email")
+    had_session_material = any(
+        st.session_state.get(key)
+        for key in (SESSION_CLIENT, SESSION_ACCESS_TOKEN, SESSION_REFRESH_TOKEN)
+    )
+
     # Verifica o limite máximo de duração antes de tentar restaurar
     # ou renovar os tokens do Supabase.
-    #
-    # Uma sessão que atingiu os 30 minutos não poderá ser recuperada
-    # pela renovação do refresh_token.
     if not enforce_session_timeout():
         return False
 
-    
     # Primeiro verifica se o cliente já está armazenado na sessão Streamlit.
     client = st.session_state.get(SESSION_CLIENT)
 
     # Se não existir cliente, tenta reconstruí-lo utilizando os tokens.
     if client is None:
-
         access_token = st.session_state.get(SESSION_ACCESS_TOKEN)
-
         refresh_token = st.session_state.get(SESSION_REFRESH_TOKEN)
 
-        # Sem os dois tokens não é possível restaurar a sessão.
+        # Sem os dois tokens, uma sessão parcialmente armazenada é inválida.
         if not access_token or not refresh_token:
+            if had_session_material:
+                _record_auth_activity(
+                    "session_invalid",
+                    actor_user_id=previous_user_id,
+                    email=previous_email,
+                    details={"stage": "restauracao", "reason": "tokens_ausentes"},
+                )
+                _clear_auth_state()
             return False
 
         try:
-
             # Cria um novo cliente utilizando a chave pública.
             client = _create_auth_client()
 
             # Solicita ao SDK a restauração da sessão.
-            #
-            # O SDK poderá renovar os tokens quando necessário.
-            response = client.auth.set_session(
-                access_token,
-                refresh_token,
-            )
+            response = client.auth.set_session(access_token, refresh_token)
 
             if not response.session:
+                _record_auth_activity(
+                    "session_invalid",
+                    actor_user_id=previous_user_id,
+                    email=previous_email,
+                    details={"stage": "restauracao", "reason": "sessao_nao_retornada"},
+                )
                 _clear_auth_state()
                 return False
 
             # Atualiza os tokens armazenados caso tenham sido renovados.
             _save_session(client, response.session)
 
-        except Exception:
-
-            # Falha na restauração significa que a sessão não pode ser
-            # considerada válida.
+        except Exception as error:
+            _record_auth_activity(
+                "session_invalid",
+                actor_user_id=previous_user_id,
+                email=previous_email,
+                details={
+                    "stage": "restauracao",
+                    "reason": type(error).__name__,
+                },
+            )
             _clear_auth_state()
             return False
 
     try:
-
         # Obtém a sessão atualmente mantida pelo SDK.
         session = client.auth.get_session()
 
         if not session:
+            _record_auth_activity(
+                "session_invalid",
+                actor_user_id=previous_user_id,
+                email=previous_email,
+                details={"stage": "validacao", "reason": "sessao_ausente"},
+            )
             _clear_auth_state()
             return False
 
         # Atualiza os tokens armazenados no Streamlit.
         _save_session(client, session)
 
-        # Consulta o usuário autenticado no Supabase Auth.
-        #
-        # Além de verificar a sessão local, essa chamada permite confirmar
-        # que o token ainda representa uma identidade válida no serviço.
-        user_response = client.auth.get_user(
-            session.access_token
-        )
-
+        # Confirma que o token ainda representa uma identidade válida.
+        user_response = client.auth.get_user(session.access_token)
         user = user_response.user
 
         if not user:
+            _record_auth_activity(
+                "session_invalid",
+                actor_user_id=previous_user_id,
+                email=previous_email,
+                details={"stage": "validacao", "reason": "usuario_nao_retornado"},
+            )
             _clear_auth_state()
             return False
 
         # Revalida o perfil a cada restauração.
-        #
-        # Isso é importante porque uma conta pode ter sido bloqueada ou
-        # alterada administrativamente depois do login inicial.
-        profile = _load_profile(
-            client,
-            str(user.id),
-        )
+        profile = _load_profile(client, str(user.id))
 
         # Atualiza os dados básicos da identidade autenticada.
         st.session_state[SESSION_USER] = {
@@ -764,9 +864,23 @@ def restore_session() -> bool:
 
         return True
 
-    except Exception:
-
-        # Qualquer falha na validação impede o acesso à aplicação.
+    except Exception as error:
+        current_user = locals().get("user")
+        _record_auth_activity(
+            "session_invalid",
+            actor_user_id=(
+                str(current_user.id) if current_user
+                else previous_user_id
+            ),
+            email=(
+                getattr(current_user, "email", None)
+                if current_user else previous_email
+            ),
+            details={
+                "stage": "validacao",
+                "reason": type(error).__name__,
+            },
+        )
         _clear_auth_state()
         return False
 
@@ -808,10 +922,24 @@ def get_authenticated_client() -> Client | None:
 # Dessa forma, a aplicação não mantém uma identidade autenticada no
 # session_state depois que o usuário solicita sair.
 
-def sign_out() -> None:
-    """Encerra a sessão e remove os dados de autenticação."""
+def sign_out(*, activity_action: str | None = "logout") -> None:
+    """Encerra a sessão e registra o evento apropriado antes da limpeza.
+
+    activity_action pode ser "logout", "session_expired",
+    "session_invalid" ou None para encerramentos internos sem novo evento.
+    """
 
     client = st.session_state.get(SESSION_CLIENT)
+    user = st.session_state.get(SESSION_USER) or {}
+
+    # Captura os dados antes de limpar o estado da sessão.
+    if activity_action:
+        _record_auth_activity(
+            activity_action,
+            actor_user_id=user.get("id"),
+            email=user.get("email"),
+            details={"source": "auth.sign_out"},
+        )
 
     if client is not None:
 
