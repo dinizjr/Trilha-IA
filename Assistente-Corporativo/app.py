@@ -3,7 +3,11 @@
 # os logs de inicialização e os prints emitidos por módulos importados depois.
 from src.execution_logging import configure_execution_logging
 
-configure_execution_logging()
+# TESTE DIAGNÓSTICO:
+# Desabilitamos temporariamente a gravação de logs em arquivos
+# para verificar se o wrapper de stdout/stderr interfere no Cloud.
+# A auditoria de usuários e a telemetria do RAG não são afetadas.
+# configure_execution_logging()
 
 # Streamlit: biblioteca utilizada para construir a interface web do Assistente Corporativo.
 import streamlit as st
