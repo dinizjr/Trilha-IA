@@ -672,6 +672,16 @@ def exibir_painel_metricas():
 
 
 # ============================================================
+# 1.4. RENDERIZAÇÃO DO PAINEL ESTATÍSTICO
+# ============================================================
+# Quando o usuário seleciona o painel, renderizamos somente
+# os indicadores administrativos e interrompemos a execução
+# do restante da interface de conversação nesta rodada.
+if area_selecionada == "Painel Estatístico":
+    exibir_painel_metricas()
+    st.stop()
+
+# ============================================================
 # 2. INICIALIZAÇÃO E RECUPERAÇÃO DO HISTÓRICO PERSISTENTE
 # ============================================================
 # O histórico deixa de depender exclusivamente do session_state. Na primeira
