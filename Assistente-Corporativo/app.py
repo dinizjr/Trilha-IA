@@ -3,11 +3,7 @@
 # os logs de inicialização e os prints emitidos por módulos importados depois.
 from src.execution_logging import configure_execution_logging
 
-# TESTE DIAGNÓSTICO:
-# Desabilitamos temporariamente a gravação de logs em arquivos
-# para verificar se o wrapper de stdout/stderr interfere no Cloud.
-# A auditoria de usuários e a telemetria do RAG não são afetadas.
-# configure_execution_logging()
+configure_execution_logging()
 
 # Streamlit: biblioteca utilizada para construir a interface web do Assistente Corporativo.
 import streamlit as st
@@ -371,14 +367,14 @@ else:
     area_selecionada = "Assistente"
 
 
+
 def exibir_painel_metricas():
     """Apresenta indicadores operacionais sem expor dados de usuários."""
     from datetime import datetime, timedelta, timezone
-    from collections import Counter
     from statistics import mean
+    import pandas as pd
 
-    # Proteção adicional: mesmo que a função seja chamada futuramente por
-    # outro ponto do código, local_demo não deve consultar métricas remotas.
+    # O painel administrativo não deve consultar métricas remotas no modo demo.
     if not SUPABASE_ENABLED:
         st.info(
             "O Painel Estatístico está disponível somente nos ambientes "
@@ -393,8 +389,8 @@ def exibir_painel_metricas():
         "Este painel não exibe perguntas, respostas, e-mails ou identificadores de usuários."
     )
 
-    # Consulta limitada às últimas 500 execuções. O intervalo é calculado
-    # em UTC para manter consistência com os timestamps gravados no Supabase.
+    # Os filtros continuam sendo calculados em UTC, pois o banco armazena
+    # timestamps nesse padrão. A conversão para UTC-3 ocorre somente na exibição.
     agora_utc = datetime.now(timezone.utc)
     inicio_periodo = agora_utc - timedelta(days=30)
 
@@ -421,27 +417,48 @@ def exibir_painel_metricas():
     execucoes = dados_painel.get("executions", [])
     etapas = dados_painel.get("stage_metrics", [])
 
-    if not execucoes:
-        st.info("Não há execuções registradas nos últimos 30 dias.")
-        st.caption(
-            "Quando novas perguntas forem processadas, os indicadores aparecerão aqui."
-        )
-        return
+    # Fuso horário de Brasília (UTC-3).
+    # Esta função é usada apenas para apresentação; não modifica os dados do banco.
+    fuso_brasilia = timezone(timedelta(hours=-3))
+
+    def converter_timestamp_local(valor):
+        """
+        Converte um timestamp UTC para UTC-3.
+
+        Timestamps sem informação explícita de fuso são considerados UTC,
+        seguindo o padrão utilizado na gravação dos registros do projeto.
+        """
+        if not valor:
+            return None
+
+        try:
+            if isinstance(valor, datetime):
+                data_hora = valor
+            else:
+                data_hora = datetime.fromisoformat(
+                    str(valor).replace("Z", "+00:00")
+                )
+
+            if data_hora.tzinfo is None:
+                data_hora = data_hora.replace(tzinfo=timezone.utc)
+
+            return data_hora.astimezone(fuso_brasilia)
+
+        except (TypeError, ValueError):
+            return None
 
     # Normaliza os status para evitar diferenças de maiúsculas/minúsculas.
+    status_execucoes = [
+        str(item.get("status") or "").strip().lower()
+        for item in execucoes
+    ]
+
     total_execucoes = len(execucoes)
-    quantidade_sucesso = sum(
-        1 for item in execucoes
-        if str(item.get("status", "")).lower() == "success"
-    )
-    quantidade_erro = sum(
-        1 for item in execucoes
-        if str(item.get("status", "")).lower() == "error"
-    )
-    quantidade_sem_documentos = sum(
-        1 for item in execucoes
-        if str(item.get("status", "")).lower() == "no_documents"
-    )
+    quantidade_sucesso = status_execucoes.count("success")
+    quantidade_erro = status_execucoes.count("error")
+    quantidade_sem_documentos = status_execucoes.count("no_documents")
+    quantidade_em_andamento = status_execucoes.count("running")
+
     taxa_sucesso = (
         quantidade_sucesso / total_execucoes * 100
         if total_execucoes else 0
@@ -456,6 +473,7 @@ def exibir_painel_metricas():
 
     # Indicadores gerais.
     col1, col2, col3, col4, col5 = st.columns(5)
+
     col1.metric("Execuções", total_execucoes)
     col2.metric("Concluídas", quantidade_sucesso)
     col3.metric("Com erro", quantidade_erro)
@@ -468,38 +486,97 @@ def exibir_painel_metricas():
 
     st.divider()
 
-    # Distribuição dos status.
-    st.subheader("Resultado das execuções")
-    status_contagem = Counter(
-        str(item.get("status") or "não informado")
-        for item in execucoes
-    )
-    dados_status = [
-        {"Status": status, "Execuções": quantidade}
-        for status, quantidade in status_contagem.items()
-    ]
-    st.bar_chart(dados_status, x="Status", y="Execuções")
+    # --------------------------------------------------------
+    # EXECUÇÕES DIÁRIAS — SÉRIE TEMPORAL
+    # --------------------------------------------------------
+    st.subheader("Quantidade de execuções por dia")
 
+    # Agrupa as execuções pela data local, após converter started_at para UTC-3.
+    hoje_local = datetime.now(fuso_brasilia).date()
+    primeiro_dia = hoje_local - timedelta(days=29)
+
+    execucoes_por_dia = {}
+
+    for item in execucoes:
+        data_local = converter_timestamp_local(item.get("started_at"))
+
+        if data_local is None:
+            continue
+
+        dia = data_local.date()
+
+        if primeiro_dia <= dia <= hoje_local:
+            execucoes_por_dia[dia] = execucoes_por_dia.get(dia, 0) + 1
+
+    # Garante que todos os 30 dias apareçam no gráfico, inclusive aqueles
+    # em que não houve nenhuma execução.
+    dados_diarios = [
+        {
+            "Data": primeiro_dia + timedelta(days=indice),
+            "Execuções": execucoes_por_dia.get(
+                primeiro_dia + timedelta(days=indice), 0
+            ),
+        }
+        for indice in range(30)
+    ]
+
+    dataframe_diario = pd.DataFrame(dados_diarios)
+
+    st.line_chart(
+        dataframe_diario,
+        x="Data",
+        y="Execuções",
+        x_label="Data (UTC-3)",
+        y_label="Quantidade de execuções",
+    )
+
+    # --------------------------------------------------------
+    # TABELAS OPERACIONAIS
+    # --------------------------------------------------------
     col_esquerda, col_direita = st.columns(2)
 
     with col_esquerda:
+        st.subheader("Execuções e resultados")
+
+        # Consolida os principais estados em uma única tabela.
+        resumo_status = [
+            {"Resultado": "Total de execuções", "Quantidade": total_execucoes},
+            {"Resultado": "Concluídas", "Quantidade": quantidade_sucesso},
+            {"Resultado": "Com erro", "Quantidade": quantidade_erro},
+            {"Resultado": "Sem documentos", "Quantidade": quantidade_sem_documentos},
+            {"Resultado": "Em andamento", "Quantidade": quantidade_em_andamento},
+        ]
+
+        st.dataframe(
+            resumo_status,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    with col_direita:
         st.subheader("Desempenho por etapa")
+
         etapas_por_nome = {}
+
         for etapa in etapas:
             nome = str(etapa.get("stage_name") or "não identificada")
             etapas_por_nome.setdefault(nome, []).append(etapa)
 
         resumo_etapas = []
+
         for nome, registros in etapas_por_nome.items():
             duracoes = [
                 float(registro["duration_ms"])
                 for registro in registros
                 if registro.get("duration_ms") is not None
             ]
+
             resumo_etapas.append({
                 "Etapa": nome,
                 "Execuções": len(registros),
-                "Tempo médio (ms)": round(mean(duracoes), 2) if duracoes else None,
+                "Tempo médio (ms)": (
+                    round(mean(duracoes), 2) if duracoes else None
+                ),
                 "Entradas": sum(
                     int(registro.get("input_items") or 0)
                     for registro in registros
@@ -519,36 +596,22 @@ def exibir_painel_metricas():
         else:
             st.info("Ainda não existem métricas de etapas registradas.")
 
-    with col_direita:
-        st.subheader("Falhas por etapa")
-        falhas_por_etapa = Counter(
-            str(item.get("error_stage") or "não identificada")
-            for item in execucoes
-            if str(item.get("status", "")).lower() == "error"
-        )
-        if falhas_por_etapa:
-            st.dataframe(
-                [
-                    {"Etapa": etapa, "Falhas": quantidade}
-                    for etapa, quantidade in falhas_por_etapa.items()
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
-        else:
-            st.success("Nenhuma falha registrada no período.")
-
-    # Indicadores específicos do Gemini, quando disponíveis.
+    # --------------------------------------------------------
+    # CONSUMO DO GEMINI
+    # --------------------------------------------------------
     etapas_gemini = [
         item for item in etapas
         if str(item.get("stage_name", "")).lower() == "gemini"
     ]
+
     if etapas_gemini:
         total_tokens_entrada = sum(
-            int(item.get("input_tokens") or 0) for item in etapas_gemini
+            int(item.get("input_tokens") or 0)
+            for item in etapas_gemini
         )
         total_tokens_saida = sum(
-            int(item.get("output_tokens") or 0) for item in etapas_gemini
+            int(item.get("output_tokens") or 0)
+            for item in etapas_gemini
         )
         modelos = sorted({
             str(item.get("model_name"))
@@ -558,21 +621,38 @@ def exibir_painel_metricas():
 
         st.divider()
         st.subheader("Consumo do Gemini")
+
         token1, token2, token3 = st.columns(3)
-        token1.metric("Tokens de entrada", f"{total_tokens_entrada:,}".replace(",", "."))
-        token2.metric("Tokens de saída", f"{total_tokens_saida:,}".replace(",", "."))
+
+        token1.metric(
+            "Tokens de entrada",
+            f"{total_tokens_entrada:,}".replace(",", "."),
+        )
+        token2.metric(
+            "Tokens de saída",
+            f"{total_tokens_saida:,}".replace(",", "."),
+        )
         token3.metric("Chamadas registradas", len(etapas_gemini))
+
         if modelos:
             st.caption("Modelos registrados: " + ", ".join(modelos))
 
-    # Histórico técnico: somente campos operacionais, sem dados pessoais.
+    # --------------------------------------------------------
+    # HISTÓRICO DAS EXECUÇÕES
+    # --------------------------------------------------------
     st.divider()
     st.subheader("Histórico das execuções")
 
     historico = []
+
     for item in execucoes:
+        inicio_local = converter_timestamp_local(item.get("started_at"))
+
         historico.append({
-            "Início": item.get("started_at"),
+            "Início (UTC-3)": (
+                inicio_local.strftime("%d/%m/%Y %H:%M:%S")
+                if inicio_local else "—"
+            ),
             "Duração (ms)": item.get("total_time_ms"),
             "Status": item.get("status"),
             "Etapa com erro": item.get("error_stage"),
@@ -585,122 +665,10 @@ def exibir_painel_metricas():
     )
 
     st.caption(
-        f"Período: últimos 30 dias · Limite de consulta: 500 execuções. "
-        f"Sem identificação de usuários ou conteúdo das perguntas."
+        "Período: últimos 30 dias · Limite de consulta: 500 execuções. "
+        "Horários apresentados em UTC-3; armazenamento mantido em UTC. "
+        "Sem identificação de usuários ou conteúdo das perguntas."
     )
-
-
-# A seleção do painel encerra a renderização da área de conversa nesta
-# execução do Streamlit. Registramos a área antes de interromper a renderização
-# para identificar, no próximo rerun, quando o usuário retornar ao Assistente.
-if area_selecionada == "Painel Estatístico" and pode_acessar_painel:
-    job_em_andamento = st.session_state.get("active_rag_job_id")
-    print(
-        f"[RAG][TRACE][UI] event=panel_opened | active_job={job_em_andamento or 'none'}",
-        flush=True,
-    )
-    st.session_state["ultima_area_aplicacao"] = "Painel Estatístico"
-    exibir_painel_metricas()
-    st.stop()
-
-
-# Ao retornar do painel técnico, sincronizamos somente a conversa ativa com o
-# Supabase. Isso permite recuperar uma resposta que tenha sido gravada enquanto
-# a interface estava em outra área, sem recarregar todas as conversas e mensagens.
-if (
-    AUTH_ENABLED
-    and area_selecionada == "Assistente"
-    and pode_acessar_painel
-    and st.session_state.get("ultima_area_aplicacao") == "Painel Estatístico"
-):
-    print(
-        f"[RAG][TRACE][UI] event=assistant_reopened | active_job="
-        f"{st.session_state.get('active_rag_job_id') or 'none'}",
-        flush=True,
-    )
-    conversa_ativa_id = st.session_state.get("active_conversation")
-    conversa_ativa = st.session_state.get("conversations", {}).get(conversa_ativa_id)
-
-    if conversa_ativa_id and conversa_ativa is not None:
-        try:
-            mensagens_atualizadas = history_api.load_messages(conversa_ativa_id)
-
-            # As métricas são recuperadas do banco por execution_id. Preservamos
-            # dados locais apenas como fallback quando a telemetria não existe,
-            # sem sobrescrever métricas válidas retornadas pelo histórico.
-            mensagens_em_memoria = {
-                str(item.get("message_id")): item
-                for item in conversa_ativa.get("messages", [])
-                if item.get("message_id")
-            }
-            for mensagem in mensagens_atualizadas:
-                anterior = mensagens_em_memoria.get(str(mensagem.get("message_id") or ""), {})
-                if not mensagem.get("metrics") and anterior.get("metrics"):
-                    mensagem["metrics"] = anterior["metrics"]
-                if mensagem.get("total_time_ms") is None and anterior.get("total_time_ms") is not None:
-                    mensagem["total_time_ms"] = anterior["total_time_ms"]
-
-            # Substitui a cópia local pela versão sincronizada e enriquecida do banco.
-            conversa_ativa["messages"] = mensagens_atualizadas
-
-            # O worker pode ter concluído enquanto o usuário estava no painel.
-            # Só liberamos o identificador quando a conclusão foi confirmada.
-            # Em caso de falha, preservamos o job para que o fragmento do
-            # Assistente apresente o erro em vez de descartá-lo silenciosamente.
-            job_id_concluido = st.session_state.get("active_rag_job_id")
-            if job_id_concluido:
-                from src.background_jobs import get_job_status, forget_job
-                estado_job = get_job_status(job_id_concluido)
-                if estado_job.get("state") == "completed":
-                    print(
-                        f"[RAG][TRACE][UI] event=job_completed_while_panel_open "
-                        f"| job={job_id_concluido}",
-                        flush=True,
-                    )
-                    forget_job(job_id_concluido)
-                    st.session_state.pop(f"rag_job_last_state_{job_id_concluido}", None)
-                    st.session_state.pop("active_rag_job_id", None)
-                elif estado_job.get("state") == "failed":
-                    print(
-                        "[RAG][BACKGROUND][ERRO] Job falhou enquanto o usuário "
-                        f"estava no painel (job={job_id_concluido}): "
-                        f"{estado_job.get('error', 'erro não informado')}"
-                    )
-
-            print(
-                "[HISTORY] Conversa ativa sincronizada ao retornar do painel "
-                f"({len(mensagens_atualizadas)} mensagens)."
-            )
-
-        except Exception as erro_sincronizacao:
-            # Uma falha pontual de leitura não deve apagar o histórico já exibido
-            # nem impedir o usuário de continuar utilizando o Assistente.
-            print(
-                "[HISTORY][AVISO] Falha ao sincronizar conversa ao retornar "
-                f"do painel ({type(erro_sincronizacao).__name__}): {erro_sincronizacao}"
-            )
-            st.warning(
-                "Não foi possível atualizar o histórico neste momento. "
-                "As mensagens já carregadas continuam disponíveis."
-            )
-
-    # Evita repetir a consulta em reruns seguintes enquanto o usuário permanecer
-    # na área do Assistente. Uma nova consulta ocorrerá no próximo retorno do painel.
-    st.session_state["ultima_area_aplicacao"] = "Assistente"
-
-
-# Remove o indicador nativo de execução do Streamlit.
-# Utilizaremos nosso próprio indicador personalizado.
-st.markdown(
-    """
-    <style>
-        [data-testid="stStatusWidget"] {
-            display: none;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True
-)
 
 
 # ============================================================
