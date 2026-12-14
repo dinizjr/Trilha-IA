@@ -487,14 +487,23 @@ def exibir_painel_metricas():
     st.divider()
 
     # --------------------------------------------------------
+    # GRÁFICO DE EXECUÇÕES DIÁRIAS — PLOTLY
+    # --------------------------------------------------------
+    import plotly.express as px
+    import plotly.graph_objects as go
+
+    # --------------------------------------------------------
     # EXECUÇÕES DIÁRIAS — SÉRIE TEMPORAL
     # --------------------------------------------------------
     st.subheader("Quantidade de execuções por dia")
 
-    # Agrupa as execuções pela data local, após converter started_at para UTC-3.
+    # Data atual no horário de Brasília.
     hoje_local = datetime.now(fuso_brasilia).date()
+
+    # Primeiro dia do período de 30 dias.
     primeiro_dia = hoje_local - timedelta(days=29)
 
+    # Dicionário para acumular as execuções por dia.
     execucoes_por_dia = {}
 
     for item in execucoes:
@@ -508,8 +517,7 @@ def exibir_painel_metricas():
         if primeiro_dia <= dia <= hoje_local:
             execucoes_por_dia[dia] = execucoes_por_dia.get(dia, 0) + 1
 
-    # Garante que todos os 30 dias apareçam no gráfico, inclusive aqueles
-    # em que não houve nenhuma execução.
+    # Garante os 30 dias, inclusive aqueles sem execuções.
     dados_diarios = [
         {
             "Data": primeiro_dia + timedelta(days=indice),
@@ -520,14 +528,86 @@ def exibir_painel_metricas():
         for indice in range(30)
     ]
 
+    # DataFrame utilizado pelo Plotly.
     dataframe_diario = pd.DataFrame(dados_diarios)
 
-    st.line_chart(
+    # Nomes dos meses em português.
+    meses_pt = [
+        "Janeiro", "Fevereiro", "Março", "Abril",
+        "Maio", "Junho", "Julho", "Agosto",
+        "Setembro", "Outubro", "Novembro", "Dezembro",
+    ]
+
+    # Data completa em português para o tooltip.
+    dataframe_diario["Data_pt"] = dataframe_diario["Data"].apply(
+        lambda data: (
+            f"{data.day:02d} de "
+            f"{meses_pt[data.month - 1]} de {data.year}"
+        )
+    )
+
+    # Cria o gráfico de linhas interativo.
+    grafico_diario = px.line(
         dataframe_diario,
         x="Data",
         y="Execuções",
-        x_label="Data (UTC-3)",
-        y_label="Quantidade de execuções",
+        markers=True,
+        custom_data=["Data_pt"],
+    )
+
+    # Personaliza as informações exibidas ao passar o mouse.
+    grafico_diario.update_traces(
+        hovertemplate=(
+            "<b>%{customdata[0]}</b><br>"
+            "Execuções: %{y}"
+            "<extra></extra>"
+        ),
+        connectgaps=True,
+        line=dict(width=2),
+        marker=dict(size=6),
+    )
+
+    # Rótulos dos meses explicitamente em português.
+    primeiro_mes = dataframe_diario["Data"].min().replace(day=1)
+    ultimo_dia = dataframe_diario["Data"].max()
+
+    meses_ticks = pd.date_range(
+        start=primeiro_mes,
+        end=ultimo_dia,
+        freq="MS",
+    )
+
+    grafico_diario.update_xaxes(
+        type="date",
+        tickmode="array",
+        tickvals=meses_ticks,
+        ticktext=[
+            meses_pt[data.month - 1]
+            for data in meses_ticks
+        ],
+        tickangle=0,
+        title=None,
+    )
+
+    # Configuração geral.
+    grafico_diario.update_layout(
+        title=None,
+        xaxis_title=None,
+        yaxis_title="Quantidade de execuções",
+        hovermode="closest",
+        height=350,
+        margin=dict(l=10, r=10, t=20, b=10),
+        showlegend=False,
+    )
+
+    # Renderiza no Streamlit.
+    st.plotly_chart(
+        grafico_diario,
+        use_container_width=True,
+        config={
+            "displayModeBar": True,
+            "scrollZoom": True,
+        },
     )
 
     # --------------------------------------------------------
@@ -670,6 +750,15 @@ def exibir_painel_metricas():
         "Sem identificação de usuários ou conteúdo das perguntas."
     )
 
+# ============================================================
+# 1.4. RENDERIZAÇÃO DO PAINEL ESTATÍSTICO
+# ============================================================
+# Quando o usuário seleciona o painel, renderizamos somente
+# os indicadores administrativos e interrompemos a execução
+# do restante da interface de conversação nesta rodada.
+if area_selecionada == "Painel Estatístico":
+    exibir_painel_metricas()
+    st.stop()
 
 # ============================================================
 # 1.4. RENDERIZAÇÃO DO PAINEL ESTATÍSTICO

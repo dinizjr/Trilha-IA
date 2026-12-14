@@ -23,3 +23,6 @@ python-dotenv==1.2.4
 
 # ChromaDB é dependência direta do retriever e deve ser declarada explicitamente.
 chromadb==1.5.9
+
+# Visualização de dados
+plotly==7.2.0
