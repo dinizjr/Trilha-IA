@@ -1107,33 +1107,49 @@ with col_conversa:
         disabled=bool(st.session_state.get("active_rag_job_id")),
     )
 # ============================================================
-# FUNÇÃO: PROTEÇÃO CONTRA FORMATAÇÃO MARKDOWN
+# FUNÇÃO: LIMPEZA DE MARKDOWN PARA EXIBIÇÃO
 # ============================================================
 
-def escapar_markdown(texto):
+def limpar_markdown_exibicao(texto):
     """
-    Prepara textos de perguntas e títulos para exibição
-    em botões Streamlit, evitando interpretações Markdown.
+    Remove marcadores Markdown para apresentar perguntas
+    e títulos de forma limpa nos botões do Streamlit.
 
-    Os caracteres de formatação são neutralizados somente
-    na apresentação. O conteúdo original permanece intacto
-    no histórico e no processamento do RAG.
+    IMPORTANTE:
+    - Atua somente no texto exibido.
+    - Não altera o conteúdo original do Supabase.
+    - Não altera a pergunta enviada ao RAG.
     """
 
-    texto = str(texto)
+    texto = str(texto).strip()
 
-    # Neutraliza crases, inclusive delimitadores de código.
-    texto = texto.replace("`", "ˋ")
+    # Remove delimitadores de blocos e trechos de código.
+    texto = re.sub(r"```[\w+-]*", "", texto)
+    texto = texto.replace("`", "")
 
-    # Escapa outros caracteres especiais de Markdown.
-    caracteres_especiais = r"([\\*_~])"
-
-    return re.sub(
-        caracteres_especiais,
-        r"\\\1",
+    # Preserva o texto de links, removendo a URL.
+    texto = re.sub(
+        r"\[([^\]]+)\]\([^)]+\)",
+        r"\1",
         texto
     )
 
+    # Remove marcadores de títulos Markdown.
+    texto = re.sub(r"^\s{0,3}#{1,6}\s*", "", texto, flags=re.MULTILINE)
+
+    # Remove marcadores de negrito, itálico e tachado.
+    texto = re.sub(r"(\*\*|__|~~)(.*?)\1", r"\2", texto)
+    texto = re.sub(r"(?<!\*)\*(?!\*)(.*?)\*(?!\*)", r"\1", texto)
+    texto = re.sub(r"(?<!_)_(?!_)(.*?)_(?!_)", r"\1", texto)
+
+    # Remove marcadores de citação e listas.
+    texto = re.sub(r"^\s*>\s?", "", texto, flags=re.MULTILINE)
+    texto = re.sub(r"^\s*[-+*]\s+", "", texto, flags=re.MULTILINE)
+
+    # Normaliza espaços e quebras de linha.
+    texto = re.sub(r"\s+", " ", texto)
+
+    return texto.strip()
 
 # ============================================================
 # 7. PAINEL LATERAL: PERGUNTAS RECENTES E HISTÓRICO
@@ -1170,7 +1186,7 @@ with col_recentes:
         for i, pergunta_recente in enumerate(ultimas_perguntas):
 
             if st.button(
-                escapar_markdown(pergunta_recente),
+                limpar_markdown_exibicao(pergunta_recente),
                 key=f"pergunta_{i}",
                 use_container_width=True
             ):
@@ -1200,7 +1216,7 @@ with col_recentes:
 
         # Cria um botão para recuperar uma conversa anterior.
         if st.button(
-            escapar_markdown(conversa["title"]),
+            limpar_markdown_exibicao(conversa["title"]),
             key=f"historico_{conversa_id}",
             use_container_width=True
         ):
