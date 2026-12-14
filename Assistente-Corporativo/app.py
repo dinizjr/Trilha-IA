@@ -1145,13 +1145,15 @@ def limpar_markdown_exibicao(texto):
     # Normaliza espaços e quebras de linha.
     texto = re.sub(r"\s+", " ", texto)
 
-    # Remove dois-pontos residuais no início do texto.
-    texto = re.sub(r"^\s*[:：]\s*", "", texto)
+    # Remove caracteres residuais no início da pergunta.
+    # Exemplos: (: "pergunta, ("pergunta, : pergunta
+    texto = re.sub(r'^[\s\(\[\{,:;]+', '', texto)
 
     # Remove aspas residuais nas extremidades.
     texto = texto.strip().strip("\"'“”‘’").strip()
 
-    return texto
+    # Remove eventuais fechamentos residuais no final.
+    texto = texto.rstrip(")]}")
 
     return texto.strip()
 
@@ -1509,7 +1511,7 @@ if job_id_ativo:
         if estado_job.get("state") == "running":
             # Restaura o indicador visual personalizado (avião) durante todo o
             # processamento. O worker continua independente deste rerun.
-            print(f"[RAG][TRACE][UI] event=loading_indicator_rendered | job={job_id}", flush=True)
+            #print(f"[RAG][TRACE][UI] event=loading_indicator_rendered | job={job_id}", flush=True)
             mostrar_processamento()
             st.caption(
                 "O processamento continua em segundo plano. "
