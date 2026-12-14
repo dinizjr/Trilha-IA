@@ -594,7 +594,7 @@ def exibir_painel_metricas():
         title=None,
         xaxis_title=None,
         yaxis_title="Quantidade de execuções",
-        hovermode="closest",
+        hovermode="x unified",
         height=350,
         margin=dict(l=10, r=10, t=20, b=10),
         showlegend=False,
@@ -749,16 +749,6 @@ def exibir_painel_metricas():
         "Horários apresentados em UTC-3; armazenamento mantido em UTC. "
         "Sem identificação de usuários ou conteúdo das perguntas."
     )
-
-# ============================================================
-# 1.4. RENDERIZAÇÃO DO PAINEL ESTATÍSTICO
-# ============================================================
-# Quando o usuário seleciona o painel, renderizamos somente
-# os indicadores administrativos e interrompemos a execução
-# do restante da interface de conversação nesta rodada.
-if area_selecionada == "Painel Estatístico":
-    exibir_painel_metricas()
-    st.stop()
 
 # ============================================================
 # 1.4. RENDERIZAÇÃO DO PAINEL ESTATÍSTICO
