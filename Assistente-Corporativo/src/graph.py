@@ -163,6 +163,14 @@ def _retrieve_with_multi_query(query: str, top_k: int = 10) -> dict:
                 "metadata": metadata,
                 "retriever_distance": float(distance),
                 "matched_query_index": query_index,
+                # Guarda o texto exato que encontrou o documento. Isso permite
+                # diagnosticar se a recuperação veio da pergunta original ou
+                # de uma das reformulações produzidas pelo MultiQuery.
+                "matched_query": current_query,
+                # Guarda o texto exato que encontrou o documento. Isso permite
+                # diagnosticar se a recuperação veio da pergunta original ou
+                # de uma das reformulações produzidas pelo MultiQuery.
+                "matched_query": current_query,
             }
 
             # Mantém somente a ocorrência com menor distância. A posição da
@@ -196,6 +204,8 @@ def _retrieve_with_multi_query(query: str, top_k: int = 10) -> dict:
                 "source": item["metadata"].get("source", "Fonte não identificada"),
                 "distance": item["retriever_distance"],
                 "matched_query_index": item["matched_query_index"],
+                "matched_query": item["matched_query"],
+                "matched_query": item["matched_query"],
             }
             for index, item in enumerate(retrieved, start=1)
         ],
@@ -294,6 +304,8 @@ def rerank_node(state: GraphState):
             "document": item["document"],
             "metadata": original["metadata"],
             "retriever_distance": original["retriever_distance"],
+            "matched_query_index": original["matched_query_index"],
+            "matched_query": original["matched_query"],
             "rerank_score": item["score"],
         })
 
@@ -301,7 +313,9 @@ def rerank_node(state: GraphState):
     for item in final_documents:
         print(
             f"Documento: {item['metadata'].get('source', 'Fonte não identificada')}\n"
-            f"Score: {item['rerank_score']:.4f}\n" + "-" * 50,
+            f"Distância Retriever: {item['retriever_distance']:.6f}\n"
+            f"Consulta que recuperou: {item['matched_query']}\n"
+            f"Score Reranker: {item['rerank_score']:.4f}\n" + "-" * 50,
             flush=True,
         )
 
@@ -324,6 +338,13 @@ def rerank_node(state: GraphState):
                 "position": index,
                 "source": item["metadata"].get("source", "Fonte não identificada"),
                 "score": item["rerank_score"],
+                "distance": item["retriever_distance"],
+                "matched_query_index": item["matched_query_index"],
+                "matched_query": item["matched_query"],
+                "distance": item["retriever_distance"],
+                "matched_query_index": item["matched_query_index"],
+                "matched_query": item["matched_query"],
+                "matched_query": item["matched_query"],
             }
             for index, item in enumerate(final_documents, start=1)
         ],

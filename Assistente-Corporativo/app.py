@@ -946,6 +946,8 @@ with col_conversa:
                                     {
                                         "Posição": item.get("position"),
                                         "Documento": item.get("source"),
+                                        "Consulta que recuperou": item.get("matched_query"),
+                                        "Índice da consulta": item.get("matched_query_index"),
                                         "Distância": (
                                             round(float(item["distance"]), 6)
                                             if item.get("distance") is not None else None
@@ -974,7 +976,13 @@ with col_conversa:
                                     {
                                         "Posição": item.get("position"),
                                         "Documento": item.get("source"),
-                                        "Score": (
+                                        "Consulta que recuperou": item.get("matched_query"),
+                                        "Índice da consulta": item.get("matched_query_index"),
+                                        "Distância Retriever": (
+                                            round(float(item["distance"]), 6)
+                                            if item.get("distance") is not None else None
+                                        ),
+                                        "Score Reranker": (
                                             round(float(item["score"]), 6)
                                             if item.get("score") is not None else None
                                         ),

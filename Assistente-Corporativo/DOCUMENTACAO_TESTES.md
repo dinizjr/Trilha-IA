@@ -6,28 +6,101 @@
 
 ## Navegação pela documentação
 
-Este documento reúne os experimentos do RAG, os diagnósticos, as
-comparações e as validações da interface e da infraestrutura. Os links
-abaixo permitem acessar diretamente cada bloco.
+Índice hierárquico dos capítulos e subseções, com acesso direto aos registros de testes e validações.
 
-| Seção | Conteúdo |
-|---|---|
-| [1. Objetivo e escopo](#1-objetivo-e-escopo) | O que foi avaliado e limites dos resultados. |
-| [2. Ambiente e componentes](#2-ambiente-e-componentes-avaliados) | Modelos, banco vetorial e configurações. |
-| [3. Organização dos scripts](#3-organização-dos-scripts) | Inventário dos testes automatizados e experimentais. |
-| [4. Testes iniciais](#4-testes-iniciais) | Recuperação semântica e reranking. |
-| [5. Diagnóstico do Retriever](#5-diagnóstico-do-retriever-e-dos-documentos) | Formulações e comportamento da base documental. |
-| [6. Multi-Query e Reranker](#6-experimentos-com-multi-query-e-reranker) | Experimentos anteriores com consultas alternativas. |
-| [7. Variações de formulação](#7-variações-de-formulação-do-reranker) | Efeito da redação das perguntas. |
-| [8. Comparação de embeddings](#8-comparação-de-modelos-de-embeddings----teste-09) | Métricas e decisão do modelo de embeddings. |
-| [9. Avaliação do Generator](#9-avaliação-do-generator----teste-10) | Qualidade das respostas, tokens e latência. |
-| [10. Conclusões gerais](#10-conclusões-gerais) | Resultados consolidados. |
-| [11. Próximas atividades](#11-próximas-atividades) | Experimentos e tarefas ainda pendentes. |
-| [12. Interface Streamlit](#12-integração-da-interface-streamlit----implementação-e-validação-inicial) | Integração e validação funcional da interface. |
-| [13. Arquitetura de usuários](#13-registro-da-etapa-9----arquitetura-de-usuários-e-hospedagem) | Requisitos de identidade e hospedagem. |
-| [14. Métricas do RAG](#14-implementação-da-persistência-de-métricas-do-rag) | Instrumentação e gravação da telemetria. |
-| [15. Validação estrutural do Supabase](#15-validação-estrutural-do-banco-supabase) | Funções, políticas RLS e privilégios. |
-| [16. Testes de autenticação](#16-validação-funcional-da-autenticação-e-da-sessão) | Login, logout, expiração e limites ainda não cobertos. |
+- [1. Objetivo e escopo](#1-objetivo-e-escopo)
+- [2. Ambiente e componentes avaliados](#2-ambiente-e-componentes-avaliados)
+- [3. Organização dos scripts](#3-organização-dos-scripts)
+- [4. Testes iniciais](#4-testes-iniciais)
+  - [4.1. Teste 01 --- Retriever](#41-teste-01-retriever)
+  - [4.2. Teste 02 --- Reranker](#42-teste-02-reranker)
+  - [4.3. Teste 03 --- Avaliação semântica com múltiplos documentos](#43-teste-03-avaliação-semântica-com-múltiplos-documentos)
+    - [4.3.1. Matriz de relevância](#431-matriz-de-relevância)
+    - [4.3.2. Resultados do Retriever --- Top 10](#432-resultados-do-retriever-top-10)
+    - [4.3.3. Resultados do Reranker --- Top 3 e Top 5](#433-resultados-do-reranker-top-3-e-top-5)
+- [5. Diagnóstico do Retriever e dos documentos](#5-diagnóstico-do-retriever-e-dos-documentos)
+  - [5.1. Teste 04 --- Formulações abrangentes e específicas](#51-teste-04-formulações-abrangentes-e-específicas)
+  - [5.2. Revisão de `embeddings.py` e `ingest.py`](#52-revisão-de-embeddingspy-e-ingestpy)
+- [6. Experimentos com Multi-Query e Reranker](#6-experimentos-com-multi-query-e-reranker)
+  - [6.1. Teste 05 --- Multi-Query Retrieval](#61-teste-05-multi-query-retrieval)
+  - [6.2. Teste 06 --- Multi-Query com Reranker](#62-teste-06-multi-query-com-reranker)
+  - [6.3. Observação sobre subconsultas](#63-observação-sobre-subconsultas)
+- [7. Variações de formulação do Reranker](#7-variações-de-formulação-do-reranker)
+  - [7.1. Teste 07 --- Variações para comprovação de despesas](#71-teste-07-variações-para-comprovação-de-despesas)
+  - [7.2. Análise do conteúdo documental](#72-análise-do-conteúdo-documental)
+  - [7.3. Teste 08 --- Comprovação](#73-teste-08-comprovação)
+- [8. Comparação de modelos de embeddings --- Teste 09](#8-comparação-de-modelos-de-embeddings-teste-09)
+  - [8.1. Objetivo](#81-objetivo)
+  - [8.2. Dependência do BGE-M3 e solução do problema de importação](#82-dependência-do-bge-m3-e-solução-do-problema-de-importação)
+  - [8.3. Resultados do teste 09](#83-resultados-do-teste-09)
+- [9. Avaliação do Generator --- Teste 10](#9-avaliação-do-generator-teste-10)
+  - [9.1. Objetivo e metodologia](#91-objetivo-e-metodologia)
+  - [9.2. Comparação de consumo de tokens](#92-comparação-de-consumo-de-tokens)
+  - [9.3. Comparação de tempo](#93-comparação-de-tempo)
+  - [9.4. Avaliação qualitativa das respostas](#94-avaliação-qualitativa-das-respostas)
+  - [9.5. Reexecução seletiva --- Top 5 nos casos 4, 5, 6 e 9](#95-reexecução-seletiva-top-5-nos-casos-4-5-6-e-9)
+  - [9.6. Teste adicional de formulação --- uso do termo "transporte"](#96-teste-adicional-de-formulação-uso-do-termo-transporte)
+  - [9.7. Decisão para a configuração V1](#97-decisão-para-a-configuração-v1)
+  - [9.8. Limitações da comparação](#98-limitações-da-comparação)
+- [10. Conclusões gerais](#10-conclusões-gerais)
+- [11. Integração da interface Streamlit --- implementação e validação inicial](#11-integração-da-interface-streamlit-implementação-e-validação-inicial)
+  - [11.1. Componentes da interface](#111-componentes-da-interface)
+  - [11.2. Formatação dos textos nas laterais](#112-formatação-dos-textos-nas-laterais)
+  - [11.3. Indicador personalizado de processamento](#113-indicador-personalizado-de-processamento)
+  - [11.4. Integração da pergunta com o RAG](#114-integração-da-pergunta-com-o-rag)
+  - [11.5. Diagnóstico pendente: demora na abertura inicial](#115-diagnóstico-pendente-demora-na-abertura-inicial)
+  - [11.6. Limites da validação atual](#116-limites-da-validação-atual)
+- [12. Registro da Etapa 9 --- arquitetura de usuários e hospedagem](#12-registro-da-etapa-9-arquitetura-de-usuários-e-hospedagem)
+  - [12.1. Escopo](#121-escopo)
+  - [12.2. Arquitetura proposta (ainda não implementada)](#122-arquitetura-proposta-ainda-não-implementada)
+  - [12.3. Configuração vigente do RAG](#123-configuração-vigente-do-rag)
+  - [12.4. Plano de validação de segurança](#124-plano-de-validação-de-segurança)
+- [13. Implementação da persistência de métricas do RAG](#13-implementação-da-persistência-de-métricas-do-rag)
+  - [13.1. Cliente Supabase](#131-cliente-supabase)
+  - [13.2. Estrutura e funções de métricas](#132-estrutura-e-funções-de-métricas)
+  - [13.3. Integração com Streamlit e LangGraph](#133-integração-com-streamlit-e-langgraph)
+  - [13.4. Estado funcional e pendências](#134-estado-funcional-e-pendências)
+  - [13.5. Funcionalidades da interface mantidas](#135-funcionalidades-da-interface-mantidas)
+- [14. Validação estrutural do banco Supabase](#14-validação-estrutural-do-banco-supabase)
+  - [14.1. Funções auxiliares](#141-funções-auxiliares)
+  - [14.2. Políticas RLS](#142-políticas-rls)
+  - [14.3. RLS e privilégios das tabelas](#143-rls-e-privilégios-das-tabelas)
+  - [14.4. Atributos dos papéis PostgreSQL](#144-atributos-dos-papéis-postgresql)
+  - [14.5. Primeiro usuário administrador](#145-primeiro-usuário-administrador)
+  - [14.6. Resultado da validação estrutural](#146-resultado-da-validação-estrutural)
+- [15. Validação funcional da autenticação e da sessão](#15-validação-funcional-da-autenticação-e-da-sessão)
+  - [15.1. Cenários executados](#151-cenários-executados)
+  - [15.2. Regra de duração da sessão](#152-regra-de-duração-da-sessão)
+  - [15.3. Preservação das funcionalidades existentes](#153-preservação-das-funcionalidades-existentes)
+  - [15.4. Escopo ainda não validado](#154-escopo-ainda-não-validado)
+  - [15.5. Conclusão da validação inicial](#155-conclusão-da-validação-inicial)
+- [16. Padronização da documentação do código e definição do piloto](#16-padronização-da-documentação-do-código-e-definição-do-piloto)
+- [17. Diagnóstico e correção da recuperação das métricas no histórico](#17-diagnóstico-e-correção-da-recuperação-das-métricas-no-histórico)
+  - [17.1. Problema identificado](#171-problema-identificado)
+  - [17.2. Causas identificadas](#172-causas-identificadas)
+  - [17.3. Alteração estrutural no PostgreSQL](#173-alteração-estrutural-no-postgresql)
+  - [17.4. Correções nos módulos Python](#174-correções-nos-módulos-python)
+  - [17.5. Verificação sintática](#175-verificação-sintática)
+  - [17.6. Validação funcional pela interface](#176-validação-funcional-pela-interface)
+  - [17.7. Mensagens anteriores à implementação](#177-mensagens-anteriores-à-implementação)
+  - [17.8. Decisões técnicas](#178-decisões-técnicas)
+  - [17.9. Regras de acesso e próximos testes](#179-regras-de-acesso-e-próximos-testes)
+- [18. Consolidação da implantação e operação da V1](#18-consolidação-da-implantação-e-operação-da-v1)
+  - [18.1. Reorganização do Painel Estatístico e apresentação de horários](#181-reorganização-do-painel-estatístico-e-apresentação-de-horários)
+    - [18.1.1. Checklist de validação do painel](#1811-checklist-de-validação-do-painel)
+  - [18.2. Estabilização operacional após reinicialização do Streamlit Cloud](#182-estabilização-operacional-após-reinicialização-do-streamlit-cloud)
+  - [18.3. Instrumentação diagnóstica preparada para `background_jobs.py`](#183-instrumentação-diagnóstica-preparada-para-backgroundjobspy)
+  - [18.4. Encerramento da implantação da V1](#184-encerramento-da-implantação-da-v1)
+  - [18.5. Roadmap de evolução](#185-roadmap-de-evolução)
+  - [18.6. Critério de registro dos resultados](#186-critério-de-registro-dos-resultados)
+- [19. Integração MultiQuery no fluxo completo e observabilidade](#19-integração-multiquery-no-fluxo-completo-e-observabilidade)
+  - [19.1. Metodologia dos testes integrados](#191-metodologia-dos-testes-integrados)
+  - [19.2. Quantidade de documentos e roteamento](#192-quantidade-de-documentos-e-roteamento)
+  - [19.3. Latências observadas](#193-latências-observadas)
+  - [19.4. Instrumentação da consulta de origem](#194-instrumentação-da-consulta-de-origem)
+  - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistência-da-métrica-multiquery)
+  - [19.6. Limitações e interpretação dos resultados](#196-limitações-e-interpretação-dos-resultados)
+  - [19.7. Decisão técnica](#197-decisão-técnica)
 
 ## 1. Objetivo e escopo
 
@@ -190,7 +263,7 @@ seleção.
 Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta,
 foi definida uma lista de documentos essenciais e complementares.
 
-#### Matriz de relevância
+#### 4.3.1. Matriz de relevância
 
   -----------------------------------------------------------------------
   Pergunta                Documentos essenciais   Documentos
@@ -219,7 +292,7 @@ foi definida uma lista de documentos essenciais e complementares.
   associações**                                   
   -----------------------------------------------------------------------
 
-#### Resultados do Retriever --- Top 10
+#### 4.3.2. Resultados do Retriever --- Top 10
 
   Categoria                       Encontrados   Esperados   Recall global
   ----------------------------- ------------- ----------- ---------------
@@ -234,7 +307,7 @@ somente três dos seis documentos essenciais entre os dez primeiros.
 `004_passagens_aereas.txt`, `005_hospedagem.txt` e
 `009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
 
-#### Resultados do Reranker --- Top 3 e Top 5
+#### 4.3.3. Resultados do Reranker --- Top 3 e Top 5
 
 **Recall global**
 
@@ -952,47 +1025,7 @@ resultados permitem registrar as seguintes observações:
     Retriever, ainda não é possível atribuir a falha ao Retriever ou ao
     Reranker.
 
-## 11. Próximas atividades
-
--   [x] Executar `tests/test_09_embedding_comparison.py` e registrar
-    métricas dos três modelos.
--   [x] Comparar E5-small, E5-base e BGE-M3 no conjunto inicial.
--   [x] Avaliar qualitativamente correção, cobertura e fidelidade das
-    respostas geradas pelo Gemini no Teste 10.
--   [x] Registrar a comparação Top 3 x Top 5 de consumo de tokens,
-    tempos e qualidade das respostas.
--   [x] Reexecutar seletivamente os casos 4, 5, 6 e 9 com Top 5.
--   [x] Definir Retriever Top 10 + Reranker Top 5 como configuração-alvo
-    para a V1.
--   [x] Executar o teste adicional do caso 6 usando "transporte" em vez
-    de "transporte terrestre"; o documento 007 permaneceu fora do Top 5.
--   [ ] Inspecionar os dez candidatos iniciais do Retriever e a
-    ordenação completa do Reranker no caso 6.
--   [ ] Conferir e padronizar a configuração Top 5 na chamada utilizada
-    pelo LangGraph.
--   [x] Implementar a interface Streamlit e integrá-la ao fluxo
-    LangGraph.
--   [x] Criar o indicador visual personalizado de processamento com
-    avião girando no próprio eixo.
--   [x] Centralizar as instruções de geração do Gemini em
-    `src/prompts.py`.
--   [ ] Realizar testes funcionais representativos pela interface e
-    atualizar a documentação conforme os resultados.
--   [ ] Investigar a demora na inicialização da aplicação, medindo
-    separadamente o carregamento dos modelos e dos componentes do RAG.
--   [ ] Avaliar cache de recursos e inicialização sob demanda após
-    identificar os gargalos, preservando o comportamento funcional.
--   [ ] Conferir as dependências da interface, incluindo a declaração do
-    Streamlit em `requirements.txt`.
--   [ ] Preparar a apresentação do projeto e treinar respostas sobre
-    arquitetura, decisões, métricas e limitações.
-
-**Nota de manutenção:** os resultados devem ser registrados somente após
-a execução e conferência dos respectivos scripts. Experimentos
-exploratórios, hipóteses e resultados corrigidos devem permanecer
-identificados como tais para preservar a rastreabilidade da avaliação.
-
-## 12. Integração da interface Streamlit --- implementação e validação inicial
+## 11. Integração da interface Streamlit --- implementação e validação inicial
 
 Após a conclusão da avaliação experimental da Etapa 7, foi implementada
 a interface web em `app.py`. Esta seção registra a integração funcional
@@ -1000,7 +1033,7 @@ observada no código entregue e as validações visuais realizadas durante
 o desenvolvimento. Ela não substitui uma bateria formal de testes
 automatizados da interface.
 
-### 12.1. Componentes da interface
+### 11.1. Componentes da interface
 
 A página utiliza Streamlit em layout amplo e apresenta:
 
@@ -1021,7 +1054,7 @@ Portanto, o histórico descrito nesta implementação corresponde à sessão
 ativa da aplicação; persistência entre sessões ou usuários não está
 demonstrada no código analisado.
 
-### 12.2. Formatação dos textos nas laterais
+### 11.2. Formatação dos textos nas laterais
 
 Foi adicionada a função `escapar_markdown()` para escapar caracteres
 especiais de Markdown nos rótulos dos botões de perguntas recentes e
@@ -1035,7 +1068,7 @@ central, as mensagens continuam sendo apresentadas por
 especiais no conteúdo integral das mensagens deve ser validado
 separadamente caso se deseje exibição literal também nessa área.
 
-### 12.3. Indicador personalizado de processamento
+### 11.3. Indicador personalizado de processamento
 
 O indicador nativo de execução do Streamlit é ocultado por uma regra CSS
 direcionada a `[data-testid="stStatusWidget"]`. Em seu lugar,
@@ -1058,7 +1091,7 @@ evitando esse problema. A validação visual mais recente confirmou o
 avião parado na posição lateral, girando sobre o próprio eixo, sem
 atravessar a tela.
 
-### 12.4. Integração da pergunta com o RAG
+### 11.4. Integração da pergunta com o RAG
 
 Quando existe uma pergunta digitada ou selecionada no painel lateral, a
 interface:
@@ -1074,7 +1107,7 @@ interface:
 A execução do RAG permanece no LangGraph. A interface não substitui o
 Retriever, o Reranker ou o Generator.
 
-### 12.5. Diagnóstico pendente: demora na abertura inicial
+### 11.5. Diagnóstico pendente: demora na abertura inicial
 
 Foi relatada uma demora perceptível, estimada pelo usuário em
 aproximadamente 10 a 15 segundos, entre iniciar a aplicação e visualizar
@@ -1105,7 +1138,7 @@ importação, carregamento dos modelos, conexão com o ChromaDB e primeira
 consulta. Somente depois dessa medição serão avaliadas alternativas como
 `st.cache_resource` e inicialização sob demanda.
 
-### 12.6. Limites da validação atual
+### 11.6. Limites da validação atual
 
 -   A implementação visual do indicador de processamento foi validada
     manualmente no navegador.
@@ -1120,9 +1153,9 @@ consulta. Somente depois dessa medição serão avaliadas alternativas como
     no ambiente de implantação.
 -   A dependência `streamlit` está declarada em `requirements.txt`.
 
-## 13. Registro da Etapa 9 --- arquitetura de usuários e hospedagem
+## 12. Registro da Etapa 9 --- arquitetura de usuários e hospedagem
 
-### 13.1. Escopo
+### 12.1. Escopo
 
 Foram definidos dois requisitos para a evolução do Assistente
 Corporativo:
@@ -1137,7 +1170,7 @@ A aplicação pública não significa acesso anônimo às conversas ou aos
 recursos do RAG. O visitante deverá autenticar-se antes de acessar o
 chat.
 
-### 13.2. Arquitetura proposta (ainda não implementada)
+### 12.2. Arquitetura proposta (ainda não implementada)
 
 A proposta inicial considera Streamlit para a interface e hospedagem,
 Supabase Auth para autenticação e PostgreSQL para perfis, conversas,
@@ -1157,7 +1190,7 @@ integração concluída. A persistência do ChromaDB no ambiente de produção
 também permanece como decisão técnica em aberto; o armazenamento local
 da aplicação hospedada não será presumido como persistente.
 
-### 13.3. Configuração vigente do RAG
+### 12.3. Configuração vigente do RAG
 
 A aplicação utiliza as seguintes configurações:
 
@@ -1170,7 +1203,7 @@ O threshold permanece experimental e deve ser avaliado em conjunto com
 os resultados dos testes semânticos. Essas configurações são mantidas
 como referência para a execução dos testes do RAG.
 
-### 13.4. Plano de validação de segurança
+### 12.4. Plano de validação de segurança
 
 Os testes abaixo ainda não foram executados. Deverão ser realizados após
 a implementação:
@@ -1194,9 +1227,9 @@ fluxo Streamlit/LangGraph. Ainda não há evidência de login, sessão
 autenticada, painel administrativo, histórico multiusuário ou
 implantação pública implementados ou testados.
 
-## 14. Implementação da persistência de métricas do RAG
+## 13. Implementação da persistência de métricas do RAG
 
-### 14.1. Cliente Supabase
+### 13.1. Cliente Supabase
 
 O módulo `src/database.py` centraliza a conexão com o Supabase:
 
@@ -1212,7 +1245,7 @@ A chave `service_role` ignora RLS e é utilizada somente nas operações
 internas do backend. Ela não representa a autenticação de um usuário da
 aplicação e não deve ser exposta ao navegador.
 
-### 14.2. Estrutura e funções de métricas
+### 13.2. Estrutura e funções de métricas
 
 O módulo `src/metrics.py` implementa:
 
@@ -1236,7 +1269,7 @@ conteúdo dos chunks. A identificação do usuário fica separada na tabela
 `rag_execution_owners`, permitindo restringir esse dado sem impedir o
 acesso do perfil `support` às métricas técnicas.
 
-### 14.3. Integração com Streamlit e LangGraph
+### 13.3. Integração com Streamlit e LangGraph
 
 O fluxo de execução das métricas ficou organizado da seguinte forma:
 
@@ -1255,7 +1288,7 @@ carregamento dos modelos, quando realizados na primeira pergunta. A
 duração da etapa Gemini mede especificamente o intervalo da chamada à
 API.
 
-### 14.4. Estado funcional e pendências
+### 13.4. Estado funcional e pendências
 
 **Implementado no fluxo:**
 
@@ -1280,7 +1313,7 @@ API.
 -   Confirmar que perguntas, respostas e chunks não sejam gravados nas
     tabelas técnicas.
 
-### 14.5. Funcionalidades da interface mantidas
+### 13.5. Funcionalidades da interface mantidas
 
 A implementação da telemetria mantém as funcionalidades existentes da
 interface:
@@ -1298,9 +1331,9 @@ interface:
 A persistência do histórico ainda é mantida em `st.session_state`; a
 integração com `conversations` e `messages` permanece pendente.
 
-## 15. Validação estrutural do banco Supabase
+## 14. Validação estrutural do banco Supabase
 
-### 15.1. Funções auxiliares
+### 14.1. Funções auxiliares
 
 As funções auxiliares configuradas no banco são:
 
@@ -1323,7 +1356,7 @@ resultados:
 A configuração estrutural das funções está concluída. Os testes
 funcionais com sessões autenticadas permanecem pendentes.
 
-### 15.2. Políticas RLS
+### 14.2. Políticas RLS
 
 O banco possui 12 políticas distribuídas entre as sete tabelas:
 
@@ -1373,7 +1406,7 @@ A inspeção confirma a definição das políticas no catálogo. Ainda é
 necessário testar o comportamento com tokens/sessões reais de cada
 papel.
 
-### 15.3. RLS e privilégios das tabelas
+### 14.3. RLS e privilégios das tabelas
 
 As sete tabelas estão com `relrowsecurity = true`:
 
@@ -1401,7 +1434,7 @@ Privilégios observados:
 
 Todas as sete tabelas apresentaram `postgres` como proprietário.
 
-### 15.4. Atributos dos papéis PostgreSQL
+### 14.4. Atributos dos papéis PostgreSQL
 
   Papel               `rolsuper`   `rolbypassrls` Resultado observado
   ----------------- ------------ ---------------- -----------------------------------
@@ -1413,7 +1446,7 @@ Todas as sete tabelas apresentaram `postgres` como proprietário.
 O atributo `BYPASSRLS` de `service_role` é esperado no Supabase. Por
 isso, qualquer operação com essa chave deve ocorrer somente no backend.
 
-### 15.5. Primeiro usuário administrador
+### 14.5. Primeiro usuário administrador
 
 Foi confirmado por consulta com `auth.users` e `public.profiles` que
 existe um usuário Auth vinculado a um perfil. O trigger de criação
@@ -1425,7 +1458,7 @@ mantendo `status = 'active'`. A consulta posterior confirmou o
 resultado. Não foram incluídos e-mail ou UUID neste registro de
 documentação.
 
-### 15.6. Resultado da validação estrutural
+### 14.6. Resultado da validação estrutural
 
 A validação estrutural do banco confirmou a configuração de funções,
 políticas, RLS, privilégios e papéis no PostgreSQL.
@@ -1436,7 +1469,7 @@ entre usuários, permissões de `admin`, `support` e `collaborator`,
 bloqueio de contas e comportamento de sessão.
 
 
-## 16. Validação funcional da autenticação e da sessão
+## 15. Validação funcional da autenticação e da sessão
 
 A autenticação foi integrada ao `app.py` por meio do módulo
 `src/auth.py`. Esta seção registra os testes manuais realizados pela
@@ -1444,7 +1477,7 @@ interface após a integração. Os resultados abaixo se referem à conta
 administrativa inicial utilizada na validação e não substituem os testes
 de autorização com contas distintas.
 
-### 16.1. Cenários executados
+### 15.1. Cenários executados
 
 | Cenário | Resultado observado |
 |---|---|
@@ -1460,7 +1493,7 @@ de autorização com contas distintas.
 | Permanecer na aplicação até o limite de dez minutos | A sessão expirou e a aplicação retornou à tela de login. |
 | Entrar novamente após a expiração | Foi possível autenticar novamente. |
 
-### 16.2. Regra de duração da sessão
+### 15.2. Regra de duração da sessão
 
 A sessão possui duração máxima de dez minutos, contados a partir do
 login. O limite não é renovado pela atividade do usuário. A interface
@@ -1477,7 +1510,7 @@ realizado, nesta etapa, um teste automatizado que simule diferentes
 tempos, falhas de rede durante o logout ou tentativas concorrentes de
 utilização de uma sessão expirada.
 
-### 16.3. Preservação das funcionalidades existentes
+### 15.3. Preservação das funcionalidades existentes
 
 Durante os testes de autenticação, também verifiquei o comportamento
 das funcionalidades já existentes na interface. Permaneceram operacionais
@@ -1496,7 +1529,7 @@ criação e alternância de conversas comprova o funcionamento dentro da
 sessão ativa, mas não comprova persistência após logout, reinicialização
 ou entrada em outro dispositivo.
 
-### 16.4. Escopo ainda não validado
+### 15.4. Escopo ainda não validado
 
 Os testes realizados não devem ser interpretados como aprovação completa
 da segurança multiusuário. Permanecem pendentes:
@@ -1512,7 +1545,7 @@ da segurança multiusuário. Permanecem pendentes:
 - testes de falhas de rede e de indisponibilidade do Supabase;
 - persistência e recuperação de conversas e mensagens no PostgreSQL.
 
-### 16.5. Conclusão da validação inicial
+### 15.5. Conclusão da validação inicial
 
 A integração básica de login, logout e expiração de sessão foi
 confirmada manualmente com a conta administrativa utilizada. A interface
@@ -1525,7 +1558,7 @@ papéis e no isolamento de dados. Em seguida, o histórico mantido em
 
 
 
-## 17. Padronização da documentação do código e definição do piloto
+## 16. Padronização da documentação do código e definição do piloto
 
 Foi estabelecido um padrão de comentários didáticos para apoiar a manutenção
 e o aprendizado sobre a arquitetura. Comentários preexistentes devem ser
@@ -1560,9 +1593,9 @@ explicitamente no servidor antes de cada consulta ou operação protegida.
 Esta atualização registra o estado observado e as decisões vigentes; não
 representa aprovação integral dos testes de segurança multiusuário.
 
-## 18. Diagnóstico e correção da recuperação das métricas no histórico
+## 17. Diagnóstico e correção da recuperação das métricas no histórico
 
-### 18.1. Problema identificado
+### 17.1. Problema identificado
 
 Durante a validação funcional da persistência de métricas, identifiquei uma
 inconsistência entre a gravação dos dados no PostgreSQL e sua apresentação na
@@ -1576,7 +1609,7 @@ que a persistência das etapas havia sido acionada com três registros. A
 investigação passou então a considerar a associação entre mensagens,
 execuções e recuperação dos dados.
 
-### 18.2. Causas identificadas
+### 17.2. Causas identificadas
 
 A análise dos módulos envolvidos apontou três problemas:
 
@@ -1594,7 +1627,7 @@ Os três pontos precisavam ser tratados em conjunto. Corrigir somente a
 gravação no banco não resolveria a recuperação do histórico nem a preservação
 dos dados na interface.
 
-### 18.3. Alteração estrutural no PostgreSQL
+### 17.3. Alteração estrutural no PostgreSQL
 
 Para permitir a associação direta entre uma mensagem e sua execução RAG,
 adicionei a coluna `execution_id` à tabela `public.messages` e criei um índice
@@ -1613,7 +1646,7 @@ A alteração foi executada no Supabase. O índice parcial otimiza a busca por
 mensagens que possuem identificador de execução, sem exigir que todas as
 mensagens tenham esse campo preenchido.
 
-### 18.4. Correções nos módulos Python
+### 17.4. Correções nos módulos Python
 
 A correção foi distribuída entre três módulos:
 
@@ -1646,7 +1679,7 @@ A correção foi distribuída entre três módulos:
 - Os dados mantidos em sessão passaram a funcionar como alternativa quando
   o histórico não fornece informações de execução.
 
-### 18.5. Verificação sintática
+### 17.5. Verificação sintática
 
 Após as alterações, os três módulos foram submetidos à compilação sintática
 utilizando `py_compile`.
@@ -1661,7 +1694,7 @@ A compilação confirmou que os arquivos não apresentavam erros sintáticos.
 Ela não comprova, isoladamente, a execução de todas as consultas ou a
 integração completa com o banco.
 
-### 18.6. Validação funcional pela interface
+### 17.6. Validação funcional pela interface
 
 Após a substituição dos arquivos corrigidos, foram realizados testes manuais
 para verificar o comportamento da aplicação. Os cenários observados
@@ -1674,7 +1707,7 @@ O comportamento observado passou a corresponder ao esperado nos cenários
 exercitados. A validação foi funcional e manual; não representa uma bateria
 automatizada de integração ou um teste completo de concorrência.
 
-### 18.7. Mensagens anteriores à implementação
+### 17.7. Mensagens anteriores à implementação
 
 Algumas respostas antigas permaneceram sem métricas. Esse comportamento é
 esperado para mensagens gravadas antes da inclusão de `execution_id` na
@@ -1687,7 +1720,7 @@ antigos. Qualquer associação retroativa deverá considerar os vínculos
 existentes em `rag_execution_owners`, a conversa correspondente e os horários
 de execução, evitando relacionamentos incorretos.
 
-### 18.8. Decisões técnicas
+### 17.8. Decisões técnicas
 
 Foram mantidas as seguintes decisões:
 
@@ -1703,7 +1736,7 @@ Foram mantidas as seguintes decisões:
 6. A telemetria não deve impedir a geração da resposta caso ocorra uma
    falha isolada de persistência.
 
-### 18.9. Regras de acesso e próximos testes
+### 17.9. Regras de acesso e próximos testes
 
 O histórico normal deve ser restrito ao usuário autenticado para todos os
 papéis. `admin`, `support` e `collaborator` consultam somente as próprias
@@ -1730,9 +1763,9 @@ Próximas verificações:
   se houver vínculo seguro.
 
 
-## 19. Consolidação da implantação e operação da V1
+## 18. Consolidação da implantação e operação da V1
 
-### 19.8. Reorganização do Painel Estatístico e apresentação de horários
+### 18.1. Reorganização do Painel Estatístico e apresentação de horários
 
 Reorganizamos a apresentação dos indicadores agregados do RAG para
 concentrar a distribuição dos estados em uma tabela e substituir o gráfico
@@ -1761,7 +1794,7 @@ no formato `dd/mm/aaaa hh:mm:ss`.
 A telemetria agregada permanece separada do conteúdo das conversas. O painel
 não apresenta perguntas, respostas, e-mails ou identificadores de usuários.
 
-#### Checklist de validação do painel
+#### 18.1.1. Checklist de validação do painel
 
 - [ ] Confirmar os cinco indicadores da tabela **Execuções e resultados**.
 - [ ] Conferir os totais com consulta equivalente em `rag_executions`.
@@ -1776,7 +1809,7 @@ Os itens devem ser marcados somente após conferência efetiva nos ambientes
 local e Cloud. A documentação do comportamento implementado não substitui
 a execução de todos os itens do checklist.
 
-### 19.9. Estabilização operacional após reinicialização do Streamlit Cloud
+### 18.2. Estabilização operacional após reinicialização do Streamlit Cloud
 
 Durante a operação da V1 no Streamlit Community Cloud, observamos uma
 ocorrência pontual em que os logs esperados de execução do RAG deixaram de
@@ -1808,7 +1841,7 @@ a falha ao código, ao Supabase, ao Gemini ou à infraestrutura do provedor.
 As duas execuções confirmam o funcionamento do fluxo completo nos casos
 observados, mas não comprovam estabilidade permanente.
 
-### 19.10. Instrumentação diagnóstica preparada para `background_jobs.py`
+### 18.3. Instrumentação diagnóstica preparada para `background_jobs.py`
 
 Preparamos uma versão diagnóstica de `src/background_jobs.py`, baseada no
 código vigente obtido diretamente do GitHub no momento da preparação. A
@@ -1829,7 +1862,7 @@ configuração do Retriever, do Reranker ou do Gemini. Antes de qualquer uso
 futuro, o arquivo deverá ser comparado com a versão atual do GitHub para
 prevenir a substituição de alterações posteriores.
 
-### 19.11. Encerramento da implantação da V1
+### 18.4. Encerramento da implantação da V1
 
 Consideramos concluída a implantação inicial da V1 no Streamlit Community
 Cloud para fins de transição à fase de evolução. A aplicação publicada
@@ -1843,7 +1876,7 @@ estabilidade, nem conclusão de todos os testes de autorização e segurança.
 Mantemos o acompanhamento operacional e a validação contínua dos papéis,
 das permissões e do isolamento dos dados.
 
-### 19.12. Roadmap de evolução
+### 18.5. Roadmap de evolução
 
 Definimos a seguinte sequência para a próxima fase:
 
@@ -1865,10 +1898,50 @@ Também permanecem no radar a revisão da auditoria de autenticação, o
 tratamento de erros, a revisão das políticas de segurança e os testes de
 isolamento multiusuário.
 
-### 19.13. Critério de registro dos resultados
+### 18.6. Critério de registro dos resultados
 
 Diferenciamos resultados comprovados por logs ou testes, hipóteses técnicas
 e atividades planejadas. Uma execução bem-sucedida comprova o comportamento
 observado naquela execução, não a ausência de falhas futuras. Uma alteração
 documentada como implementada não deve ser tratada como integralmente
 validada enquanto os cenários correspondentes não forem executados.
+
+
+## 19. Integração MultiQuery no fluxo completo e observabilidade
+
+### 19.1. Metodologia dos testes integrados
+
+Executei oito execuções completas do pipeline com MultiQuery integrado ao LangGraph. Cada execução gerou até três reformulações pelo Gemini e realizou quatro buscas no ChromaDB: a pergunta original e as três alternativas, cada uma com `top_k=10`. Os resultados foram consolidados por identidade do documento (origem e texto normalizado), mantendo a menor distância cosseno de cada ocorrência repetida.
+
+### 19.2. Quantidade de documentos e roteamento
+
+A união das quatro buscas produziu entre 12 e 14 documentos únicos por execução. Esse total pode ultrapassar dez porque o limite Top 10 é aplicado individualmente a cada consulta, antes da consolidação. O Reranker recebeu o conjunto consolidado e retornou até cinco documentos, sempre comparando-os com a pergunta original.
+
+Seis das oito execuções seguiram para a geração. Em duas, o fluxo foi direcionado para `no_documents`: os melhores scores observados foram 0,0290 e 0,0839, ambos abaixo do threshold `0.10`. O comportamento confirma que a existência de candidatos no Retriever não garante a chamada ao Generator; o roteamento continua condicionado ao score do Reranker. Não alterei o threshold com base somente nessa amostra.
+
+### 19.3. Latências observadas
+
+| Etapa | Intervalo observado |
+|---|---:|
+| Geração das reformulações MultiQuery | 0,91–8,87 s |
+| Quatro buscas no ChromaDB | 0,33–1,70 s |
+| Reranker | 0,60–2,36 s |
+| Geração Gemini | 1,25–9,00 s |
+
+A primeira execução incluiu o carregamento inicial dos modelos, por isso não deve ser comparada diretamente às execuções seguintes como medida de latência recorrente. Os intervalos são observações desta amostra e não representam SLA ou garantia de desempenho.
+
+### 19.4. Instrumentação da consulta de origem
+
+Ampliei os dados de diagnóstico para preservar, em cada documento, a consulta que o recuperou, seu índice na lista de consultas e a distância do Retriever. A informação acompanha o documento até o Reranker. O painel individual passa a exibir a consulta de origem nas tabelas de recuperação e reranking; na segunda tabela, também apresenta a distância vetorial herdada e o score do CrossEncoder. Os logs do Reranker exibem os mesmos elementos para facilitar a conferência fora da interface.
+
+### 19.5. Falha de persistência da métrica MultiQuery
+
+Nas oito execuções, o banco rejeitou a gravação da métrica da etapa `multi_query` por violação da constraint `rag_stage_metrics_stage_name_check`. A falha de persistência não impediu a expansão nem as buscas, mas deixou a etapa sem registro na tabela de métricas. Mantive os status `success` e `skipped`, já aceitos pelo esquema, e registrei o fallback nos detalhes da métrica. A correção definitiva exige alinhar a constraint do banco aos nomes de etapas adotados pela aplicação, após confirmar o catálogo desejado.
+
+### 19.6. Limitações e interpretação dos resultados
+
+A base de avaliação contém 15 arquivos TXT curtos. Parte das perguntas exige informações que não estão detalhadas nesse corpus; nesses casos, a ausência de resposta completa decorre da cobertura documental disponível e não pode ser atribuída automaticamente ao Retriever, ao Reranker ou ao Generator. Além disso, os logs das oito execuções não continham, de forma estruturada, a pergunta exata, a resposta final e um gabarito de documentos esperados para cada caso. Portanto, esta rodada permite avaliar quantidade de candidatos, roteamento e latência, mas não sustenta uma conclusão definitiva sobre ganho de qualidade das respostas.
+
+### 19.7. Decisão técnica
+
+Mantenho o MultiQuery integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não introduzi filtro adicional pela distância do Retriever nem alterei o threshold `0.10`. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
