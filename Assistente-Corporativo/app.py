@@ -1142,12 +1142,16 @@ def limpar_markdown_exibicao(texto):
     texto = re.sub(r"(?<!\*)\*(?!\*)(.*?)\*(?!\*)", r"\1", texto)
     texto = re.sub(r"(?<!_)_(?!_)(.*?)_(?!_)", r"\1", texto)
 
-    # Remove marcadores de citação e listas.
-    texto = re.sub(r"^\s*>\s?", "", texto, flags=re.MULTILINE)
-    texto = re.sub(r"^\s*[-+*]\s+", "", texto, flags=re.MULTILINE)
-
     # Normaliza espaços e quebras de linha.
     texto = re.sub(r"\s+", " ", texto)
+
+    # Remove dois-pontos residuais no início do texto.
+    texto = re.sub(r"^\s*[:：]\s*", "", texto)
+
+    # Remove aspas residuais nas extremidades.
+    texto = texto.strip().strip("\"'“”‘’").strip()
+
+    return texto
 
     return texto.strip()
 
