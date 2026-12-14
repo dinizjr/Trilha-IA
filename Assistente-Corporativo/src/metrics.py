@@ -1,15 +1,26 @@
-"""Persistência opcional das métricas técnicas do Assistente Corporativo.
+"""Registro, persistência e consulta das métricas técnicas do pipeline RAG.
 
-Este módulo não participa do fluxo de decisão do RAG. Se o Supabase não
-estiver configurado ou ficar indisponível, as funções registram um aviso e
-retornam sem interromper a execução da aplicação.
+Este módulo centraliza o ciclo de vida dos registros de execução e das métricas
+produzidas pelas etapas do Assistente Corporativo. Sua responsabilidade inclui:
 
-Variáveis de ambiente necessárias:
-    SUPABASE_URL
-    SUPABASE_SERVICE_ROLE_KEY
+- iniciar uma execução e atribuir a ela um identificador único;
+- registrar duração, quantidade de itens, scores, tokens, modelo, status,
+  códigos de erro e detalhes técnicos de cada etapa;
+- reconhecer as etapas MultiQuery, Retriever, Reranker e Gemini;
+- finalizar a execução com duração total, situação final e etapa responsável
+  quando houver falha;
+- consultar execuções e métricas associadas para alimentar o Painel Estatístico;
+- associar uma execução ao usuário e, opcionalmente, à conversa correspondente.
 
-A chave service_role deve existir somente no ambiente do servidor
-(.env local não versionado ou Secrets do Streamlit Cloud).
+A persistência utiliza as tabelas rag_executions, rag_stage_metrics e
+rag_execution_owners no Supabase. A telemetria é complementar ao processamento:
+a ausência de configuração ou uma falha ao gravar/consultar métricas deve ser
+tratada sem interromper a recuperação ou a geração da resposta.
+
+O módulo registra indicadores e metadados técnicos, não o conteúdo integral
+das perguntas, respostas ou trechos documentais. Os campos adicionais em
+details devem seguir esse mesmo princípio e conter somente informações
+necessárias à análise operacional do RAG.
 """
 
 from __future__ import annotations
@@ -22,94 +33,93 @@ from typing import Any
 from src.database import get_supabase_client, has_supabase_config
 
 
-# ---------------------------------------------------------------------------
-# NOMES DAS TABELAS E VALORES ACEITOS
-# ---------------------------------------------------------------------------
-# Manter os nomes centralizados evita espalhar strings de tabelas pelo código.
-# Os conjuntos abaixo funcionam como uma validação simples antes da gravação.
+# Nomes centralizados para evitar divergência entre as operações de leitura e
+# escrita e o esquema do banco de dados. Cada tabela possui uma finalidade:
+# - rag_executions: um registro por execução completa do pipeline;
+# - rag_stage_metrics: um ou mais registros técnicos vinculados à execução;
+# - rag_execution_owners: associação da execução ao usuário/conversa, mantida
+#   separadamente das métricas para permitir controle de acesso próprio.
 _EXECUTIONS_TABLE = "rag_executions"
 _STAGE_METRICS_TABLE = "rag_stage_metrics"
 _EXECUTION_OWNERS_TABLE = "rag_execution_owners"
-_VALID_STAGES = {"retriever", "reranker", "gemini"}
+
+# O nome das etapas deve corresponder ao contrato utilizado pelo pipeline e
+# pelo painel. MultiQuery mede a expansão da pergunta; Retriever mede as
+# consultas vetoriais; Reranker mede a reordenação; Gemini mede a geração.
+_VALID_STAGES = {"multi_query", "retriever", "reranker", "gemini"}
+
+# "running" é um estado intermediário da execução geral. Não é aceito como
+# status final, pois finish_execution deve sempre encerrar esse estado.
 _VALID_EXECUTION_STATUSES = {"running", "success", "error", "no_documents"}
+
+# "skipped" representa uma etapa não executada ou sem saída aplicável, sem
+# classificá-la como falha. Por exemplo, uma expansão sem alternativas pode
+# ser registrada como skipped enquanto a busca original continua normalmente.
 _VALID_STAGE_STATUSES = {"success", "error", "skipped"}
 
 
-# ---------------------------------------------------------------------------
-# FUNÇÕES AUXILIARES
-# ---------------------------------------------------------------------------
-# Os horários são gravados em UTC para manter uma referência consistente,
-# independentemente do fuso horário do computador ou do servidor.
 def _utc_now() -> str:
-    """Retorna timestamp UTC em ISO 8601."""
+    """Gera timestamps consistentes em UTC para auditoria e ordenação.
+
+    O uso explícito de UTC evita misturar horários locais de ambientes
+    diferentes (máquina de desenvolvimento e Streamlit Cloud) nos relatórios.
+    """
     return datetime.now(timezone.utc).isoformat()
 
 
-# Obtém o cliente compartilhado. required=False é intencional: a falha
-# de métricas não deve impedir o usuário de receber uma resposta do RAG.
 def _get_client():
-    """Obtém o cliente compartilhado definido em src.database."""
+    """Obtém o cliente Supabase sem tornar a telemetria obrigatória.
+
+    O cliente é obtido pela camada de banco já utilizada pela aplicação, para
+    manter centralizadas a configuração e a reutilização da conexão. O modo
+    required=False permite que o pipeline continue funcionando em ambientes
+    sem credenciais ou sem persistência habilitada.
+    """
     return get_supabase_client(required=False)
 
 
-# Informa se as credenciais estão configuradas. Isso não equivale a
-# testar a disponibilidade real da API do Supabase.
 def is_metrics_enabled() -> bool:
-    """Indica se as credenciais do Supabase estão configuradas."""
+    """Informa se a configuração necessária para persistir métricas existe.
+
+    A verificação indica disponibilidade de configuração, não garante que o
+    banco esteja acessível nem que uma operação específica será bem-sucedida.
+    """
     return has_supabase_config()
 
 
-# ---------------------------------------------------------------------------
-# CICLO DE VIDA DE UMA EXECUÇÃO
-# ---------------------------------------------------------------------------
-# Uma execução representa o processamento de uma pergunta pelo RAG.
-# O UUID retornado será usado como chave de ligação entre o registro geral
-# (rag_executions) e os registros individuais das etapas (rag_stage_metrics).
-# INÍCIO DA EXECUÇÃO E REGISTRO NO POSTGRESQL
-# Cria o registro principal de uma pergunta no RAG. O execution_id conecta
-# o registro geral às métricas individuais de cada etapa.
 def start_execution(execution_id: str | None = None) -> str:
-    """Cria o registro inicial de uma execução e devolve seu UUID.
+    """Abre o registro geral de uma execução do pipeline RAG.
 
-    A função sempre devolve um identificador, mesmo quando o Supabase
-    estiver indisponível, para não interromper o fluxo do RAG.
+    Quando o chamador já possui um identificador, ele é preservado para manter
+    a correlação com logs e demais componentes. Caso contrário, um UUID é
+    criado. O identificador é devolvido mesmo quando o Supabase não está
+    configurado ou a gravação falha, pois o fluxo da aplicação não deve
+    depender do sucesso da telemetria.
     """
-    # Aceita um UUID fornecido pelo chamador ou gera um novo identificador.
-    # O identificador é devolvido mesmo se o Supabase estiver indisponível.
     execution_id = str(execution_id or uuid.uuid4())
     client = _get_client()
     if client is None:
         return execution_id
 
-    # Registro inicial: a execução começa com status "running".
-    # O horário é UTC para facilitar análises e comparações posteriores.
+    # O registro começa em "running". A camada que coordena a execução deverá
+    # chamar finish_execution ao concluir o fluxo, atualizando horário final,
+    # duração total e status definitivo.
     payload = {
         "execution_id": execution_id,
         "started_at": _utc_now(),
         "status": "running",
     }
-
     try:
         client.table(_EXECUTIONS_TABLE).insert(payload).execute()
     except Exception as erro:
         print(
             "[METRICS][AVISO] Falha ao iniciar registro da execução "
-            f"({type(erro).__name__})."
+            f"({type(erro).__name__}).",
+            flush=True,
         )
-
     return execution_id
 
 
-# ---------------------------------------------------------------------------
-# REGISTRO DAS MÉTRICAS DE CADA ETAPA
-# ---------------------------------------------------------------------------
-# Uma linha é gravada para cada etapa executada: retriever, reranker ou gemini.
-# Os campos opcionais permitem que cada etapa informe somente o que faz sentido
-# para ela. Por exemplo, best_score é relevante para o reranker, enquanto os
-# tokens e o nome do modelo são relevantes para a chamada ao Gemini.
-# GRAVAÇÃO DAS MÉTRICAS POR ETAPA
-# Persiste os dados específicos de Retriever, Reranker ou Gemini, incluindo
-# detalhes estruturados em JSON quando disponíveis.
 def save_stage_metric(
     execution_id: str,
     stage_name: str,
@@ -125,9 +135,17 @@ def save_stage_metric(
     error_code: str | None = None,
     details: dict[str, Any] | None = None,
 ) -> bool:
-    """Grava uma métrica de etapa. Não armazena pergunta, resposta ou chunks."""
-    # Valida os valores antes de enviar dados ao banco. Isso ajuda a detectar
-    # erros de integração cedo, em vez de gravar categorias inconsistentes.
+    """Persiste uma métrica individual de uma etapa do pipeline.
+
+    Os campos comuns permitem comparar duração, volume processado, scores e
+    consumo de tokens entre execuções. O dicionário details acomoda atributos
+    específicos de cada etapa, desde que sejam indicadores técnicos e não
+    conteúdo sensível da interação ou cópias de documentos recuperados.
+
+    Retorna False quando a persistência não está disponível ou falha. Erros de
+    contrato (etapa/status inválidos) são levantados antes da chamada ao banco,
+    pois indicam inconsistência de programação que não deve ser ocultada.
+    """
     if stage_name not in _VALID_STAGES:
         raise ValueError(f"Etapa de métrica inválida: {stage_name}")
     if status not in _VALID_STAGE_STATUSES:
@@ -137,17 +155,14 @@ def save_stage_metric(
     if client is None:
         return False
 
-    # Campos comuns a qualquer etapa. A duração é arredondada e limitada
-    # a zero como valor mínimo para evitar duração negativa no banco.
-    # O tempo total inclui o intervalo medido pelo chamador, que pode abranger
-    # carregamento dos modelos, execução do grafo e persistência das métricas.
+    # Campos obrigatórios e comuns a todas as etapas. A duração é normalizada
+    # para milissegundos inteiros e nunca pode ser negativa.
     payload: dict[str, Any] = {
         "execution_id": str(execution_id),
         "stage_name": stage_name,
         "duration_ms": max(0, int(round(duration_ms))),
         "status": status,
     }
-
     optional_values = {
         "input_items": input_items,
         "output_items": output_items,
@@ -157,12 +172,17 @@ def save_stage_metric(
         "model_name": model_name,
         "error_code": error_code,
     }
-    # Não enviamos campos opcionais sem valor. Assim, uma etapa não precisa
-    # preencher artificialmente métricas que não se aplicam a ela.
-    payload.update({key: value for key, value in optional_values.items() if value is not None})
+    # Campos opcionais são omitidos quando não há valor. Isso evita gravar
+    # nulls artificiais e permite que cada etapa informe somente as métricas
+    # que fazem sentido para sua operação.
+    payload.update({
+        key: value for key, value in optional_values.items()
+        if value is not None
+    })
 
-    # Detalhes técnicos estruturados são opcionais e ficam no campo JSONB.
-    # Não enviar pergunta, resposta ou conteúdo dos documentos nesse campo.
+    # details é armazenado como JSONB no Supabase. O conteúdo deve permanecer
+    # compacto e técnico para não transformar a tabela de métricas em um
+    # repositório paralelo de perguntas, respostas ou documentos.
     if details is not None:
         payload["details"] = details
 
@@ -172,15 +192,12 @@ def save_stage_metric(
     except Exception as erro:
         print(
             f"[METRICS][AVISO] Falha ao salvar etapa {stage_name} "
-            f"({type(erro).__name__})."
+            f"({type(erro).__name__}).",
+            flush=True,
         )
         return False
 
 
-# Finaliza o registro geral criado por start_execution().
-# started_perf_counter é o valor retornado por time.perf_counter() no início.
-# Usamos esse contador para medir duração; ele é mais apropriado para intervalos
-# do que subtrair timestamps de relógio, que podem sofrer ajustes do sistema.
 def finish_execution(
     execution_id: str,
     started_perf_counter: float,
@@ -188,7 +205,14 @@ def finish_execution(
     *,
     error_stage: str | None = None,
 ) -> bool:
-    """Finaliza o registro geral com duração, status e etapa de erro opcional."""
+    """Encerra uma execução e registra seu resultado consolidado.
+
+    A duração total é calculada com perf_counter, adequado para medir intervalos
+    dentro do mesmo processo sem depender de ajustes no relógio do sistema.
+    started_perf_counter deve ser o valor capturado pelo coordenador no início
+    da execução. O status final precisa representar o resultado do fluxo:
+    success, error ou no_documents.
+    """
     if status not in _VALID_EXECUTION_STATUSES - {"running"}:
         raise ValueError(f"Status final de execução inválido: {status}")
 
@@ -196,11 +220,14 @@ def finish_execution(
     if client is None:
         return False
 
-    # Atualização final do registro geral da execução.
+    # O horário UTC permite relacionar a execução aos eventos registrados em
+    # outros componentes; perf_counter fornece a medida de duração mais
+    # confiável para o intervalo transcorrido dentro do processo.
     payload: dict[str, Any] = {
         "finished_at": _utc_now(),
         "total_time_ms": max(
-            0, int(round((time.perf_counter() - started_perf_counter) * 1000))
+            0,
+            int(round((time.perf_counter() - started_perf_counter) * 1000)),
         ),
         "status": status,
     }
@@ -218,50 +245,29 @@ def finish_execution(
     except Exception as erro:
         print(
             "[METRICS][AVISO] Falha ao finalizar registro da execução "
-            f"({type(erro).__name__})."
+            f"({type(erro).__name__}).",
+            flush=True,
         )
         return False
 
 
-
-# ---------------------------------------------------------------------------
-# CONSULTA DE MÉTRICAS PARA O PAINEL ADMINISTRATIVO
-# ---------------------------------------------------------------------------
-# Estas consultas retornam exclusivamente dados técnicos das execuções e das
-# etapas do RAG. Não consultam profiles, auth.users nem rag_execution_owners.
-# Assim, o painel de suporte pode exibir indicadores operacionais sem receber
-# identificadores ou dados pessoais dos usuários.
-#
-# A autorização de acesso ao painel deve ser validada na camada da aplicação
-# (app.py), antes de chamar estas funções. Como o cliente utiliza service_role,
-# as políticas RLS do Supabase não substituem essa validação no backend.
-
-
-# CONSULTA PARA O PAINEL ESTATÍSTICO
-# Consolida execuções e métricas técnicas para gráficos e tabelas. A função
-# não deve ser confundida com o expander de métricas de uma resposta: este
-# painel apresenta uma visão agregada da operação.
 def get_dashboard_data(
     *,
     start_at: str | None = None,
     end_at: str | None = None,
     limit: int = 500,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Retorna execuções e etapas para compor o painel de métricas.
+    """Consulta os registros usados na composição do Painel Estatístico.
 
-    Args:
-        start_at: Limite inferior ISO 8601 aplicado a started_at (inclusivo).
-        end_at: Limite superior ISO 8601 aplicado a started_at (exclusivo).
-        limit: Quantidade máxima de execuções retornadas (1 a 2000).
+    Primeiro são recuperadas as execuções mais recentes dentro do período
+    solicitado. Em seguida, as métricas das etapas são buscadas pelos IDs
+    dessas execuções, evitando carregar registros sem relação com o conjunto
+    apresentado no painel.
 
-    Returns:
-        Dicionário com as listas ``executions`` e ``stage_metrics``.
-        Em caso de indisponibilidade, retorna listas vazias para que a
-        falha do painel não interrompa o restante da aplicação.
-
-    Observação:
-        A consulta de etapas é limitada aos execution_id retornados pela
-        primeira consulta. Nenhum dado de usuário ou conversa é selecionado.
+    O limite controla a quantidade de execuções retornadas e é validado para
+    proteger a consulta de valores inválidos ou excessivamente grandes. Quando
+    não há configuração/conexão ou ocorre falha de consulta, a função devolve
+    coleções vazias no mesmo formato esperado pela interface.
     """
     if not isinstance(limit, int) or isinstance(limit, bool):
         raise TypeError("O limite do painel deve ser um número inteiro.")
@@ -273,8 +279,8 @@ def get_dashboard_data(
         return {"executions": [], "stage_metrics": []}
 
     try:
-        # A consulta principal traz somente colunas técnicas necessárias
-        # para indicadores, filtros e histórico de execuções.
+        # A consulta principal define o universo de execuções exibido. A
+        # ordenação decrescente prioriza as atividades mais recentes.
         executions_query = (
             client.table(_EXECUTIONS_TABLE)
             .select(
@@ -288,22 +294,22 @@ def get_dashboard_data(
         if end_at:
             executions_query = executions_query.lt("started_at", end_at)
 
-        executions_response = executions_query.execute()
-        executions = executions_response.data or []
-
-        # Sem execuções no período, não há necessidade de consultar as etapas.
+        executions = executions_query.execute().data or []
         execution_ids = [
             str(item["execution_id"])
             for item in executions
             if item.get("execution_id") is not None
         ]
+        # Sem IDs não há motivo para consultar a tabela de etapas. Retornar
+        # imediatamente também mantém o formato da resposta estável para o
+        # código que monta gráficos e tabelas.
         if not execution_ids:
             return {"executions": executions, "stage_metrics": []}
 
-        # A tabela de etapas é consultada separadamente e vinculada apenas
-        # às execuções do período. Campos details permanecem disponíveis
-        # para análises técnicas, sem incluir pergunta ou resposta do usuário.
-        stages_response = (
+        # As métricas são carregadas somente para as execuções selecionadas.
+        # O limite adicional considera que uma execução normalmente possui
+        # várias etapas e evita uma consulta sem teto operacional.
+        stage_metrics = (
             client.table(_STAGE_METRICS_TABLE)
             .select(
                 "execution_id,stage_name,duration_ms,input_items,output_items,"
@@ -314,41 +320,42 @@ def get_dashboard_data(
             .order("created_at", desc=True)
             .limit(min(limit * 10, 10000))
             .execute()
+            .data
+            or []
         )
-        stage_metrics = stages_response.data or []
-
         return {
             "executions": executions,
             "stage_metrics": stage_metrics,
         }
-
     except Exception as erro:
         print(
             "[METRICS][AVISO] Falha ao consultar dados do painel "
-            f"({type(erro).__name__})."
+            f"({type(erro).__name__}).",
+            flush=True,
         )
         return {"executions": [], "stage_metrics": []}
 
-# ---------------------------------------------------------------------------
-# ASSOCIAÇÃO FUTURA ENTRE EXECUÇÃO, USUÁRIO E CONVERSA
-# ---------------------------------------------------------------------------
-# Esta função foi preparada para a etapa de autenticação. A associação fica
-# em uma tabela separada das métricas técnicas, permitindo restringir sua
-# leitura ao perfil admin sem expor a identidade do usuário ao suporte técnico.
+
 def save_execution_owner(
     execution_id: str,
     user_id: str,
     conversation_id: str | None = None,
 ) -> bool:
-    """Associa execução a usuário/conversa (para uso após implementar login).
+    """Registra a propriedade contextual de uma execução.
 
-    Esta tabela é separada das métricas técnicas e tem leitura restrita ao
-    perfil admin pelas políticas RLS já configuradas no banco.
+    A associação fica em rag_execution_owners, separada dos indicadores
+    técnicos. Isso permite relacionar a execução ao usuário e, quando houver,
+    à conversa sem inserir identificadores pessoais em cada métrica de etapa.
+    A função não cria usuário nem conversa: recebe identificadores já
+    estabelecidos pela camada de autenticação/persistência da aplicação.
     """
     client = _get_client()
     if client is None:
         return False
 
+    # O vínculo mínimo é execução-usuário. conversation_id é opcional porque
+    # nem todo caminho de execução precisa estar associado a uma conversa
+    # persistida.
     payload: dict[str, Any] = {
         "execution_id": str(execution_id),
         "user_id": str(user_id),
@@ -362,6 +369,7 @@ def save_execution_owner(
     except Exception as erro:
         print(
             "[METRICS][AVISO] Falha ao salvar associação da execução "
-            f"({type(erro).__name__})."
+            f"({type(erro).__name__}).",
+            flush=True,
         )
         return False
