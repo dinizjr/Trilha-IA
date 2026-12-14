@@ -577,14 +577,12 @@ def exibir_painel_metricas():
         freq="MS",
     )
 
+    # Configuração do eixo X: exibe os dias no inetrvalo de 2 dias para não encavalar e exibe os meses.
     grafico_diario.update_xaxes(
         type="date",
-        tickmode="array",
-        tickvals=meses_ticks,
-        ticktext=[
-            meses_pt[data.month - 1]
-            for data in meses_ticks
-        ],
+        tickmode="linear",
+        dtick=2 * 24 * 60 * 60 * 1000,  # Intervalo de 2 dias.
+        tickformat="%d/%m",
         tickangle=0,
         title=None,
     )
@@ -594,7 +592,7 @@ def exibir_painel_metricas():
         title=None,
         xaxis_title=None,
         yaxis_title="Quantidade de execuções",
-        hovermode="x unified",
+        hovermode="closest",
         height=350,
         margin=dict(l=10, r=10, t=20, b=10),
         showlegend=False,
@@ -1113,14 +1111,26 @@ with col_conversa:
 # ============================================================
 
 def escapar_markdown(texto):
+    """
+    Prepara textos de perguntas e títulos para exibição
+    em botões Streamlit, evitando interpretações Markdown.
 
-    # Escapa caracteres especiais para que o Streamlit
-    # apresente o conteúdo como texto simples.
-    caracteres_especiais = r'([\\`*_~])'
+    Os caracteres de formatação são neutralizados somente
+    na apresentação. O conteúdo original permanece intacto
+    no histórico e no processamento do RAG.
+    """
+
+    texto = str(texto)
+
+    # Neutraliza crases, inclusive delimitadores de código.
+    texto = texto.replace("`", "ˋ")
+
+    # Escapa outros caracteres especiais de Markdown.
+    caracteres_especiais = r"([\\*_~])"
 
     return re.sub(
         caracteres_especiais,
-        r'\\\1',
+        r"\\\1",
         texto
     )
 
