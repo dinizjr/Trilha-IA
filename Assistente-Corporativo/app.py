@@ -188,7 +188,7 @@ def exibir_tela_login():
             )
             enviar_login = st.form_submit_button(
                 "Entrar",
-                use_container_width=True,
+                width=True,
             )
 
         if enviar_login:
@@ -303,7 +303,7 @@ with col_saida:
     # O modo local_demo não possui autenticação. Não renderizamos um botão
     # de logout que tentaria chamar sign_out=None.
     if AUTH_ENABLED:
-        if st.button("Sair da conta", use_container_width=True):
+        if st.button("Sair da conta", width=True):
             sign_out()
             limpar_estado_aplicacao()
             st.rerun()
@@ -601,7 +601,7 @@ def exibir_painel_metricas():
     # Renderiza no Streamlit.
     st.plotly_chart(
         grafico_diario,
-        use_container_width=True,
+        width=True,
         config={
             "displayModeBar": True,
             "scrollZoom": True,
@@ -627,7 +627,7 @@ def exibir_painel_metricas():
 
         st.dataframe(
             resumo_status,
-            use_container_width=True,
+            width=True,
             hide_index=True,
         )
 
@@ -668,7 +668,7 @@ def exibir_painel_metricas():
         if resumo_etapas:
             st.dataframe(
                 resumo_etapas,
-                use_container_width=True,
+                width=True,
                 hide_index=True,
             )
         else:
@@ -738,7 +738,7 @@ def exibir_painel_metricas():
 
     st.dataframe(
         historico,
-        use_container_width=True,
+        width=True,
         hide_index=True,
     )
 
@@ -866,7 +866,7 @@ with col_conversa:
 
     with col_botao:
         # Cada conversa recebe seu UUID diretamente do PostgreSQL.
-        if st.button("＋ Nova conversa", use_container_width=True):
+        if st.button("＋ Nova conversa", width=True):
             try:
                 registro_novo = history_api.create_conversation()
                 novo_id = str(registro_novo["id"])
@@ -957,7 +957,7 @@ with col_conversa:
                                     }
                                     for item in recuperados
                                 ],
-                                use_container_width=True,
+                                width=True,
                                 hide_index=True,
                             )
                         else:
@@ -985,7 +985,7 @@ with col_conversa:
                                     }
                                     for item in reclassificados
                                 ],
-                                use_container_width=True,
+                                width=True,
                                 hide_index=True,
                             )
                         else:
@@ -1188,7 +1188,7 @@ with col_recentes:
             if st.button(
                 limpar_markdown_exibicao(pergunta_recente),
                 key=f"pergunta_{i}",
-                use_container_width=True
+                width=True
             ):
 
                 st.session_state.pending_question = pergunta_recente
@@ -1218,7 +1218,7 @@ with col_recentes:
         if st.button(
             limpar_markdown_exibicao(conversa["title"]),
             key=f"historico_{conversa_id}",
-            use_container_width=True
+            width=True
         ):
 
             # Recupera a conversa selecionada.
