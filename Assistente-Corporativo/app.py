@@ -8,10 +8,6 @@ configure_execution_logging()
 # Streamlit: biblioteca utilizada para construir a interface web do Assistente Corporativo.
 import streamlit as st
 
-# Components: permite incorporar HTML e JavaScript personalizados,
-# incluindo o indicador de carregamento e a rolagem automática da página.
-import streamlit.components.v1 as components
-
 # Re: biblioteca para trabalhar com expressões regulares,
 # utilizada para localizar, validar ou manipular padrões em textos.
 import re
@@ -1382,14 +1378,13 @@ def mostrar_processamento():
     </html>
     """
 
-    # Renderiza o HTML com components.html para manter o acesso do JavaScript
-    # ao documento principal do Streamlit e recuperar a rolagem automática.
-    # Esta API está marcada como obsoleta em versões recentes do Streamlit,
-    # mas é mantida aqui porque a implementação atual depende desse acesso.
-    components.html(
+    # Renderiza o HTML em um iframe próprio utilizando a API atual do Streamlit.
+    # O iframe mantém o isolamento do HTML, CSS e JavaScript do indicador.
+    # O JavaScript também solicita a rolagem automática da página principal
+    # durante o processamento, preservando o comportamento visual existente.
+    st.iframe(
         html,
         height=44,
-        scrolling=False
     )
 
 
@@ -1511,7 +1506,6 @@ if job_id_ativo:
         if estado_job.get("state") == "running":
             # Restaura o indicador visual personalizado (avião) durante todo o
             # processamento. O worker continua independente deste rerun.
-            #print(f"[RAG][TRACE][UI] event=loading_indicator_rendered | job={job_id}", flush=True)
             mostrar_processamento()
             st.caption(
                 "O processamento continua em segundo plano. "
