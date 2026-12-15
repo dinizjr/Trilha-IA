@@ -839,6 +839,140 @@ st.write(
 
 
 # ============================================================
+# FUNÇÃO: INDICADOR DE PROCESSAMENTO PERSONALIZADO
+# ============================================================
+
+def mostrar_processamento(rolar_apos_selecao=False):
+
+    # HTML/CSS renderizado em um iframe próprio.
+    # O avião permanece parado no lado esquerdo e gira sobre o próprio eixo.
+    html = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <style>
+            html, body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                background: transparent;
+                overflow: hidden;
+                font-family: sans-serif;
+            }
+
+            .loading-container {
+                display: flex;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 10px;
+                width: 100%;
+                height: 42px;
+                box-sizing: border-box;
+                padding: 2px 0;
+            }
+
+            .loading-plane {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: 0 0 28px;
+                width: 28px;
+                height: 28px;
+                font-size: 24px;
+                line-height: 1;
+                transform-origin: center center;
+                animation: spin-plane 1.7s linear infinite;
+                will-change: transform;
+            }
+
+            @keyframes spin-plane {
+                from {
+                    transform: rotate(0deg);
+                }
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            .loading-text {
+                color: #C7CBD2;
+                font-size: 14px;
+                line-height: 20px;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .loading-plane {
+                    animation: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="loading-container">
+            <div class="loading-plane">✈️</div>
+            <div class="loading-text">
+                Analisando documentos e preparando resposta...
+            </div>
+        </div>
+
+        <script>
+            // A rolagem só é executada quando o usuário seleciona
+            // explicitamente uma pergunta recente na lateral.
+            const deveRolar = __SCROLL_ON_RECENT_SELECTION__;
+
+            if (deveRolar) {
+                const rolarAteUltimaMensagem = () => {
+                    try {
+                        const documentoPai = window.parent.document;
+                        const mensagens = documentoPai.querySelectorAll(
+                            '[data-testid="stChatMessage"]'
+                        );
+                        const ultimaMensagem = mensagens.length
+                            ? mensagens[mensagens.length - 1]
+                            : null;
+
+                        if (!ultimaMensagem) return;
+
+                        // Mantém o mesmo destino da V2: a última mensagem.
+                        // Repetimos a solicitação após a atualização do Streamlit,
+                        // sem rolar todos os contêineres nem a página inteira.
+                        ultimaMensagem.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'end'
+                        });
+                    } catch (erro) {
+                        console.warn(
+                            'Não foi possível rolar até a última mensagem:', erro
+                        );
+                    }
+                };
+
+                window.addEventListener('load', () => {
+                    rolarAteUltimaMensagem();
+                    window.setTimeout(rolarAteUltimaMensagem, 150);
+                    window.setTimeout(rolarAteUltimaMensagem, 500);
+                });
+            }
+        </script>
+    </body>
+    </html>
+    """
+
+    # A rolagem fica restrita à seleção de uma pergunta recente.
+    # Em perguntas digitadas normalmente, o indicador não altera a posição da página.
+    html = html.replace(
+        "__SCROLL_ON_RECENT_SELECTION__",
+        "true" if rolar_apos_selecao else "false",
+    )
+
+    st.iframe(
+        html,
+        height=44,
+    )
+
+
+# ============================================================
 # 5. ORGANIZAÇÃO DAS COLUNAS
 # ============================================================
 
@@ -931,10 +1065,53 @@ with col_conversa:
                         if item.get("stage_name")
                     }
 
+                    # MultiQuery: expansão da pergunta antes das buscas vetoriais.
+                    # A duração representa somente a chamada de expansão; o tempo
+                    # das buscas no ChromaDB permanece contabilizado no Retriever.
+                    metrica_multi_query = metricas_por_etapa.get("multi_query")
+                    if metrica_multi_query:
+                        st.markdown("**1. MultiQuery — expansão da pergunta**")
+
+                        multi_query_col1, multi_query_col2, multi_query_col3 = st.columns(3)
+                        multi_query_col1.metric(
+                            "Tempo de expansão",
+                            f"{float(metrica_multi_query.get('duration_ms') or 0):.2f} ms",
+                        )
+                        multi_query_col2.metric(
+                            "Perguntas de entrada",
+                            metrica_multi_query.get("input_items", 1),
+                        )
+                        multi_query_col3.metric(
+                            "Reformulações geradas",
+                            metrica_multi_query.get(
+                                "generated_query_count",
+                                metrica_multi_query.get("output_items", 0),
+                            ),
+                        )
+
+                        quantidade_buscas = 1 + int(
+                            metrica_multi_query.get(
+                                "generated_query_count",
+                                metrica_multi_query.get("output_items", 0),
+                            ) or 0
+                        )
+                        st.caption(
+                            f"Buscas planejadas: {quantidade_buscas} "
+                            "(pergunta original + reformulações)"
+                        )
+
+                        if metrica_multi_query.get("fallback_to_original_query"):
+                            st.info(
+                                "A expansão não gerou reformulações. "
+                                "A recuperação prosseguiu utilizando a pergunta original."
+                            )
+                        elif str(metrica_multi_query.get("status", "")).lower() == "skipped":
+                            st.caption("Etapa sem reformulações adicionais nesta execução.")
+
                     # Retriever: documentos recuperados e suas distâncias.
                     metrica_retriever = metricas_por_etapa.get("retriever")
                     if metrica_retriever:
-                        st.markdown("**1. Retriever — documentos recuperados**")
+                        st.markdown("**2. Retriever — documentos recuperados**")
                         st.caption(
                             f"Tempo: {float(metrica_retriever.get('duration_ms') or 0):.2f} ms · "
                             f"Documentos: {metrica_retriever.get('output_items', 0)}"
@@ -947,7 +1124,6 @@ with col_conversa:
                                         "Posição": item.get("position"),
                                         "Documento": item.get("source"),
                                         "Consulta que recuperou": item.get("matched_query"),
-                                        "Índice da consulta": item.get("matched_query_index"),
                                         "Distância": (
                                             round(float(item["distance"]), 6)
                                             if item.get("distance") is not None else None
@@ -964,7 +1140,7 @@ with col_conversa:
                     # Reranker: documentos selecionados e scores individuais.
                     metrica_reranker = metricas_por_etapa.get("reranker")
                     if metrica_reranker:
-                        st.markdown("**2. Reranker — documentos selecionados**")
+                        st.markdown("**3. Reranker — documentos selecionados**")
                         st.caption(
                             f"Tempo: {float(metrica_reranker.get('duration_ms') or 0):.2f} ms · "
                             f"Documentos: {metrica_reranker.get('output_items', 0)}"
@@ -977,7 +1153,6 @@ with col_conversa:
                                         "Posição": item.get("position"),
                                         "Documento": item.get("source"),
                                         "Consulta que recuperou": item.get("matched_query"),
-                                        "Índice da consulta": item.get("matched_query_index"),
                                         "Distância Retriever": (
                                             round(float(item["distance"]), 6)
                                             if item.get("distance") is not None else None
@@ -998,7 +1173,7 @@ with col_conversa:
                     # Gemini: consumo de tokens, modelo e duração da chamada.
                     metrica_gemini = metricas_por_etapa.get("gemini")
                     if metrica_gemini:
-                        st.markdown("**3. Gemini — geração da resposta**")
+                        st.markdown("**4. Gemini — geração da resposta**")
                         gemini_col1, gemini_col2, gemini_col3 = st.columns(3)
                         gemini_col1.metric(
                             "Tokens de entrada",
@@ -1105,6 +1280,109 @@ with col_conversa:
                             st.divider()
 
 
+    # ============================================================
+    # 11. ACOMPANHAMENTO DO PROCESSAMENTO EM SEGUNDO PLANO
+    # ============================================================
+    # O fragmento atualiza somente o estado do trabalho. O LangGraph e a gravação
+    # da resposta continuam no worker mesmo quando o script principal sofre rerun
+    # ou o usuário abre o Painel Estatístico.
+
+    job_id_ativo = st.session_state.get("active_rag_job_id")
+
+    if job_id_ativo:
+        from src.background_jobs import get_job_status, forget_job
+
+        @st.fragment(run_every="1s")
+        def acompanhar_processamento_rag(job_id: str):
+            estado_job = get_job_status(job_id)
+            estado_anterior = st.session_state.get(f"rag_job_last_state_{job_id}")
+            estado_atual = estado_job.get("state", "unknown")
+            if estado_atual != estado_anterior:
+                print(
+                    f"[RAG][TRACE][UI] event=job_state_changed | job={job_id} "
+                    f"| from={estado_anterior or 'not_seen'} | to={estado_atual}",
+                    flush=True,
+                )
+                st.session_state[f"rag_job_last_state_{job_id}"] = estado_atual
+
+            if estado_job.get("state") == "running":
+                # Restaura o indicador visual personalizado (avião) durante todo o
+                # processamento. O worker continua independente deste rerun.
+                rolar_apos_selecao = st.session_state.pop(
+                    "scroll_to_latest_message", False
+                )
+                mostrar_processamento(rolar_apos_selecao=rolar_apos_selecao)
+                st.caption(
+                    "O processamento continua em segundo plano. "
+                    "Você pode navegar pelo painel; a resposta será salva no histórico."
+                )
+                return
+
+            if estado_job.get("state") == "completed":
+                # O worker persiste a resposta antes de marcar o Future como concluído.
+                # O backend selecionado (Supabase ou SQLite) é abstraído por history_api.
+                print(f"[RAG][TRACE][UI] event=completion_ui_refresh_start | job={job_id}", flush=True)
+                try:
+                    conversa_id = st.session_state.get("active_conversation")
+                    if conversa_id:
+                        mensagens_atualizadas = history_api.load_messages(conversa_id)
+                        conversa = st.session_state.conversations.get(conversa_id)
+                        if conversa is not None:
+                            conversa["messages"] = mensagens_atualizadas
+                        print(
+                            f"[RAG][TRACE][UI] event=completion_history_loaded | job={job_id} "
+                            f"| conversation={conversa_id} | messages={len(mensagens_atualizadas)}",
+                            flush=True,
+                        )
+                    print(
+                        "[RAG][BACKGROUND] Resposta persistida e histórico atualizado "
+                        f"(job={job_id})."
+                    )
+                except Exception as erro_historico:
+                    print(
+                        "[HISTORY][ERRO] Falha ao atualizar a interface após o worker "
+                        f"({type(erro_historico).__name__}): {erro_historico}"
+                    )
+                    st.warning(
+                        "A resposta foi salva no banco, mas não foi possível atualizar "
+                        "a tela. Atualize a página para carregar o histórico."
+                    )
+
+                forget_job(job_id)
+                st.session_state.pop(f"rag_job_last_state_{job_id}", None)
+                st.session_state.pop("active_rag_job_id", None)
+                st.rerun(scope="app")
+
+            if estado_job.get("state") == "failed":
+                st.error(
+                    "O processamento terminou, mas ocorreu uma falha ao finalizar "
+                    "ou salvar a resposta. A pergunta continua no histórico."
+                )
+                st.code(estado_job.get("error", "Falha não identificada."))
+                print(
+                    "[RAG][BACKGROUND][ERRO] Falha retornada à interface "
+                    f"(job={job_id}): {estado_job.get('error', 'erro não informado')}"
+                )
+                forget_job(job_id)
+                st.session_state.pop(f"rag_job_last_state_{job_id}", None)
+                st.session_state.pop("active_rag_job_id", None)
+                st.rerun(scope="app")
+
+            if estado_job.get("state") == "unknown":
+                # Pode ocorrer após reinicialização do processo. O histórico persistente
+                # continua sendo a fonte da verdade; a sincronização é feita ao voltar
+                # do painel ou ao atualizar a página.
+                st.warning(
+                    "O acompanhamento desta execução não está mais disponível neste "
+                    "processo. Consulte o histórico; se a resposta não estiver lá, "
+                    "envie a pergunta novamente."
+                )
+                st.session_state.pop(f"rag_job_last_state_{job_id}", None)
+                st.session_state.pop("active_rag_job_id", None)
+                st.rerun(scope="app")
+
+        acompanhar_processamento_rag(job_id_ativo)
+
     # Campo de entrada de novas perguntas.
     pergunta_digitada = st.chat_input(
         "Digite sua pergunta...",
@@ -1202,6 +1480,8 @@ with col_recentes:
             ):
 
                 st.session_state.pending_question = pergunta_recente
+                # Mantém a rolagem automática somente na seleção de pergunta recente.
+                st.session_state.scroll_to_latest_message = True
                 st.rerun()
 
     else:
@@ -1260,140 +1540,6 @@ if st.session_state.pending_question:
 # FUNÇÃO: INDICADOR DE PROCESSAMENTO PERSONALIZADO
 # ============================================================
 
-def mostrar_processamento():
-
-    # HTML/CSS renderizado em um iframe próprio.
-    # O avião permanece parado no lado esquerdo e gira sobre o próprio eixo.
-    html = """
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <style>
-            html, body {
-                margin: 0;
-                padding: 0;
-                width: 100%;
-                background: transparent;
-                overflow: hidden;
-                font-family: sans-serif;
-            }
-
-            .loading-container {
-                display: flex;
-                align-items: center;
-                justify-content: flex-start;
-                gap: 10px;
-                width: 100%;
-                height: 42px;
-                box-sizing: border-box;
-                padding: 2px 0;
-            }
-
-            .loading-plane {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                flex: 0 0 28px;
-                width: 28px;
-                height: 28px;
-                font-size: 24px;
-                line-height: 1;
-                transform-origin: center center;
-                animation: spin-plane 1.7s linear infinite;
-                will-change: transform;
-            }
-
-            @keyframes spin-plane {
-                from {
-                    transform: rotate(0deg);
-                }
-                to {
-                    transform: rotate(360deg);
-                }
-            }
-
-            .loading-text {
-                color: #C7CBD2;
-                font-size: 14px;
-                line-height: 20px;
-            }
-
-            @media (prefers-reduced-motion: reduce) {
-                .loading-plane {
-                    animation: none;
-                }
-            }
-        </style>
-    </head>
-    <body>
-        <div class="loading-container">
-            <div class="loading-plane">✈️</div>
-            <div class="loading-text">
-                Analisando documentos e preparando resposta...
-            </div>
-        </div>
-
-        <script>
-            // Solicita à página principal do Streamlit que role até o final.
-            // O componente HTML é renderizado em um iframe; por isso, acessamos
-            // o documento pai para localizar a área que possui a rolagem.
-            function rolarPaginaPrincipal() {
-                try {
-                    const documentoPai = window.parent.document;
-
-                    // O Streamlit pode usar diferentes contêineres de rolagem
-                    // conforme a versão. Tentamos os seletores mais comuns.
-                    const seletores = [
-                        '[data-testid="stAppViewContainer"]',
-                        '[data-testid="stMain"]',
-                        'section.main',
-                        'body'
-                    ];
-
-                    seletores.forEach(function(seletor) {
-                        const elemento = documentoPai.querySelector(seletor);
-
-                        if (elemento) {
-                            elemento.scrollTo({
-                                top: elemento.scrollHeight,
-                                behavior: 'smooth'
-                            });
-                        }
-                    });
-
-                    // Também solicita a rolagem da janela principal como alternativa.
-                    window.parent.scrollTo({
-                        top: documentoPai.documentElement.scrollHeight,
-                        behavior: 'smooth'
-                    });
-                } catch (erro) {
-                    // Se o navegador bloquear o acesso ao documento pai,
-                    // o aplicativo continua funcionando normalmente.
-                    console.warn('Não foi possível rolar a página automaticamente:', erro);
-                }
-            }
-
-            // Repete a solicitação porque o Streamlit ainda pode estar
-            // atualizando o layout quando o indicador de processamento aparece.
-            window.addEventListener('load', function() {
-                rolarPaginaPrincipal();
-                setTimeout(rolarPaginaPrincipal, 150);
-                setTimeout(rolarPaginaPrincipal, 500);
-            });
-        </script>
-    </body>
-    </html>
-    """
-
-    # Renderiza o HTML em um iframe próprio utilizando a API atual do Streamlit.
-    # O iframe mantém o isolamento do HTML, CSS e JavaScript do indicador.
-    # O JavaScript também solicita a rolagem automática da página principal
-    # durante o processamento, preservando o comportamento visual existente.
-    st.iframe(
-        html,
-        height=44,
-    )
 
 
 # ============================================================
@@ -1484,104 +1630,3 @@ if pergunta:
             "Não foi possível iniciar o processamento da pergunta. "
             "A pergunta foi salva no histórico; tente enviá-la novamente."
         )
-
-
-# ============================================================
-# 11. ACOMPANHAMENTO DO PROCESSAMENTO EM SEGUNDO PLANO
-# ============================================================
-# O fragmento atualiza somente o estado do trabalho. O LangGraph e a gravação
-# da resposta continuam no worker mesmo quando o script principal sofre rerun
-# ou o usuário abre o Painel Estatístico.
-
-job_id_ativo = st.session_state.get("active_rag_job_id")
-
-if job_id_ativo:
-    from src.background_jobs import get_job_status, forget_job
-
-    @st.fragment(run_every="1s")
-    def acompanhar_processamento_rag(job_id: str):
-        estado_job = get_job_status(job_id)
-        estado_anterior = st.session_state.get(f"rag_job_last_state_{job_id}")
-        estado_atual = estado_job.get("state", "unknown")
-        if estado_atual != estado_anterior:
-            print(
-                f"[RAG][TRACE][UI] event=job_state_changed | job={job_id} "
-                f"| from={estado_anterior or 'not_seen'} | to={estado_atual}",
-                flush=True,
-            )
-            st.session_state[f"rag_job_last_state_{job_id}"] = estado_atual
-
-        if estado_job.get("state") == "running":
-            # Restaura o indicador visual personalizado (avião) durante todo o
-            # processamento. O worker continua independente deste rerun.
-            mostrar_processamento()
-            st.caption(
-                "O processamento continua em segundo plano. "
-                "Você pode navegar pelo painel; a resposta será salva no histórico."
-            )
-            return
-
-        if estado_job.get("state") == "completed":
-            # O worker persiste a resposta antes de marcar o Future como concluído.
-            # O backend selecionado (Supabase ou SQLite) é abstraído por history_api.
-            print(f"[RAG][TRACE][UI] event=completion_ui_refresh_start | job={job_id}", flush=True)
-            try:
-                conversa_id = st.session_state.get("active_conversation")
-                if conversa_id:
-                    mensagens_atualizadas = history_api.load_messages(conversa_id)
-                    conversa = st.session_state.conversations.get(conversa_id)
-                    if conversa is not None:
-                        conversa["messages"] = mensagens_atualizadas
-                    print(
-                        f"[RAG][TRACE][UI] event=completion_history_loaded | job={job_id} "
-                        f"| conversation={conversa_id} | messages={len(mensagens_atualizadas)}",
-                        flush=True,
-                    )
-                print(
-                    "[RAG][BACKGROUND] Resposta persistida e histórico atualizado "
-                    f"(job={job_id})."
-                )
-            except Exception as erro_historico:
-                print(
-                    "[HISTORY][ERRO] Falha ao atualizar a interface após o worker "
-                    f"({type(erro_historico).__name__}): {erro_historico}"
-                )
-                st.warning(
-                    "A resposta foi salva no banco, mas não foi possível atualizar "
-                    "a tela. Atualize a página para carregar o histórico."
-                )
-
-            forget_job(job_id)
-            st.session_state.pop(f"rag_job_last_state_{job_id}", None)
-            st.session_state.pop("active_rag_job_id", None)
-            st.rerun(scope="app")
-
-        if estado_job.get("state") == "failed":
-            st.error(
-                "O processamento terminou, mas ocorreu uma falha ao finalizar "
-                "ou salvar a resposta. A pergunta continua no histórico."
-            )
-            st.code(estado_job.get("error", "Falha não identificada."))
-            print(
-                "[RAG][BACKGROUND][ERRO] Falha retornada à interface "
-                f"(job={job_id}): {estado_job.get('error', 'erro não informado')}"
-            )
-            forget_job(job_id)
-            st.session_state.pop(f"rag_job_last_state_{job_id}", None)
-            st.session_state.pop("active_rag_job_id", None)
-            st.rerun(scope="app")
-
-        if estado_job.get("state") == "unknown":
-            # Pode ocorrer após reinicialização do processo. O histórico persistente
-            # continua sendo a fonte da verdade; a sincronização é feita ao voltar
-            # do painel ou ao atualizar a página.
-            st.warning(
-                "O acompanhamento desta execução não está mais disponível neste "
-                "processo. Consulte o histórico; se a resposta não estiver lá, "
-                "envie a pergunta novamente."
-            )
-            st.session_state.pop(f"rag_job_last_state_{job_id}", None)
-            st.session_state.pop("active_rag_job_id", None)
-            st.rerun(scope="app")
-
-    acompanhar_processamento_rag(job_id_ativo)
