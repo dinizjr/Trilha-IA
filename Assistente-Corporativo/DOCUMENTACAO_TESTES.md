@@ -1,4 +1,4 @@
-# Documentação de testes --- Assistente Corporativo RAG
+# Documentação de testes - Assistente Corporativo RAG
 
 > Documento complementar ao [README principal](README.md). Aqui ficam
 > registrados os experimentos, as métricas, os diagnósticos, os
@@ -6,115 +6,115 @@
 
 ## Navegação pela documentação
 
-Índice hierárquico dos capítulos e subseções, com acesso direto aos registros de testes e validações.
+Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 
 - [1. Objetivo e escopo](#1-objetivo-e-escopo)
 - [2. Ambiente e componentes avaliados](#2-ambiente-e-componentes-avaliados)
-- [3. Organização dos scripts](#3-organização-dos-scripts)
+- [3. Organização dos scripts](#3-organizacao-dos-scripts)
 - [4. Testes iniciais](#4-testes-iniciais)
-  - [4.1. Teste 01 --- Retriever](#41-teste-01-retriever)
-  - [4.2. Teste 02 --- Reranker](#42-teste-02-reranker)
-  - [4.3. Teste 03 --- Avaliação semântica com múltiplos documentos](#43-teste-03-avaliação-semântica-com-múltiplos-documentos)
-    - [4.3.1. Matriz de relevância](#431-matriz-de-relevância)
-    - [4.3.2. Resultados do Retriever --- Top 10](#432-resultados-do-retriever-top-10)
-    - [4.3.3. Resultados do Reranker --- Top 3 e Top 5](#433-resultados-do-reranker-top-3-e-top-5)
-- [5. Diagnóstico do Retriever e dos documentos](#5-diagnóstico-do-retriever-e-dos-documentos)
-  - [5.1. Teste 04 --- Formulações abrangentes e específicas](#51-teste-04-formulações-abrangentes-e-específicas)
-  - [5.2. Revisão de `embeddings.py` e `ingest.py`](#52-revisão-de-embeddingspy-e-ingestpy)
+  - [4.1. Teste 01 - Retriever](#41-teste-01-retriever)
+  - [4.2. Teste 02 - Reranker](#42-teste-02-reranker)
+  - [4.3. Teste 03 - Avaliação semântica com múltiplos documentos](#43-teste-03-avaliacao-semantica-com-multiplos-documentos)
+    - [4.3.1. Matriz de relevância](#431-matriz-de-relevancia)
+    - [4.3.2. Resultados do Retriever - Top 10](#432-resultados-do-retriever-top-10)
+    - [4.3.3. Resultados do Reranker - Top 3 e Top 5](#433-resultados-do-reranker-top-3-e-top-5)
+- [5. Diagnóstico do Retriever e dos documentos](#5-diagnostico-do-retriever-e-dos-documentos)
+  - [5.1. Teste 04 - Formulações abrangentes e específicas](#51-teste-04-formulacoes-abrangentes-e-especificas)
+  - [5.2. Revisão de `embeddings.py` e `ingest.py`](#52-revisao-de-embeddingspy-e-ingestpy)
 - [6. Experimentos com Multi-Query e Reranker](#6-experimentos-com-multi-query-e-reranker)
-  - [6.1. Teste 05 --- Multi-Query Retrieval](#61-teste-05-multi-query-retrieval)
-  - [6.2. Teste 06 --- Multi-Query com Reranker](#62-teste-06-multi-query-com-reranker)
-  - [6.3. Observação sobre subconsultas](#63-observação-sobre-subconsultas)
-- [7. Variações de formulação do Reranker](#7-variações-de-formulação-do-reranker)
-  - [7.1. Teste 07 --- Variações para comprovação de despesas](#71-teste-07-variações-para-comprovação-de-despesas)
-  - [7.2. Análise do conteúdo documental](#72-análise-do-conteúdo-documental)
-  - [7.3. Teste 08 --- Comprovação](#73-teste-08-comprovação)
-- [8. Comparação de modelos de embeddings --- Teste 09](#8-comparação-de-modelos-de-embeddings-teste-09)
+  - [6.1. Teste 05 - Multi-Query Retrieval](#61-teste-05-multi-query-retrieval)
+  - [6.2. Teste 06 - Multi-Query com Reranker](#62-teste-06-multi-query-com-reranker)
+  - [6.3. Observação sobre subconsultas](#63-observacao-sobre-subconsultas)
+- [7. Variações de formulação do Reranker](#7-variacoes-de-formulacao-do-reranker)
+  - [7.1. Teste 07 - Variações para comprovação de despesas](#71-teste-07-variacoes-para-comprovacao-de-despesas)
+  - [7.2. Análise do conteúdo documental](#72-analise-do-conteudo-documental)
+  - [7.3. Teste 08 - Comprovação](#73-teste-08-comprovacao)
+- [8. Comparação de modelos de embeddings - Teste 09](#8-comparacao-de-modelos-de-embeddings-teste-09)
   - [8.1. Objetivo](#81-objetivo)
-  - [8.2. Dependência do BGE-M3 e solução do problema de importação](#82-dependência-do-bge-m3-e-solução-do-problema-de-importação)
+  - [8.2. Dependência do BGE-M3 e solução do problema de importação](#82-dependencia-do-bge-m3-e-solucao-do-problema-de-importacao)
   - [8.3. Resultados do teste 09](#83-resultados-do-teste-09)
-- [9. Avaliação do Generator --- Teste 10](#9-avaliação-do-generator-teste-10)
+- [9. Avaliação do Generator - Teste 10](#9-avaliacao-do-generator-teste-10)
   - [9.1. Objetivo e metodologia](#91-objetivo-e-metodologia)
-  - [9.2. Comparação de consumo de tokens](#92-comparação-de-consumo-de-tokens)
-  - [9.3. Comparação de tempo](#93-comparação-de-tempo)
-  - [9.4. Avaliação qualitativa das respostas](#94-avaliação-qualitativa-das-respostas)
-  - [9.5. Reexecução seletiva --- Top 5 nos casos 4, 5, 6 e 9](#95-reexecução-seletiva-top-5-nos-casos-4-5-6-e-9)
-  - [9.6. Teste adicional de formulação --- uso do termo "transporte"](#96-teste-adicional-de-formulação-uso-do-termo-transporte)
-  - [9.7. Decisão para a configuração V1](#97-decisão-para-a-configuração-v1)
-  - [9.8. Limitações da comparação](#98-limitações-da-comparação)
-- [10. Conclusões gerais](#10-conclusões-gerais)
-- [11. Integração da interface Streamlit --- implementação e validação inicial](#11-integração-da-interface-streamlit-implementação-e-validação-inicial)
+  - [9.2. Comparação de consumo de tokens](#92-comparacao-de-consumo-de-tokens)
+  - [9.3. Comparação de tempo](#93-comparacao-de-tempo)
+  - [9.4. Avaliação qualitativa das respostas](#94-avaliacao-qualitativa-das-respostas)
+  - [9.5. Reexecução seletiva - Top 5 nos casos 4, 5, 6 e 9](#95-reexecucao-seletiva-top-5-nos-casos-4-5-6-e-9)
+  - [9.6. Teste adicional de formulação - uso do termo "transporte"](#96-teste-adicional-de-formulacao-uso-do-termo-transporte)
+  - [9.7. Decisão para a configuração V1](#97-decisao-para-a-configuracao-v1)
+  - [9.8. Limitações da comparação](#98-limitacoes-da-comparacao)
+- [10. Conclusões gerais](#10-conclusoes-gerais)
+- [11. Integração da interface Streamlit - implementação e validação inicial](#11-integracao-da-interface-streamlit-implementacao-e-validacao-inicial)
   - [11.1. Componentes da interface](#111-componentes-da-interface)
-  - [11.2. Formatação dos textos nas laterais](#112-formatação-dos-textos-nas-laterais)
+  - [11.2. Formatação dos textos nas laterais](#112-formatacao-dos-textos-nas-laterais)
   - [11.3. Indicador personalizado de processamento](#113-indicador-personalizado-de-processamento)
-  - [11.4. Integração da pergunta com o RAG](#114-integração-da-pergunta-com-o-rag)
-  - [11.5. Diagnóstico pendente: demora na abertura inicial](#115-diagnóstico-pendente-demora-na-abertura-inicial)
-  - [11.6. Limites da validação atual](#116-limites-da-validação-atual)
-- [12. Registro da Etapa 9 --- arquitetura de usuários e hospedagem](#12-registro-da-etapa-9-arquitetura-de-usuários-e-hospedagem)
+  - [11.4. Integração da pergunta com o RAG](#114-integracao-da-pergunta-com-o-rag)
+  - [11.5. Diagnóstico pendente: demora na abertura inicial](#115-diagnostico-pendente-demora-na-abertura-inicial)
+  - [11.6. Limites da validação atual](#116-limites-da-validacao-atual)
+- [12. Registro da Etapa 9 - arquitetura de usuários e hospedagem](#12-registro-da-etapa-9-arquitetura-de-usuarios-e-hospedagem)
   - [12.1. Escopo](#121-escopo)
-  - [12.2. Arquitetura proposta (ainda não implementada)](#122-arquitetura-proposta-ainda-não-implementada)
-  - [12.3. Configuração vigente do RAG](#123-configuração-vigente-do-rag)
-  - [12.4. Plano de validação de segurança](#124-plano-de-validação-de-segurança)
-- [13. Implementação da persistência de métricas do RAG](#13-implementação-da-persistência-de-métricas-do-rag)
+  - [12.2. Arquitetura proposta (ainda não implementada)](#122-arquitetura-proposta-ainda-nao-implementada)
+  - [12.3. Configuração vigente do RAG](#123-configuracao-vigente-do-rag)
+  - [12.4. Plano de validação de segurança](#124-plano-de-validacao-de-seguranca)
+- [13. Implementação da persistência de métricas do RAG](#13-implementacao-da-persistencia-de-metricas-do-rag)
   - [13.1. Cliente Supabase](#131-cliente-supabase)
-  - [13.2. Estrutura e funções de métricas](#132-estrutura-e-funções-de-métricas)
-  - [13.3. Integração com Streamlit e LangGraph](#133-integração-com-streamlit-e-langgraph)
-  - [13.4. Estado funcional e pendências](#134-estado-funcional-e-pendências)
+  - [13.2. Estrutura e funções de métricas](#132-estrutura-e-funcoes-de-metricas)
+  - [13.3. Integração com Streamlit e LangGraph](#133-integracao-com-streamlit-e-langgraph)
+  - [13.4. Estado funcional e pendências](#134-estado-funcional-e-pendencias)
   - [13.5. Funcionalidades da interface mantidas](#135-funcionalidades-da-interface-mantidas)
-- [14. Validação estrutural do banco Supabase](#14-validação-estrutural-do-banco-supabase)
-  - [14.1. Funções auxiliares](#141-funções-auxiliares)
-  - [14.2. Políticas RLS](#142-políticas-rls)
-  - [14.3. RLS e privilégios das tabelas](#143-rls-e-privilégios-das-tabelas)
-  - [14.4. Atributos dos papéis PostgreSQL](#144-atributos-dos-papéis-postgresql)
-  - [14.5. Primeiro usuário administrador](#145-primeiro-usuário-administrador)
-  - [14.6. Resultado da validação estrutural](#146-resultado-da-validação-estrutural)
-- [15. Validação funcional da autenticação e da sessão](#15-validação-funcional-da-autenticação-e-da-sessão)
-  - [15.1. Cenários executados](#151-cenários-executados)
-  - [15.2. Regra de duração da sessão](#152-regra-de-duração-da-sessão)
-  - [15.3. Preservação das funcionalidades existentes](#153-preservação-das-funcionalidades-existentes)
-  - [15.4. Escopo ainda não validado](#154-escopo-ainda-não-validado)
-  - [15.5. Conclusão da validação inicial](#155-conclusão-da-validação-inicial)
-- [16. Padronização da documentação do código e definição do piloto](#16-padronização-da-documentação-do-código-e-definição-do-piloto)
-- [17. Diagnóstico e correção da recuperação das métricas no histórico](#17-diagnóstico-e-correção-da-recuperação-das-métricas-no-histórico)
+- [14. Validação estrutural do banco Supabase](#14-validacao-estrutural-do-banco-supabase)
+  - [14.1. Funções auxiliares](#141-funcoes-auxiliares)
+  - [14.2. Políticas RLS](#142-politicas-rls)
+  - [14.3. RLS e privilégios das tabelas](#143-rls-e-privilegios-das-tabelas)
+  - [14.4. Atributos dos papéis PostgreSQL](#144-atributos-dos-papeis-postgresql)
+  - [14.5. Primeiro usuário administrador](#145-primeiro-usuario-administrador)
+  - [14.6. Resultado da validação estrutural](#146-resultado-da-validacao-estrutural)
+- [15. Validação funcional da autenticação e da sessão](#15-validacao-funcional-da-autenticacao-e-da-sessao)
+  - [15.1. Cenários executados](#151-cenarios-executados)
+  - [15.2. Regra de duração da sessão](#152-regra-de-duracao-da-sessao)
+  - [15.3. Preservação das funcionalidades existentes](#153-preservacao-das-funcionalidades-existentes)
+  - [15.4. Escopo ainda não validado](#154-escopo-ainda-nao-validado)
+  - [15.5. Conclusão da validação inicial](#155-conclusao-da-validacao-inicial)
+- [16. Padronização da documentação do código e definição do piloto](#16-padronizacao-da-documentacao-do-codigo-e-definicao-do-piloto)
+- [17. Diagnóstico e correção da recuperação das métricas no histórico](#17-diagnostico-e-correcao-da-recuperacao-das-metricas-no-historico)
   - [17.1. Problema identificado](#171-problema-identificado)
   - [17.2. Causas identificadas](#172-causas-identificadas)
-  - [17.3. Alteração estrutural no PostgreSQL](#173-alteração-estrutural-no-postgresql)
-  - [17.4. Correções nos módulos Python](#174-correções-nos-módulos-python)
-  - [17.5. Verificação sintática](#175-verificação-sintática)
-  - [17.6. Validação funcional pela interface](#176-validação-funcional-pela-interface)
-  - [17.7. Mensagens anteriores à implementação](#177-mensagens-anteriores-à-implementação)
-  - [17.8. Decisões técnicas](#178-decisões-técnicas)
-  - [17.9. Regras de acesso e próximos testes](#179-regras-de-acesso-e-próximos-testes)
-- [18. Consolidação da implantação e operação da V1](#18-consolidação-da-implantação-e-operação-da-v1)
-  - [18.1. Reorganização do Painel Estatístico e apresentação de horários](#181-reorganização-do-painel-estatístico-e-apresentação-de-horários)
-    - [18.1.1. Checklist de validação do painel](#1811-checklist-de-validação-do-painel)
-  - [18.2. Estabilização operacional após reinicialização do Streamlit Cloud](#182-estabilização-operacional-após-reinicialização-do-streamlit-cloud)
-  - [18.3. Instrumentação diagnóstica preparada para `background_jobs.py`](#183-instrumentação-diagnóstica-preparada-para-backgroundjobspy)
-  - [18.4. Encerramento da implantação da V1](#184-encerramento-da-implantação-da-v1)
-  - [18.5. Roadmap de evolução](#185-roadmap-de-evolução)
-  - [18.6. Critério de registro dos resultados](#186-critério-de-registro-dos-resultados)
-- [19. Integração MultiQuery no fluxo completo e observabilidade](#19-integração-multiquery-no-fluxo-completo-e-observabilidade)
+  - [17.3. Alteração estrutural no PostgreSQL](#173-alteracao-estrutural-no-postgresql)
+  - [17.4. Correções nos módulos Python](#174-correcoes-nos-modulos-python)
+  - [17.5. Verificação sintática](#175-verificacao-sintatica)
+  - [17.6. Validação funcional pela interface](#176-validacao-funcional-pela-interface)
+  - [17.7. Mensagens anteriores à implementação](#177-mensagens-anteriores-a-implementacao)
+  - [17.8. Decisões técnicas](#178-decisoes-tecnicas)
+  - [17.9. Regras de acesso e próximos testes](#179-regras-de-acesso-e-proximos-testes)
+- [18. Consolidação da implantação e operação da V1](#18-consolidacao-da-implantacao-e-operacao-da-v1)
+  - [18.1. Reorganização do Painel Estatístico e apresentação de horários](#181-reorganizacao-do-painel-estatistico-e-apresentacao-de-horarios)
+    - [18.1.1. Checklist de validação do painel](#1811-checklist-de-validacao-do-painel)
+  - [18.2. Estabilização operacional após reinicialização do Streamlit Cloud](#182-estabilizacao-operacional-apos-reinicializacao-do-streamlit-cloud)
+  - [18.3. Instrumentação diagnóstica preparada para `background_jobs.py`](#183-instrumentacao-diagnostica-preparada-para-background_jobspy)
+  - [18.4. Encerramento da implantação da V1](#184-encerramento-da-implantacao-da-v1)
+  - [18.5. Roadmap de evolução](#185-roadmap-de-evolucao)
+  - [18.6. Critério de registro dos resultados](#186-criterio-de-registro-dos-resultados)
+- [19. Integração MultiQuery no fluxo completo e observabilidade](#19-integracao-multiquery-no-fluxo-completo-e-observabilidade)
   - [19.1. Metodologia dos testes integrados](#191-metodologia-dos-testes-integrados)
   - [19.2. Quantidade de documentos e roteamento](#192-quantidade-de-documentos-e-roteamento)
-  - [19.3. Latências observadas](#193-latências-observadas)
-  - [19.4. Instrumentação da consulta de origem](#194-instrumentação-da-consulta-de-origem)
-  - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistência-da-métrica-multiquery)
-  - [19.6. Limitações e interpretação dos resultados](#196-limitações-e-interpretação-dos-resultados)
-  - [19.7. Decisão técnica](#197-decisão-técnica)
+  - [19.3. Latências observadas](#193-latencias-observadas)
+  - [19.4. Instrumentação da consulta de origem](#194-instrumentacao-da-consulta-de-origem)
+  - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistencia-da-metrica-multiquery)
+  - [19.6. Limitações e interpretação dos resultados](#196-limitacoes-e-interpretacao-dos-resultados)
+  - [19.7. Decisão técnica](#197-decisao-tecnica)
 
 ## 1. Objetivo e escopo
 
 A Etapa 7 avalia o comportamento do sistema de recuperação aumentada por
 geração (RAG), considerando separadamente:
 
--   recuperação semântica pelo Retriever;
--   reordenação dos candidatos pelo Reranker;
--   cobertura de perguntas que dependem de vários documentos;
--   comportamento do threshold utilizado no roteamento do LangGraph;
--   estratégias experimentais para ampliar e melhorar a recuperação;
--   comparação de modelos de embeddings;
--   estabilidade das dependências necessárias aos experimentos;
--   registro da integração funcional da interface Streamlit com o fluxo
+- recuperação semântica pelo Retriever;
+- reordenação dos candidatos pelo Reranker;
+- cobertura de perguntas que dependem de vários documentos;
+- comportamento do threshold utilizado no roteamento do LangGraph;
+- estratégias experimentais para ampliar e melhorar a recuperação;
+- comparação de modelos de embeddings;
+- estabilidade das dependências necessárias aos experimentos;
+- registro da integração funcional da interface Streamlit com o fluxo
     RAG.
 
 A base documental utilizada nos testes é composta por 15 arquivos TXT
@@ -124,12 +124,10 @@ experimento; não representam garantia de desempenho para qualquer
 pergunta.
 
 ## 2. Ambiente e componentes avaliados
-
-  ---------------------------------------------------------------------
   Componente                         Configuração utilizada
   ---------------------------------- ----------------------------------
   Embeddings inicial                 `intfloat/multilingual-e5-small`
-                                     --- 384 dimensões
+                                     - 384 dimensões
 
   Banco vetorial                     ChromaDB persistente
 
@@ -153,8 +151,6 @@ pergunta.
   Prompts                            Instruções centralizadas em
                                      `src/prompts.py` por meio de
                                      `build_prompt()`
-  ---------------------------------------------------------------------
-
 O E5 utiliza os prefixos `passage:` para documentos indexados e `query:`
 para perguntas. Os scores do Cross-Encoder observados nos experimentos
 são saídas do modelo com função de ativação Sigmoid. Não devem ser
@@ -163,8 +159,6 @@ interpretados como probabilidades calibradas.
 ## 3. Organização dos scripts
 
 Os testes foram organizados cronologicamente em `tests/`:
-
-  ----------------------------------------------------------------------
   Script                                   Finalidade
   ---------------------------------------- -----------------------------
   `test_01_retrieval.py`                   Avaliação inicial da
@@ -200,11 +194,9 @@ Os testes foram organizados cronologicamente em `tests/`:
 
   `test_10_generator_evaluation.py`        Avaliação do Generator com
                                            Top 3 e Top 5
-  ----------------------------------------------------------------------
-
 ## 4. Testes iniciais
 
-### 4.1. Teste 01 --- Retriever
+### 4.1. Teste 01 - Retriever
 
 Foi utilizado um conjunto de 15 perguntas, cada uma associada a um
 documento esperado. O Retriever consultou os dez documentos mais
@@ -225,7 +217,7 @@ apareceu na quarta posição.
 **Limitação:** o resultado de 100% vale apenas para as 15 perguntas
 utilizadas.
 
-### 4.2. Teste 02 --- Reranker
+### 4.2. Teste 02 - Reranker
 
 O mesmo conjunto de 15 perguntas foi utilizado. Para cada pergunta, o
 Retriever retornou até dez candidatos e o Reranker selecionou os três
@@ -258,14 +250,12 @@ O caso demonstrou que o Retriever pode recuperar o documento correto,
 mas o Reranker pode deixá-lo fora do contexto final quando há limite de
 seleção.
 
-### 4.3. Teste 03 --- Avaliação semântica com múltiplos documentos
+### 4.3. Teste 03 - Avaliação semântica com múltiplos documentos
 
 Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta,
 foi definida uma lista de documentos essenciais e complementares.
 
 #### 4.3.1. Matriz de relevância
-
-  -----------------------------------------------------------------------
   Pergunta                Documentos essenciais   Documentos
                                                   complementares
   ----------------------- ----------------------- -----------------------
@@ -290,9 +280,7 @@ foi definida uma lista de documentos essenciais e complementares.
 
   **Total de              **17**                  **4**
   associações**                                   
-  -----------------------------------------------------------------------
-
-#### 4.3.2. Resultados do Retriever --- Top 10
+#### 4.3.2. Resultados do Retriever - Top 10
 
   Categoria                       Encontrados   Esperados   Recall global
   ----------------------------- ------------- ----------- ---------------
@@ -307,7 +295,7 @@ somente três dos seis documentos essenciais entre os dez primeiros.
 `004_passagens_aereas.txt`, `005_hospedagem.txt` e
 `009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
 
-#### 4.3.3. Resultados do Reranker --- Top 3 e Top 5
+#### 4.3.3. Resultados do Reranker - Top 3 e Top 5
 
 **Recall global**
 
@@ -331,7 +319,7 @@ latência também precisam ser avaliadas.
 
 ## 5. Diagnóstico do Retriever e dos documentos
 
-### 5.1. Teste 04 --- Formulações abrangentes e específicas
+### 5.1. Teste 04 - Formulações abrangentes e específicas
 
 O diagnóstico comparou perguntas abrangentes com consultas específicas
 para investigar a ausência de determinados documentos nos resultados. Os
@@ -370,7 +358,7 @@ embeddings seja a causa da falha nas perguntas abrangentes.
 
 ## 6. Experimentos com Multi-Query e Reranker
 
-### 6.1. Teste 05 --- Multi-Query Retrieval
+### 6.1. Teste 05 - Multi-Query Retrieval
 
 Foi avaliada a utilização de três consultas pré-definidas para decompor
 uma pergunta composta sobre despesas de viagem. A união dos resultados
@@ -382,12 +370,10 @@ avaliação: havia divergência entre os nomes/IDs esperados e os
 utilizados na associação do gabarito. Portanto, aquele resultado inicial
 de 0/6 não deve ser interpretado como desempenho real da estratégia.
 
-### 6.2. Teste 06 --- Multi-Query com Reranker
+### 6.2. Teste 06 - Multi-Query com Reranker
 
 A comparação foi realizada sobre a pergunta composta relacionada a
 despesas de viagem, cujo gabarito continha seis documentos essenciais.
-
-  ---------------------------------------------------------------------
   Estratégia          Recall dos essenciais no          Cobertura dos 6
                       Top 10                                 essenciais
   ------------------- ------------------------ ------------------------
@@ -402,8 +388,6 @@ despesas de viagem, cujo gabarito continha seis documentos essenciais.
   agregação do maior                           
   score das                                    
   subconsultas                                 
-  ---------------------------------------------------------------------
-
 A agregação do maior score por documento melhorou a cobertura no Top 3 e
 Top 5 em relação à ordenação pela pergunta original, mas não alterou o
 resultado no Top 10:
@@ -424,13 +408,13 @@ scores por documento foram utilizados na ordenação final.
 As subconsultas ajudam a separar intenções distintas. Em um dos
 experimentos, os resultados mais relevantes por subconsulta foram:
 
--   Subconsulta sobre passagens e hospedagem: `004_passagens_aereas.txt`
+- Subconsulta sobre passagens e hospedagem: `004_passagens_aereas.txt`
     ficou em primeiro (score 0,6771) e `005_hospedagem.txt` em terceiro
     (0,1135).
--   Subconsulta sobre alimentação, transporte e despesas não
+- Subconsulta sobre alimentação, transporte e despesas não
     reembolsáveis: `006_alimentacao.txt` ficou em primeiro (0,9704) e
     `008_despesas_nao_reembolsaveis.txt` em segundo (0,7418).
--   Subconsulta sobre documentos, comprovantes e prestação de contas:
+- Subconsulta sobre documentos, comprovantes e prestação de contas:
     `010_prazo_para_prestacao_de_contas.txt` ficou em primeiro (0,7438)
     e `009_comprovacao_das_despesas.txt` em quinto (0,0752).
 
@@ -439,13 +423,11 @@ nesse conjunto, mas ainda não resolveu toda a cobertura.
 
 ## 7. Variações de formulação do Reranker
 
-### 7.1. Teste 07 --- Variações para comprovação de despesas
+### 7.1. Teste 07 - Variações para comprovação de despesas
 
 Foi investigado o comportamento do documento
 `009_comprovacao_das_despesas.txt` usando o mesmo conjunto de 13
 candidatos e diferentes formulações.
-
-  ---------------------------------------------------------------------
   Formulação             Posição do             Score       Recall@5 do
                       documento 009                    gabarito de seis
                                                              documentos
@@ -483,8 +465,6 @@ candidatos e diferentes formulações.
   prestação de                                        
   contas de uma                                       
   viagem?"                                            
-  ---------------------------------------------------------------------
-
 A formulação com os termos "notas fiscais", "recibos", "comprovantes" e
 "solicitar reembolso" melhorou significativamente a posição do documento
 nesse experimento.
@@ -494,15 +474,15 @@ nesse experimento.
 Os documentos relacionados apresentam sobreposição de vocabulário e de
 assuntos:
 
--   `009_comprovacao_das_despesas.txt`: exige nota fiscal ou recibo
+- `009_comprovacao_das_despesas.txt`: exige nota fiscal ou recibo
     válido, identificação do estabelecimento, data e valor; comprovantes
     ilegíveis ou incompletos podem ser rejeitados.
--   `008_despesas_nao_reembolsaveis.txt`: descreve despesas pessoais e
+- `008_despesas_nao_reembolsaveis.txt`: descreve despesas pessoais e
     outros gastos não reembolsáveis, incluindo despesas sem comprovação
     documental.
--   `007_transporte_terrestre.txt`: trata de modalidades de transporte,
+- `007_transporte_terrestre.txt`: trata de modalidades de transporte,
     autorização e valores por quilômetro.
--   `010_prazo_para_prestacao_de_contas.txt`: estabelece o prazo de até
+- `010_prazo_para_prestacao_de_contas.txt`: estabelece o prazo de até
     cinco dias úteis após o retorno e a organização dos comprovantes e
     gastos por categoria.
 
@@ -510,7 +490,7 @@ A hipótese levantada é que o vocabulário da pergunta e a sobreposição
 entre documentos influenciam a pontuação e a ordenação. Os resultados
 não justificam, por si só, alterar os arquivos-fonte ou os modelos.
 
-### 7.3. Teste 08 --- Comprovação
+### 7.3. Teste 08 - Comprovação
 
 O experimento utilizou Multi-Query para reunir candidatos antes de
 comparar quatro formulações da pergunta. A união das três consultas
@@ -518,20 +498,18 @@ produziu 13 documentos únicos, incluindo os seis documentos definidos
 como essenciais para o cenário.
 
 **Resultados do Reranker:**
-
-  --------------------------------------------------------------------------------------
   Formulação      Posição do     Score do   Recall@3   Recall@5    Recall@10   Recall@13
                    documento    documento                                    
                          009          009                                    
   -------------- ----------- ------------ ---------- ---------- ------------ -----------
-  Original ---            5º       0,0752        0/6        1/6    3/6 (50%)         6/6
+  Original -            5º       0,0752        0/6        1/6    3/6 (50%)         6/6
   documentos e                                         (16,67%)              
   comprovantes                                                               
   para prestar                                                               
   contas                                                                     
 
   Alternativa 1       **1º**   **0,9918**        2/6      **3/6        **5/6         6/6
-  --- notas                                 (33,33%)    (50%)**   (83,33%)** 
+  - notas                                 (33,33%)    (50%)**   (83,33%)** 
   fiscais,                                                                   
   recibos e                                                                  
   comprovantes                                                               
@@ -539,19 +517,15 @@ como essenciais para o cenário.
   reembolso                                                                  
 
   Alternativa 2           8º       0,0157        0/6        1/6    3/6 (50%)         6/6
-  --- comprovar                                        (16,67%)              
+  - comprovar                                        (16,67%)              
   os gastos da                                                               
   viagem                                                                     
 
   Alternativa 3           8º       0,0070        0/6        0/6    3/6 (50%)         6/6
-  --------------------------------------------------------------------------------------
-
 procedimentos e\
 documentos para\
 prestação de\
 contas\
----------------------------------------------------------------------------------------
-
 A Alternativa 1 apresentou o melhor resultado. O documento
 `009_comprovacao_das_despesas` passou para a primeira posição, e a
 cobertura dos seis documentos essenciais chegou a 5/6 no Top 10. As
@@ -573,7 +547,7 @@ A execução foi concluída sem necessidade de inserir ajustes manuais de
 `sys.path` no script. O aviso de requisições não autenticadas ao Hugging
 Face apareceu durante o carregamento, mas não impediu o experimento.
 
-## 8. Comparação de modelos de embeddings --- Teste 09
+## 8. Comparação de modelos de embeddings - Teste 09
 
 ### 8.1. Objetivo
 
@@ -670,8 +644,6 @@ independente (`EphemeralClient`), sem alterar o banco vetorial
 persistente do projeto.
 
 **Resultados consolidados da execução:**
-
-  -------------------------------------------------------------------------------------------------
   Modelo                      Dimensões   Recall@5   Recall@10       MRR@10  Geração dos   Consulta
                                                                             embeddings /      média
                                                                                indexação 
@@ -682,8 +654,6 @@ persistente do projeto.
   `multilingual-e5-base`            768       100%        100%       0,9133       3,44 s   0,1920 s
 
   `bge-m3`                         1024       100%        100%   **0,9333**      11,99 s   0,5453 s
-  -------------------------------------------------------------------------------------------------
-
 Os três modelos encontraram o documento esperado entre os cinco
 primeiros resultados para todas as 15 perguntas. O MRR@10 diferenciou a
 posição dos documentos: o BGE-M3 apresentou o maior valor (0,9333),
@@ -718,7 +688,7 @@ python -m tests.test_09_embedding_comparison
 A mensagem final do script confirmou que o banco vetorial principal não
 foi alterado.
 
-## 9. Avaliação do Generator --- Teste 10
+## 9. Avaliação do Generator - Teste 10
 
 ### 9.1. Objetivo e metodologia
 
@@ -726,17 +696,17 @@ Foi criado o script `tests/test_10_generator_evaluation.py` para avaliar
 a resposta final do RAG em 15 perguntas distribuídas em cinco
 categorias:
 
--   respostas diretas (perguntas 1 a 3);
--   perguntas que exigem múltiplos documentos (4 a 6);
--   respostas parcialmente disponíveis na documentação (7 a 9);
--   informações ausentes na base (10 a 12);
--   perguntas fora do escopo documental (13 a 15).
+- respostas diretas (perguntas 1 a 3);
+- perguntas que exigem múltiplos documentos (4 a 6);
+- respostas parcialmente disponíveis na documentação (7 a 9);
+- informações ausentes na base (10 a 12);
+- perguntas fora do escopo documental (13 a 15).
 
 O teste foi executado duas vezes, mantendo as mesmas perguntas e
 alterando somente a quantidade de documentos selecionados pelo Reranker:
 
--   **Top 3:** `retriever_top_k=10` e `reranker_top_k=3`;
--   **Top 5:** `retriever_top_k=10` e `reranker_top_k=5`.
+- **Top 3:** `retriever_top_k=10` e `reranker_top_k=3`;
+- **Top 5:** `retriever_top_k=10` e `reranker_top_k=5`.
 
 Em ambas as execuções foram registrados os tokens de entrada, tokens de
 saída, total de tokens e tempos do Retriever + Reranker, Generator e
@@ -778,9 +748,7 @@ ambiente de execução e não garantias de latência.
 
 A análise foi feita comparando as respostas geradas com os pontos
 esperados definidos no gabarito de cada pergunta.
-
-  ------------------------------------------------------------------------
-  Teste        Categoria    Observação --- Top 3          Observação ---
+  Teste        Categoria    Observação - Top 3          Observação ---
                                                           Top 5 (avaliação
                                                           completa)
   ------------ ------------ ----------------------------- ----------------
@@ -845,15 +813,11 @@ esperados definidos no gabarito de cada pergunta.
 
   13 a 15      Fora de      Recusou responder com base em Mesmo
                escopo       conhecimento externo          comportamento
-  ------------------------------------------------------------------------
-
-### 9.5. Reexecução seletiva --- Top 5 nos casos 4, 5, 6 e 9
+### 9.5. Reexecução seletiva - Top 5 nos casos 4, 5, 6 e 9
 
 Após a avaliação completa, os casos compostos 4, 5, 6 e 9 foram
 executados novamente com `reranker_top_k=5`, para examinar com mais
 detalhe as respostas e os documentos efetivamente recuperados.
-
-  ---------------------------------------------------------------------------------
   Teste    Documentos recuperados no Top 5         Resultado da resposta
   -------- --------------------------------------- --------------------------------
   4        `014_viagens_emergenciais.txt`,         Resposta completa sobre
@@ -894,8 +858,6 @@ detalhe as respostas e os documentos efetivamente recuperados.
                                                    contexto, a resposta não
                                                    detalhou as despesas não
                                                    reembolsáveis.
-  ---------------------------------------------------------------------------------
-
 A reexecução confirmou que o Top 5 melhora a cobertura em alguns casos,
 mas não elimina as limitações do Retriever nem garante que o Generator
 utilize todos os dados relevantes presentes no contexto.
@@ -908,7 +870,7 @@ usar "transporte", sem "terrestre", pois essa expressão corresponde
 melhor ao vocabulário encontrado no corpo do documento. O resultado
 desse teste será registrado somente após a execução.
 
-### 9.6. Teste adicional de formulação --- uso do termo "transporte"
+### 9.6. Teste adicional de formulação - uso do termo "transporte"
 
 Foi repetido o Teste 6 com a pergunta:
 
@@ -966,19 +928,19 @@ interface Streamlit.
 
 ### 9.8. Limitações da comparação
 
--   As execuções utilizaram as mesmas perguntas e a mesma configuração
+- As execuções utilizaram as mesmas perguntas e a mesma configuração
     de Retriever, mas a geração do LLM pode variar entre chamadas.
--   A avaliação qualitativa foi realizada comparando as respostas com os
+- A avaliação qualitativa foi realizada comparando as respostas com os
     pontos esperados do gabarito; não foi utilizada uma métrica
     automática de avaliação semântica.
--   O Top 5 aumenta a quantidade de contexto enviada ao Generator, mas
+- O Top 5 aumenta a quantidade de contexto enviada ao Generator, mas
     não garante que todos os documentos necessários sejam recuperados
     nem que todas as informações do contexto sejam mencionadas na
     resposta.
--   No Teste 6, o documento 007 não entrou nos dez candidatos do
+- No Teste 6, o documento 007 não entrou nos dez candidatos do
     Retriever; a limitação não foi causada pela seleção Top 5 do
     Reranker.
--   Os resultados são específicos para esta base documental e este
+- Os resultados são específicos para esta base documental e este
     conjunto de perguntas.
 
 ## 10. Conclusões gerais
@@ -1025,7 +987,7 @@ resultados permitem registrar as seguintes observações:
     Retriever, ainda não é possível atribuir a falha ao Retriever ou ao
     Reranker.
 
-## 11. Integração da interface Streamlit --- implementação e validação inicial
+## 11. Integração da interface Streamlit - implementação e validação inicial
 
 Após a conclusão da avaliação experimental da Etapa 7, foi implementada
 a interface web em `app.py`. Esta seção registra a integração funcional
@@ -1037,16 +999,16 @@ automatizados da interface.
 
 A página utiliza Streamlit em layout amplo e apresenta:
 
--   cabeçalho com o título **Assistente Corporativo** e uma mensagem
+- cabeçalho com o título **Assistente Corporativo** e uma mensagem
     inicial;
--   área principal de conversa, com mensagens do usuário e do
+- área principal de conversa, com mensagens do usuário e do
     assistente;
--   campo `st.chat_input()` para envio de perguntas;
--   botão **Nova conversa**, que cria uma nova conversa sem apagar as
+- campo `st.chat_input()` para envio de perguntas;
+- botão **Nova conversa**, que cria uma nova conversa sem apagar as
     anteriores;
--   painel de **Perguntas recentes**, que lista até cinco perguntas
+- painel de **Perguntas recentes**, que lista até cinco perguntas
     únicas da conversa ativa, da mais recente para a mais antiga;
--   painel de **Conversas anteriores**, que permite recuperar uma
+- painel de **Conversas anteriores**, que permite recuperar uma
     conversa registrada em `st.session_state`.
 
 As conversas e mensagens são mantidas no estado da sessão do Streamlit.
@@ -1056,40 +1018,23 @@ demonstrada no código analisado.
 
 ### 11.2. Formatação dos textos nas laterais
 
-Foi adicionada a função `escapar_markdown()` para escapar caracteres
-especiais de Markdown nos rótulos dos botões de perguntas recentes e
-conversas anteriores. O objetivo é evitar que textos copiados pelo
-colaborador sejam interpretados como formatação nesses elementos
-laterais.
-
-A função é aplicada aos textos passados para `st.button()`. Na área
-central, as mensagens continuam sendo apresentadas por
-`st.markdown(message["content"])`; portanto, o tratamento de caracteres
-especiais no conteúdo integral das mensagens deve ser validado
-separadamente caso se deseje exibição literal também nessa área.
+A função auxiliar `escapar_markdown()` foi retirada da implementação. Os
+rótulos dos botões de perguntas recentes e conversas anteriores utilizam
+os textos correspondentes sem essa etapa de escape. A documentação não
+atribui à aplicação atual um tratamento que já não existe no código.
 
 ### 11.3. Indicador personalizado de processamento
 
-O indicador nativo de execução do Streamlit é ocultado por uma regra CSS
-direcionada a `[data-testid="stStatusWidget"]`. Em seu lugar,
-`mostrar_processamento()` utiliza `streamlit.components.v1.html()` para
-renderizar um pequeno documento HTML em iframe isolado.
+A função `mostrar_processamento()` utiliza `st.iframe()` para renderizar
+o indicador em um iframe isolado. O conteúdo inclui HTML, CSS e
+JavaScript responsáveis pela apresentação e pela solicitação de rolagem
+automática da página durante o processamento. A API antiga
+`streamlit.components.v1.html()` foi substituída por `st.iframe()`.
 
-O indicador apresenta:
-
--   um avião fixo à esquerda;
--   rotação contínua sobre o próprio eixo, com duração de `1.7s` e
-    temporização linear;
--   texto "Analisando documentos e preparando resposta...";
--   suporte à preferência de acessibilidade `prefers-reduced-motion`,
-    que desativa a animação quando aplicável.
-
-Durante os ajustes, houve uma tentativa anterior em que o HTML foi
-exibido como texto na página. A implementação atual utiliza
-`components.html()` em vez de inserir o bloco HTML como Markdown,
-evitando esse problema. A validação visual mais recente confirmou o
-avião parado na posição lateral, girando sobre o próprio eixo, sem
-atravessar a tela.
+O indicador apresenta um avião posicionado à esquerda, rotação contínua
+sobre o próprio eixo com duração de `1.7s`, texto
+"Analisando documentos e preparando resposta..." e suporte à preferência
+`prefers-reduced-motion`, que desativa a animação quando aplicável.
 
 ### 11.4. Integração da pergunta com o RAG
 
@@ -1117,12 +1062,12 @@ métrica confirmada.
 
 O fluxo de execução apresenta um possível motivo técnico:
 
--   `app.py` importa `app` de `src.graph` logo no início;
--   `src.graph` importa `src.retriever` e `src.generator`;
--   `src.retriever` importa `generate_embeddings` e `rerank_documents`;
--   `src.embeddings` instancia `SentenceTransformer(EMBEDDING_MODEL)` no
+- `app.py` importa `app` de `src.graph` logo no início;
+- `src.graph` importa `src.retriever` e `src.generator`;
+- `src.retriever` importa `generate_embeddings` e `rerank_documents`;
+- `src.embeddings` instancia `SentenceTransformer(EMBEDDING_MODEL)` no
     escopo do módulo;
--   `src.reranker` instancia `CrossEncoder(RERANKER_MODEL)` no escopo do
+- `src.reranker` instancia `CrossEncoder(RERANKER_MODEL)` no escopo do
     módulo.
 
 Consequentemente, a importação do grafo pela interface pode provocar o
@@ -1140,29 +1085,29 @@ consulta. Somente depois dessa medição serão avaliadas alternativas como
 
 ### 11.6. Limites da validação atual
 
--   A implementação visual do indicador de processamento foi validada
+- A implementação visual do indicador de processamento foi validada
     manualmente no navegador.
--   A criação de conversas, a seleção de perguntas recentes e a
+- A criação de conversas, a seleção de perguntas recentes e a
     recuperação de conversas anteriores estão implementadas no código;
     ainda precisam de uma bateria sistemática de testes.
--   O tratamento de Markdown foi aplicado aos rótulos dos botões
+- O tratamento de Markdown foi aplicado aos rótulos dos botões
     laterais, mas não está aplicado ao conteúdo das mensagens centrais.
--   O histórico de conversas permanece em `st.session_state`; a
+- O histórico de conversas permanece em `st.session_state`; a
     persistência nas tabelas `conversations` e `messages` está pendente.
--   A otimização do tempo de abertura deve ser acompanhada por medições
+- A otimização do tempo de abertura deve ser acompanhada por medições
     no ambiente de implantação.
--   A dependência `streamlit` está declarada em `requirements.txt`.
+- A dependência `streamlit` está declarada em `requirements.txt`.
 
-## 12. Registro da Etapa 9 --- arquitetura de usuários e hospedagem
+## 12. Registro da Etapa 9 - arquitetura de usuários e hospedagem
 
 ### 12.1. Escopo
 
 Foram definidos dois requisitos para a evolução do Assistente
 Corporativo:
 
--   O cadastro e o gerenciamento de usuários serão exclusivos do
+- O cadastro e o gerenciamento de usuários serão exclusivos do
     administrador; não haverá cadastro público.
--   A hospedagem terá como objetivo uma demonstração pública, acessível
+- A hospedagem terá como objetivo uma demonstração pública, acessível
     pela internet, com autenticação obrigatória para utilizar o
     assistente.
 
@@ -1180,10 +1125,10 @@ como componentes do RAG.
 
 A separação de responsabilidades prevista é:
 
--   PostgreSQL: dados transacionais e histórico multiusuário.
--   Serviço de autenticação: identidade, credenciais e sessão.
--   ChromaDB: vetores e documentos usados na recuperação semântica.
--   LangGraph: orquestração das etapas Retrieve, Rerank e Generate.
+- PostgreSQL: dados transacionais e histórico multiusuário.
+- Serviço de autenticação: identidade, credenciais e sessão.
+- ChromaDB: vetores e documentos usados na recuperação semântica.
+- LangGraph: orquestração das etapas Retrieve, Rerank e Generate.
 
 A utilização de Supabase Auth é a opção preferencial a validar, não uma
 integração concluída. A persistência do ChromaDB no ambiente de produção
@@ -1194,10 +1139,10 @@ da aplicação hospedada não será presumido como persistente.
 
 A aplicação utiliza as seguintes configurações:
 
--   `COLLECTION_NAME = "assistente_corporativo"`
--   `EMBEDDING_MODEL = "intfloat/multilingual-e5-small"`
--   `RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"`
--   `RERANKER_THRESHOLD = 0.10`
+- `COLLECTION_NAME = "assistente_corporativo"`
+- `EMBEDDING_MODEL = "intfloat/multilingual-e5-small"`
+- `RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"`
+- `RERANKER_THRESHOLD = 0.10`
 
 O threshold permanece experimental e deve ser avaliado em conjunto com
 os resultados dos testes semânticos. Essas configurações são mantidas
@@ -1208,17 +1153,17 @@ como referência para a execução dos testes do RAG.
 Os testes abaixo ainda não foram executados. Deverão ser realizados após
 a implementação:
 
--   [ ] Visitante não autenticado não consegue acessar o chat.
--   [ ] Usuário comum não consegue criar ou administrar contas.
--   [ ] Administrador consegue criar, bloquear e reativar usuários.
--   [ ] Usuário comum acessa somente suas próprias conversas e
+- [ ] Visitante não autenticado não consegue acessar o chat.
+- [ ] Usuário comum não consegue criar ou administrar contas.
+- [ ] Administrador consegue criar, bloquear e reativar usuários.
+- [ ] Usuário comum acessa somente suas próprias conversas e
     mensagens.
--   [ ] Tentativas de acesso a registros de outro usuário são negadas no
+- [ ] Tentativas de acesso a registros de outro usuário são negadas no
     backend.
--   [ ] Sessão expirada exige nova autenticação.
--   [ ] Usuário bloqueado perde acesso conforme a regra definida.
--   [ ] Segredos não aparecem no GitHub, no navegador ou nos logs.
--   [ ] Reinicialização/redeploy não provoca perda dos documentos e
+- [ ] Sessão expirada exige nova autenticação.
+- [ ] Usuário bloqueado perde acesso conforme a regra definida.
+- [ ] Segredos não aparecem no GitHub, no navegador ou nos logs.
+- [ ] Reinicialização/redeploy não provoca perda dos documentos e
     vetores necessários ao RAG.
 
 **Status da etapa:** a camada estrutural do Supabase foi criada e
@@ -1233,13 +1178,13 @@ implantação pública implementados ou testados.
 
 O módulo `src/database.py` centraliza a conexão com o Supabase:
 
--   Lê `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do ambiente ou dos
+- Lê `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do ambiente ou dos
     Secrets do Streamlit.
--   Cria e mantém um cliente compartilhado em cache.
--   Permite renovar o cliente com `refresh=True`.
--   Oferece modo opcional (`required=False`) e obrigatório
+- Cria e mantém um cliente compartilhado em cache.
+- Permite renovar o cliente com `refresh=True`.
+- Oferece modo opcional (`required=False`) e obrigatório
     (`required=True`).
--   Evita expor credenciais nos logs.
+- Evita expor credenciais nos logs.
 
 A chave `service_role` ignora RLS e é utilizada somente nas operações
 internas do backend. Ela não representa a autenticação de um usuário da
@@ -1249,15 +1194,15 @@ aplicação e não deve ser exposta ao navegador.
 
 O módulo `src/metrics.py` implementa:
 
--   `start_execution()`: cria uma execução em `rag_executions`, com
+- `start_execution()`: cria uma execução em `rag_executions`, com
     UUID, horário UTC e estado inicial `running`.
--   `save_stage_metric()`: registra métricas das etapas Retriever,
+- `save_stage_metric()`: registra métricas das etapas Retriever,
     Reranker e Gemini em `rag_stage_metrics`.
--   `finish_execution()`: atualiza horário final, duração total e estado
+- `finish_execution()`: atualiza horário final, duração total e estado
     final (`success`, `error` ou `no_documents`).
--   `save_execution_owner()`: permite registrar separadamente a relação
+- `save_execution_owner()`: permite registrar separadamente a relação
     entre execução, usuário e conversa.
--   `is_metrics_enabled()`: verifica se as credenciais necessárias estão
+- `is_metrics_enabled()`: verifica se as credenciais necessárias estão
     configuradas.
 
 As métricas de etapa contemplam duração, quantidades de entrada e saída,
@@ -1292,25 +1237,25 @@ API.
 
 **Implementado no fluxo:**
 
--   Registro inicial da execução.
--   Coleta de métricas de Retriever, Reranker e Gemini.
--   Persistência das métricas por etapa.
--   Finalização da execução com estado e duração total.
--   Tratamento de falhas de telemetria para não interromper o RAG.
+- Registro inicial da execução.
+- Coleta de métricas de Retriever, Reranker e Gemini.
+- Persistência das métricas por etapa.
+- Finalização da execução com estado e duração total.
+- Tratamento de falhas de telemetria para não interromper o RAG.
 
 **Pendências de integração:**
 
--   Chamar `save_execution_owner()` com o usuário autenticado e o ID da
+- Chamar `save_execution_owner()` com o usuário autenticado e o ID da
     conversa.
--   Concluir os testes de autorização dos papéis e o isolamento
+- Concluir os testes de autorização dos papéis e o isolamento
     multiusuário.
--   Persistir conversas e mensagens nas tabelas relacionais.
--   Testar falhas de conexão e gravação no Supabase.
--   Conferir os registros das três tabelas de métricas após execuções de
+- Persistir conversas e mensagens nas tabelas relacionais.
+- Testar falhas de conexão e gravação no Supabase.
+- Conferir os registros das três tabelas de métricas após execuções de
     sucesso, ausência de documentos e erro.
--   Comparar as durações persistidas com os tempos observados na
+- Comparar as durações persistidas com os tempos observados na
     execução.
--   Confirmar que perguntas, respostas e chunks não sejam gravados nas
+- Confirmar que perguntas, respostas e chunks não sejam gravados nas
     tabelas técnicas.
 
 ### 13.5. Funcionalidades da interface mantidas
@@ -1318,15 +1263,15 @@ API.
 A implementação da telemetria mantém as funcionalidades existentes da
 interface:
 
--   Conversas e alternância entre conversas durante a sessão.
--   Até cinco perguntas recentes únicas, com seleção para reutilização.
--   Escape de Markdown nos rótulos laterais.
--   Exibição imediata da pergunta enviada.
--   Respostas formatadas em Markdown.
--   Expander dos documentos utilizados e downloads disponíveis.
--   Indicador personalizado de processamento com animação.
--   Tentativa de rolagem automática.
--   Execução da recuperação e geração pelo LangGraph.
+- Conversas e alternância entre conversas durante a sessão.
+- Até cinco perguntas recentes únicas, com seleção para reutilização.
+- Escape de Markdown nos rótulos laterais.
+- Exibição imediata da pergunta enviada.
+- Respostas formatadas em Markdown.
+- Expander dos documentos utilizados e downloads disponíveis.
+- Indicador personalizado de processamento com animação.
+- Tentativa de rolagem automática.
+- Execução da recuperação e geração pelo LangGraph.
 
 A persistência do histórico ainda é mantida em `st.session_state`; a
 integração com `conversations` e `messages` permanece pendente.
@@ -1337,20 +1282,20 @@ integração com `conversations` e `messages` permanece pendente.
 
 As funções auxiliares configuradas no banco são:
 
--   `public.is_active_user()`
--   `public.is_admin()`
--   `public.is_support()`
--   `public.is_collaborator()`
+- `public.is_active_user()`
+- `public.is_admin()`
+- `public.is_support()`
+- `public.is_collaborator()`
 
 As consultas ao catálogo do PostgreSQL retornaram os seguintes
 resultados:
 
--   As quatro funções pertencem a `postgres`.
--   As quatro utilizam `SECURITY DEFINER` e linguagem SQL `STABLE`.
--   `anon` não possui `EXECUTE`; `authenticated` possui `EXECUTE`.
--   Todas configuram `search_path` vazio (`SET search_path TO ''`).
--   As referências usam `public.profiles` e `auth.uid()` explicitamente.
--   As funções verificam `status = 'active'`; as funções de papel também
+- As quatro funções pertencem a `postgres`.
+- As quatro utilizam `SECURITY DEFINER` e linguagem SQL `STABLE`.
+- `anon` não possui `EXECUTE`; `authenticated` possui `EXECUTE`.
+- Todas configuram `search_path` vazio (`SET search_path TO ''`).
+- As referências usam `public.profiles` e `auth.uid()` explicitamente.
+- As funções verificam `status = 'active'`; as funções de papel também
     verificam o respectivo valor de `role`.
 
 A configuração estrutural das funções está concluída. Os testes
@@ -1359,8 +1304,6 @@ funcionais com sessões autenticadas permanecem pendentes.
 ### 14.2. Políticas RLS
 
 O banco possui 12 políticas distribuídas entre as sete tabelas:
-
-  -------------------------------------------------------------------------------------
   Tabela                   Políticas identificadas                    Regra resumida
   ------------------------ ------------------------------------------ -----------------
   `profiles`               `profiles_admin_update`,                   Usuário consulta
@@ -1400,8 +1343,6 @@ O banco possui 12 políticas distribuídas entre as sete tabelas:
                                                                       consultam
                                                                       métricas por
                                                                       etapa
-  -------------------------------------------------------------------------------------
-
 A inspeção confirma a definição das políticas no catálogo. Ainda é
 necessário testar o comportamento com tokens/sessões reais de cada
 papel.
@@ -1410,13 +1351,13 @@ papel.
 
 As sete tabelas estão com `relrowsecurity = true`:
 
--   `profiles`
--   `conversations`
--   `messages`
--   `activity_logs`
--   `rag_execution_owners`
--   `rag_executions`
--   `rag_stage_metrics`
+- `profiles`
+- `conversations`
+- `messages`
+- `activity_logs`
+- `rag_execution_owners`
+- `rag_executions`
+- `rag_stage_metrics`
 
 Todas apresentaram `relforcerowsecurity = false`. Isso não desabilita
 RLS para os papéis normais da aplicação; proprietários e papéis
@@ -1424,12 +1365,12 @@ privilegiados podem ter tratamento especial no PostgreSQL.
 
 Privilégios observados:
 
--   `anon`: sem `SELECT`, `INSERT`, `UPDATE` ou `DELETE` nas sete
+- `anon`: sem `SELECT`, `INSERT`, `UPDATE` ou `DELETE` nas sete
     tabelas.
--   `authenticated`: `SELECT` nas sete; `INSERT` em `conversations` e
+- `authenticated`: `SELECT` nas sete; `INSERT` em `conversations` e
     `messages`; `UPDATE` em `profiles` e `conversations`; `DELETE` em
     `conversations`.
--   As políticas RLS restringem as linhas e operações efetivamente
+- As políticas RLS restringem as linhas e operações efetivamente
     permitidas a cada usuário.
 
 Todas as sete tabelas apresentaram `postgres` como proprietário.
@@ -1811,12 +1752,12 @@ a execução de todos os itens do checklist.
 
 ### 18.2. Estabilização operacional após reinicialização do Streamlit Cloud
 
-Durante a operação da V1 no Streamlit Community Cloud, observamos uma
+Durante a operação da V1 no Streamlit Community Cloud, ocorreu uma
 ocorrência pontual em que os logs esperados de execução do RAG deixaram de
 aparecer. Após reiniciarmos a aplicação pelo Streamlit Cloud, os registros
 voltaram a ser apresentados e o processamento foi retomado.
 
-No log posterior ao reboot identificamos duas execuções completas e
+O log posterior ao reboot registrou duas execuções completas e
 bem-sucedidas:
 
 - **Execução 1:** aproximadamente 54,65 segundos. O fluxo registrou
@@ -1864,7 +1805,7 @@ prevenir a substituição de alterações posteriores.
 
 ### 18.4. Encerramento da implantação da V1
 
-Consideramos concluída a implantação inicial da V1 no Streamlit Community
+A implantação inicial da V1 no Streamlit Community Cloud foi concluída.
 Cloud para fins de transição à fase de evolução. A aplicação publicada
 integra interface, autenticação, processamento RAG, persistência de
 conversas e respostas e gravação das métricas técnicas. As execuções
@@ -1873,7 +1814,7 @@ casos observados.
 
 O encerramento da implantação não representa certificação definitiva de
 estabilidade, nem conclusão de todos os testes de autorização e segurança.
-Mantemos o acompanhamento operacional e a validação contínua dos papéis,
+O acompanhamento operacional e a validação contínua dos papéis permanecem necessários,
 das permissões e do isolamento dos dados.
 
 ### 18.5. Roadmap de evolução
@@ -1944,4 +1885,4 @@ A base de avaliação contém 15 arquivos TXT curtos. Parte das perguntas exige 
 
 ### 19.7. Decisão técnica
 
-Mantenho o MultiQuery integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não introduzi filtro adicional pela distância do Retriever nem alterei o threshold `0.10`. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
+O MultiQuery permanece integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não introduzi filtro adicional pela distância do Retriever nem alterei o threshold `0.10`. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
