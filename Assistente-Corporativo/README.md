@@ -27,36 +27,60 @@ Quando a expansão MultiQuery não pode ser executada por indisponibilidade temp
 
 ## Arquitetura em resumo
 
-```text
-Colaborador
-    |
-    v
-Streamlit (interface e autenticação)
-    |
-    v
-Worker em segundo plano
-    |
-    v
-LangGraph
-    |
-    +--> MultiQuery (até 3 reformulações)
-    |
-    +--> Retriever (ChromaDB / E5 / Top 10 por consulta)
-    |
-    +--> Consolidação e deduplicação
-    |
-    +--> Reranker (Cross-Encoder / Top 5)
-    |
-    +--> Decisão por relevância
-             |
-             +--> Gemini: geração fundamentada
-             |
-             +--> No Documents: contexto insuficiente
-    |
-    v
-Supabase / PostgreSQL: usuários, conversas, mensagens e métricas
-SQLite: histórico do modo local de demonstração
+O desenho abaixo apresenta os principais blocos da aplicação e como eles se conectam. A interface recebe a pergunta, o worker executa o fluxo RAG e a camada de persistência registra os dados conforme o ambiente.
+
+```mermaid
+flowchart TB
+    U[Colaborador] --> UI[Streamlit<br/>Chat, autenticação e histórico]
+    UI --> W[Worker em segundo plano]
+    W --> LG[LangGraph<br/>Orquestração do RAG]
+    LG --> MQ[MultiQuery<br/>Pergunta original + até 3 reformulações]
+    MQ --> RET[Retriever<br/>E5 + ChromaDB]
+    RET --> DED[Consolidação<br/>e deduplicação]
+    DED --> RR[Reranker<br/>Cross-Encoder · Top 5]
+    RR --> DEC{Score atende<br/>ao limite?}
+    DEC -->|Sim| GEN[Gemini<br/>Resposta fundamentada]
+    DEC -->|Não| ND[Sem contexto suficiente<br/>No Documents]
+    GEN --> RESP[Resposta + fontes]
+    ND --> RESP
+    UI <--> DB[(Supabase / PostgreSQL<br/>Usuários, conversas, mensagens e métricas)]
+    UI <--> LOCAL[(SQLite<br/>Histórico da demonstração local)]
+    W -. métricas e status .-> DB
 ```
+
+### Fluxo de uma pergunta
+
+```mermaid
+flowchart TD
+    A([Pergunta recebida]) --> B[Gerar reformulações com Gemini]
+    B --> C{MultiQuery disponível?}
+    C -->|Sim| D[Buscar pergunta original e reformulações]
+    C -->|Não| E[Continuar somente com a pergunta original]
+    D --> F[Unir resultados e remover duplicados]
+    E --> F
+    F --> G[Reordenar documentos com Cross-Encoder]
+    G --> H{Maior score ≥ 0,10?}
+    H -->|Sim| I[Gemini gera resposta com fontes]
+    H -->|Não| J[Informar ausência de contexto suficiente]
+    I --> K([Registrar execução e apresentar resposta])
+    J --> K
+```
+
+**Como ler:** MultiQuery amplia as formas de localizar conteúdo; o Retriever encontra candidatos; o Reranker prioriza os trechos mais relevantes. Se a expansão falhar, a busca continua com a pergunta original. Se o conteúdo recuperado não atingir o limite configurado, o sistema não segue para a geração de uma resposta fundamentada.
+
+### Ambientes e persistência
+
+```mermaid
+flowchart LR
+    subgraph LOCAL[Execução local]
+        L1[Modo demonstração] --> L2[(SQLite)]
+        L3[Modo integrado] --> L4[(Supabase / PostgreSQL)]
+    end
+    subgraph CLOUD[Streamlit Community Cloud]
+        C1[Aplicação publicada] --> C2[(Supabase / PostgreSQL)]
+    end
+```
+
 
 ### Componentes principais
 
