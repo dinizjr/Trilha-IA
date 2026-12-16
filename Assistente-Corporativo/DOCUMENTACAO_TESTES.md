@@ -1,111 +1,106 @@
-# Documentação de testes - Assistente Corporativo RAG
+# Documentação de testes: Assistente Corporativo RAG
 
-> Documento complementar ao [visão geral do projeto](README.md). Aqui ficam
+> Documento complementar ao [README principal](README.md). Aqui ficam
 > registrados os experimentos, as métricas, os diagnósticos, os
 > problemas técnicos e as decisões tomadas durante a avaliação do RAG.
 
 ## Navegação pela documentação
 
-- [Visão geral do projeto](README.md)
-- [Documentação detalhada](DOCUMENTACAO_DETALHADA.md)
-- [Documentação original do desafio](README_DESAFIO.md)
-
-
 Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 
 - [1. Objetivo e escopo](#1-objetivo-e-escopo)
 - [2. Ambiente e componentes avaliados](#2-ambiente-e-componentes-avaliados)
-- [3. Organização dos scripts](#3-organização-dos-scripts)
+- [3. Organização dos scripts](#3-organizacao-dos-scripts)
 - [4. Testes iniciais](#4-testes-iniciais)
-  - [4.1. Teste 01 - Retriever](#41-teste-01-retriever)
-  - [4.2. Teste 02 - Reranker](#42-teste-02-reranker)
-  - [4.3. Teste 03 - Avaliação semântica com múltiplos documentos](#43-teste-03-avaliação-semântica-com-múltiplos-documentos)
-    - [4.3.1. Matriz de relevância](#431-matriz-de-relevância)
-    - [4.3.2. Resultados do Retriever - Top 10](#432-resultados-do-retriever-top-10)
-    - [4.3.3. Resultados do Reranker - Top 3 e Top 5](#433-resultados-do-reranker-top-3-e-top-5)
-- [5. Diagnóstico do Retriever e dos documentos](#5-diagnóstico-do-retriever-e-dos-documentos)
-  - [5.1. Teste 04 - Formulações abrangentes e específicas](#51-teste-04-formulações-abrangentes-e-específicas)
-  - [5.2. Revisão de `embeddings.py` e `ingest.py`](#52-revisão-de-embeddingspy-e-ingestpy)
+  - [4.1. Teste 01: Retriever](#41-teste-01-retriever)
+  - [4.2. Teste 02: Reranker](#42-teste-02-reranker)
+  - [4.3. Teste 03: Avaliação semântica com múltiplos documentos](#43-teste-03-avaliacao-semantica-com-multiplos-documentos)
+    - [4.3.1. Matriz de relevância](#431-matriz-de-relevancia)
+    - [4.3.2. Resultados do Retriever: Top 10](#432-resultados-do-retriever-top-10)
+    - [4.3.3. Resultados do Reranker: Top 3 e Top 5](#433-resultados-do-reranker-top-3-e-top-5)
+- [5. Diagnóstico do Retriever e dos documentos](#5-diagnostico-do-retriever-e-dos-documentos)
+  - [5.1. Teste 04: Formulações abrangentes e específicas](#51-teste-04-formulacoes-abrangentes-e-especificas)
+  - [5.2. Revisão de `embeddings.py` e `ingest.py`](#52-revisao-de-embeddingspy-e-ingestpy)
 - [6. Experimentos com Multi-Query e Reranker](#6-experimentos-com-multi-query-e-reranker)
-  - [6.1. Teste 05 - Multi-Query Retrieval](#61-teste-05-multi-query-retrieval)
-  - [6.2. Teste 06 - Multi-Query com Reranker](#62-teste-06-multi-query-com-reranker)
-  - [6.3. Observação sobre subconsultas](#63-observação-sobre-subconsultas)
-- [7. Variações de formulação do Reranker](#7-variações-de-formulação-do-reranker)
-  - [7.1. Teste 07 - Variações para comprovação de despesas](#71-teste-07-variações-para-comprovação-de-despesas)
-  - [7.2. Análise do conteúdo documental](#72-análise-do-conteúdo-documental)
-  - [7.3. Teste 08 - Comprovação](#73-teste-08-comprovação)
-- [8. Comparação de modelos de embeddings - Teste 09](#8-comparação-de-modelos-de-embeddings-teste-09)
+  - [6.1. Teste 05: Multi-Query Retrieval](#61-teste-05-multi-query-retrieval)
+  - [6.2. Teste 06: Multi-Query com Reranker](#62-teste-06-multi-query-com-reranker)
+  - [6.3. Observação sobre subconsultas](#63-observacao-sobre-subconsultas)
+- [7. Variações de formulação do Reranker](#7-variacoes-de-formulacao-do-reranker)
+  - [7.1. Teste 07: Variações para comprovação de despesas](#71-teste-07-variacoes-para-comprovacao-de-despesas)
+  - [7.2. Análise do conteúdo documental](#72-analise-do-conteudo-documental)
+  - [7.3. Teste 08: Comprovação](#73-teste-08-comprovacao)
+- [8. Comparação de modelos de embeddings: Teste 09](#8-comparacao-de-modelos-de-embeddings-teste-09)
   - [8.1. Objetivo](#81-objetivo)
-  - [8.2. Dependência do BGE-M3 e solução do problema de importação](#82-dependência-do-bge-m3-e-solução-do-problema-de-importação)
+  - [8.2. Dependência do BGE-M3 e solução do problema de importação](#82-dependencia-do-bge-m3-e-solucao-do-problema-de-importacao)
   - [8.3. Resultados do teste 09](#83-resultados-do-teste-09)
-- [9. Avaliação do Generator - Teste 10](#9-avaliação-do-generator-teste-10)
+- [9. Avaliação do Generator: Teste 10](#9-avaliacao-do-generator-teste-10)
   - [9.1. Objetivo e metodologia](#91-objetivo-e-metodologia)
-  - [9.2. Comparação de consumo de tokens](#92-comparação-de-consumo-de-tokens)
-  - [9.3. Comparação de tempo](#93-comparação-de-tempo)
-  - [9.4. Avaliação qualitativa das respostas](#94-avaliação-qualitativa-das-respostas)
-  - [9.5. Reexecução seletiva - Top 5 nos casos 4, 5, 6 e 9](#95-reexecução-seletiva-top-5-nos-casos-4-5-6-e-9)
-  - [9.6. Teste adicional de formulação - uso do termo "transporte"](#96-teste-adicional-de-formulação-uso-do-termo-transporte)
-  - [9.7. Decisão para a configuração V1](#97-decisão-para-a-configuração-v1)
-  - [9.8. Limitações da comparação](#98-limitações-da-comparação)
-- [10. Conclusões gerais](#10-conclusões-gerais)
-- [11. Integração da interface Streamlit - implementação e validação inicial](#11-integração-da-interface-streamlit-implementação-e-validação-inicial)
+  - [9.2. Comparação de consumo de tokens](#92-comparacao-de-consumo-de-tokens)
+  - [9.3. Comparação de tempo](#93-comparacao-de-tempo)
+  - [9.4. Avaliação qualitativa das respostas](#94-avaliacao-qualitativa-das-respostas)
+  - [9.5. Reexecução seletiva: Top 5 nos casos 4, 5, 6 e 9](#95-reexecucao-seletiva-top-5-nos-casos-4-5-6-e-9)
+  - [9.6. Teste adicional de formulação: uso do termo "transporte"](#96-teste-adicional-de-formulacao-uso-do-termo-transporte)
+  - [9.7. Decisão para a configuração V1](#97-decisao-para-a-configuracao-v1)
+  - [9.8. Limitações da comparação](#98-limitacoes-da-comparacao)
+- [10. Conclusões gerais](#10-conclusoes-gerais)
+- [11. Integração da interface Streamlit: implementação e validação inicial](#11-integracao-da-interface-streamlit-implementacao-e-validacao-inicial)
   - [11.1. Componentes da interface](#111-componentes-da-interface)
-  - [11.2. Formatação dos textos nas laterais](#112-formatação-dos-textos-nas-laterais)
+  - [11.2. Formatação dos textos nas laterais](#112-formatacao-dos-textos-nas-laterais)
   - [11.3. Indicador personalizado de processamento](#113-indicador-personalizado-de-processamento)
-  - [11.4. Integração da pergunta com o RAG](#114-integração-da-pergunta-com-o-rag)
-  - [11.5. Diagnóstico pendente: demora na abertura inicial](#115-diagnóstico-pendente-demora-na-abertura-inicial)
-  - [11.6. Limites da validação atual](#116-limites-da-validação-atual)
-- [12. Registro da Etapa 9 - arquitetura de usuários e hospedagem](#12-registro-da-etapa-9-arquitetura-de-usuários-e-hospedagem)
+  - [11.4. Integração da pergunta com o RAG](#114-integracao-da-pergunta-com-o-rag)
+  - [11.5. Diagnóstico pendente: demora na abertura inicial](#115-diagnostico-pendente-demora-na-abertura-inicial)
+  - [11.6. Limites da validação atual](#116-limites-da-validacao-atual)
+- [12. Registro da Etapa 9: arquitetura de usuários e hospedagem](#12-registro-da-etapa-9-arquitetura-de-usuarios-e-hospedagem)
   - [12.1. Escopo](#121-escopo)
-  - [12.2. Arquitetura proposta (ainda não implementada)](#122-arquitetura-proposta-ainda-não-implementada)
-  - [12.3. Configuração vigente do RAG](#123-configuração-vigente-do-rag)
-  - [12.4. Plano de validação de segurança](#124-plano-de-validação-de-segurança)
-- [13. Implementação da persistência de métricas do RAG](#13-implementação-da-persistência-de-métricas-do-rag)
+  - [12.2. Arquitetura proposta (ainda não implementada)](#122-arquitetura-proposta-ainda-nao-implementada)
+  - [12.3. Configuração vigente do RAG](#123-configuracao-vigente-do-rag)
+  - [12.4. Plano de validação de segurança](#124-plano-de-validacao-de-seguranca)
+- [13. Implementação da persistência de métricas do RAG](#13-implementacao-da-persistencia-de-metricas-do-rag)
   - [13.1. Cliente Supabase](#131-cliente-supabase)
-  - [13.2. Estrutura e funções de métricas](#132-estrutura-e-funções-de-métricas)
-  - [13.3. Integração com Streamlit e LangGraph](#133-integração-com-streamlit-e-langgraph)
-  - [13.4. Estado funcional e pendências](#134-estado-funcional-e-pendências)
+  - [13.2. Estrutura e funções de métricas](#132-estrutura-e-funcoes-de-metricas)
+  - [13.3. Integração com Streamlit e LangGraph](#133-integracao-com-streamlit-e-langgraph)
+  - [13.4. Estado funcional e pendências](#134-estado-funcional-e-pendencias)
   - [13.5. Funcionalidades da interface mantidas](#135-funcionalidades-da-interface-mantidas)
-- [14. Validação estrutural do banco Supabase](#14-validação-estrutural-do-banco-supabase)
-  - [14.1. Funções auxiliares](#141-funções-auxiliares)
-  - [14.2. Políticas RLS](#142-políticas-rls)
-  - [14.3. RLS e privilégios das tabelas](#143-rls-e-privilégios-das-tabelas)
-  - [14.4. Atributos dos papéis PostgreSQL](#144-atributos-dos-papéis-postgresql)
-  - [14.5. Primeiro usuário administrador](#145-primeiro-usuário-administrador)
-  - [14.6. Resultado da validação estrutural](#146-resultado-da-validação-estrutural)
-- [15. Validação funcional da autenticação e da sessão](#15-validação-funcional-da-autenticação-e-da-sessão)
-  - [15.1. Cenários executados](#151-cenários-executados)
-  - [15.2. Regra de duração da sessão](#152-regra-de-duração-da-sessão)
-  - [15.3. Preservação das funcionalidades existentes](#153-preservação-das-funcionalidades-existentes)
-  - [15.4. Escopo ainda não validado](#154-escopo-ainda-não-validado)
-  - [15.5. Conclusão da validação inicial](#155-conclusão-da-validação-inicial)
-- [16. Padronização da documentação do código e definição do piloto](#16-padronização-da-documentação-do-código-e-definição-do-piloto)
-- [17. Diagnóstico e correção da recuperação das métricas no histórico](#17-diagnóstico-e-correção-da-recuperação-das-métricas-no-histórico)
+- [14. Validação estrutural do banco Supabase](#14-validacao-estrutural-do-banco-supabase)
+  - [14.1. Funções auxiliares](#141-funcoes-auxiliares)
+  - [14.2. Políticas RLS](#142-politicas-rls)
+  - [14.3. RLS e privilégios das tabelas](#143-rls-e-privilegios-das-tabelas)
+  - [14.4. Atributos dos papéis PostgreSQL](#144-atributos-dos-papeis-postgresql)
+  - [14.5. Primeiro usuário administrador](#145-primeiro-usuario-administrador)
+  - [14.6. Resultado da validação estrutural](#146-resultado-da-validacao-estrutural)
+- [15. Validação funcional da autenticação e da sessão](#15-validacao-funcional-da-autenticacao-e-da-sessao)
+  - [15.1. Cenários executados](#151-cenarios-executados)
+  - [15.2. Regra de duração da sessão](#152-regra-de-duracao-da-sessao)
+  - [15.3. Preservação das funcionalidades existentes](#153-preservacao-das-funcionalidades-existentes)
+  - [15.4. Escopo ainda não validado](#154-escopo-ainda-nao-validado)
+  - [15.5. Conclusão da validação inicial](#155-conclusao-da-validacao-inicial)
+- [16. Padronização da documentação do código e definição do piloto](#16-padronizacao-da-documentacao-do-codigo-e-definicao-do-piloto)
+- [17. Diagnóstico e correção da recuperação das métricas no histórico](#17-diagnostico-e-correcao-da-recuperacao-das-metricas-no-historico)
   - [17.1. Problema identificado](#171-problema-identificado)
   - [17.2. Causas identificadas](#172-causas-identificadas)
-  - [17.3. Alteração estrutural no PostgreSQL](#173-alteração-estrutural-no-postgresql)
-  - [17.4. Correções nos módulos Python](#174-correções-nos-módulos-python)
-  - [17.5. Verificação sintática](#175-verificação-sintática)
-  - [17.6. Validação funcional pela interface](#176-validação-funcional-pela-interface)
-  - [17.7. Mensagens anteriores à implementação](#177-mensagens-anteriores-à-implementação)
-  - [17.8. Decisões técnicas](#178-decisões-técnicas)
-  - [17.9. Regras de acesso e próximos testes](#179-regras-de-acesso-e-próximos-testes)
-- [18. Consolidação da implantação e operação da V1](#18-consolidação-da-implantação-e-operação-da-v1)
-  - [18.1. Reorganização do Painel Estatístico e apresentação de horários](#181-reorganização-do-painel-estatístico-e-apresentação-de-horários)
-    - [18.1.1. Checklist de validação do painel](#1811-checklist-de-validação-do-painel)
-  - [18.2. Estabilização operacional após reinicialização do Streamlit Cloud](#182-estabilização-operacional-após-reinicialização-do-streamlit-cloud)
-  - [18.3. Instrumentação diagnóstica preparada para `background_jobs.py`](#183-instrumentação-diagnóstica-preparada-para-background_jobspy)
-  - [18.4. Encerramento da implantação da V1](#184-encerramento-da-implantação-da-v1)
-  - [18.5. Roadmap de evolução](#185-roadmap-de-evolução)
-  - [18.6. Critério de registro dos resultados](#186-critério-de-registro-dos-resultados)
-- [19. Integração MultiQuery no fluxo completo e observabilidade](#19-integração-multiquery-no-fluxo-completo-e-observabilidade)
+  - [17.3. Alteração estrutural no PostgreSQL](#173-alteracao-estrutural-no-postgresql)
+  - [17.4. Correções nos módulos Python](#174-correcoes-nos-modulos-python)
+  - [17.5. Verificação sintática](#175-verificacao-sintatica)
+  - [17.6. Validação funcional pela interface](#176-validacao-funcional-pela-interface)
+  - [17.7. Mensagens anteriores à implementação](#177-mensagens-anteriores-a-implementacao)
+  - [17.8. Decisões técnicas](#178-decisoes-tecnicas)
+  - [17.9. Regras de acesso e próximos testes](#179-regras-de-acesso-e-proximos-testes)
+- [18. Consolidação da implantação e operação da V1](#18-consolidacao-da-implantacao-e-operacao-da-v1)
+  - [18.1. Reorganização do Painel Estatístico e apresentação de horários](#181-reorganizacao-do-painel-estatistico-e-apresentacao-de-horarios)
+    - [18.1.1. Checklist de validação do painel](#1811-checklist-de-validacao-do-painel)
+  - [18.2. Estabilização operacional após reinicialização do Streamlit Cloud](#182-estabilizacao-operacional-apos-reinicializacao-do-streamlit-cloud)
+  - [18.3. Instrumentação diagnóstica preparada para `background_jobs.py`](#183-instrumentacao-diagnostica-preparada-para-background_jobspy)
+  - [18.4. Encerramento da implantação da V1](#184-encerramento-da-implantacao-da-v1)
+  - [18.5. Roadmap de evolução](#185-roadmap-de-evolucao)
+  - [18.6. Critério de registro dos resultados](#186-criterio-de-registro-dos-resultados)
+- [19. Integração MultiQuery no fluxo completo e observabilidade](#19-integracao-multiquery-no-fluxo-completo-e-observabilidade)
   - [19.1. Metodologia dos testes integrados](#191-metodologia-dos-testes-integrados)
   - [19.2. Quantidade de documentos e roteamento](#192-quantidade-de-documentos-e-roteamento)
-  - [19.3. Latências observadas](#193-latências-observadas)
-  - [19.4. Instrumentação da consulta de origem](#194-instrumentação-da-consulta-de-origem)
-  - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistência-da-métrica-multiquery)
-  - [19.6. Limitações e interpretação dos resultados](#196-limitações-e-interpretação-dos-resultados)
-  - [19.7. Decisão técnica](#197-decisão-técnica)
+  - [19.3. Latências observadas](#193-latencias-observadas)
+  - [19.4. Instrumentação da consulta de origem](#194-instrumentacao-da-consulta-de-origem)
+  - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistencia-da-metrica-multiquery)
+  - [19.6. Limitações e interpretação dos resultados](#196-limitacoes-e-interpretacao-dos-resultados)
+  - [19.7. Decisão técnica](#197-decisao-tecnica)
 
 ## 1. Objetivo e escopo
 
@@ -201,7 +196,7 @@ Os testes foram organizados cronologicamente em `tests/`:
                                            Top 3 e Top 5
 ## 4. Testes iniciais
 
-### 4.1. Teste 01 - Retriever
+### 4.1. Teste 01: Retriever
 
 Foi utilizado um conjunto de 15 perguntas, cada uma associada a um
 documento esperado. O Retriever consultou os dez documentos mais
@@ -222,7 +217,7 @@ apareceu na quarta posição.
 **Limitação:** o resultado de 100% vale apenas para as 15 perguntas
 utilizadas.
 
-### 4.2. Teste 02 - Reranker
+### 4.2. Teste 02: Reranker
 
 O mesmo conjunto de 15 perguntas foi utilizado. Para cada pergunta, o
 Retriever retornou até dez candidatos e o Reranker selecionou os três
@@ -255,7 +250,7 @@ O caso demonstrou que o Retriever pode recuperar o documento correto,
 mas o Reranker pode deixá-lo fora do contexto final quando há limite de
 seleção.
 
-### 4.3. Teste 03 - Avaliação semântica com múltiplos documentos
+### 4.3. Teste 03: Avaliação semântica com múltiplos documentos
 
 Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta,
 foi definida uma lista de documentos essenciais e complementares.
@@ -285,7 +280,7 @@ foi definida uma lista de documentos essenciais e complementares.
 
   **Total de              **17**                  **4**
   associações**                                   
-#### 4.3.2. Resultados do Retriever - Top 10
+#### 4.3.2. Resultados do Retriever: Top 10
 
   Categoria                       Encontrados   Esperados   Recall global
   ----------------------------- ------------- ----------- ---------------
@@ -300,7 +295,7 @@ somente três dos seis documentos essenciais entre os dez primeiros.
 `004_passagens_aereas.txt`, `005_hospedagem.txt` e
 `009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
 
-#### 4.3.3. Resultados do Reranker - Top 3 e Top 5
+#### 4.3.3. Resultados do Reranker: Top 3 e Top 5
 
 **Recall global**
 
@@ -324,7 +319,7 @@ latência também precisam ser avaliadas.
 
 ## 5. Diagnóstico do Retriever e dos documentos
 
-### 5.1. Teste 04 - Formulações abrangentes e específicas
+### 5.1. Teste 04: Formulações abrangentes e específicas
 
 O diagnóstico comparou perguntas abrangentes com consultas específicas
 para investigar a ausência de determinados documentos nos resultados. Os
@@ -363,7 +358,7 @@ embeddings seja a causa da falha nas perguntas abrangentes.
 
 ## 6. Experimentos com Multi-Query e Reranker
 
-### 6.1. Teste 05 - Multi-Query Retrieval
+### 6.1. Teste 05: Multi-Query Retrieval
 
 Foi avaliada a utilização de três consultas pré-definidas para decompor
 uma pergunta composta sobre despesas de viagem. A união dos resultados
@@ -375,7 +370,7 @@ avaliação: havia divergência entre os nomes/IDs esperados e os
 utilizados na associação do gabarito. Portanto, aquele resultado inicial
 de 0/6 não deve ser interpretado como desempenho real da estratégia.
 
-### 6.2. Teste 06 - Multi-Query com Reranker
+### 6.2. Teste 06: Multi-Query com Reranker
 
 A comparação foi realizada sobre a pergunta composta relacionada a
 despesas de viagem, cujo gabarito continha seis documentos essenciais.
@@ -428,7 +423,7 @@ nesse conjunto, mas ainda não resolveu toda a cobertura.
 
 ## 7. Variações de formulação do Reranker
 
-### 7.1. Teste 07 - Variações para comprovação de despesas
+### 7.1. Teste 07: Variações para comprovação de despesas
 
 Foi investigado o comportamento do documento
 `009_comprovacao_das_despesas.txt` usando o mesmo conjunto de 13
@@ -495,7 +490,7 @@ A hipótese levantada é que o vocabulário da pergunta e a sobreposição
 entre documentos influenciam a pontuação e a ordenação. Os resultados
 não justificam, por si só, alterar os arquivos-fonte ou os modelos.
 
-### 7.3. Teste 08 - Comprovação
+### 7.3. Teste 08: Comprovação
 
 O experimento utilizou Multi-Query para reunir candidatos antes de
 comparar quatro formulações da pergunta. A união das três consultas
@@ -552,7 +547,7 @@ A execução foi concluída sem necessidade de inserir ajustes manuais de
 `sys.path` no script. O aviso de requisições não autenticadas ao Hugging
 Face apareceu durante o carregamento, mas não impediu o experimento.
 
-## 8. Comparação de modelos de embeddings - Teste 09
+## 8. Comparação de modelos de embeddings: Teste 09
 
 ### 8.1. Objetivo
 
@@ -693,7 +688,7 @@ python -m tests.test_09_embedding_comparison
 A mensagem final do script confirmou que o banco vetorial principal não
 foi alterado.
 
-## 9. Avaliação do Generator - Teste 10
+## 9. Avaliação do Generator: Teste 10
 
 ### 9.1. Objetivo e metodologia
 
@@ -818,7 +813,7 @@ esperados definidos no gabarito de cada pergunta.
 
   13 a 15      Fora de      Recusou responder com base em Mesmo
                escopo       conhecimento externo          comportamento
-### 9.5. Reexecução seletiva - Top 5 nos casos 4, 5, 6 e 9
+### 9.5. Reexecução seletiva: Top 5 nos casos 4, 5, 6 e 9
 
 Após a avaliação completa, os casos compostos 4, 5, 6 e 9 foram
 executados novamente com `reranker_top_k=5`, para examinar com mais
@@ -875,7 +870,7 @@ usar "transporte", sem "terrestre", pois essa expressão corresponde
 melhor ao vocabulário encontrado no corpo do documento. O resultado
 desse teste será registrado somente após a execução.
 
-### 9.6. Teste adicional de formulação - uso do termo "transporte"
+### 9.6. Teste adicional de formulação: uso do termo "transporte"
 
 Foi repetido o Teste 6 com a pergunta:
 
@@ -992,7 +987,7 @@ resultados permitem registrar as seguintes observações:
     Retriever, ainda não é possível atribuir a falha ao Retriever ou ao
     Reranker.
 
-## 11. Integração da interface Streamlit - implementação e validação inicial
+## 11. Integração da interface Streamlit: implementação e validação inicial
 
 Após a conclusão da avaliação experimental da Etapa 7, foi implementada
 a interface web em `app.py`. Esta seção registra a integração funcional
@@ -1103,7 +1098,7 @@ consulta. Somente depois dessa medição serão avaliadas alternativas como
     no ambiente de implantação.
 - A dependência `streamlit` está declarada em `requirements.txt`.
 
-## 12. Registro da Etapa 9 - arquitetura de usuários e hospedagem
+## 12. Registro da Etapa 9: arquitetura de usuários e hospedagem
 
 ### 12.1. Escopo
 
@@ -1895,25 +1890,3 @@ A base de avaliação contém 15 arquivos TXT curtos. Parte das perguntas exige 
 ### 19.7. Decisão técnica
 
 O MultiQuery permanece integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não introduzi filtro adicional pela distância do Retriever nem alterei o threshold `0.10`. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
-
-## 20. Teste de contingência do MultiQuery durante indisponibilidade do Gemini
-
-### 20.1. Objetivo
-
-Verificar o comportamento do pipeline quando o serviço Gemini não consegue gerar as consultas alternativas utilizadas pelo MultiQuery. O cenário foi observado em execuções reais nas quais a API retornou `503 UNAVAILABLE`, informando alta demanda temporária.
-
-### 20.2. Comportamento observado
-
-O log registra o aviso de falha na expansão e informa que a busca poderá continuar com a pergunta original. Nessa condição, o fluxo executa uma única consulta, sem reformulações (`consultas=1`, `alternativas=0`), recupera até dez documentos no ChromaDB e encaminha os candidatos ao Reranker. A recuperação, portanto, não é interrompida pela falha específica da etapa MultiQuery.
-
-Em algumas execuções do mesmo período, a chamada posterior ao Gemini, responsável pela geração da resposta, também falhou com `StageExecutionError` na etapa `gemini`. Isso demonstra que o fallback protege a etapa de recuperação, mas não elimina a dependência do serviço externo para produzir a resposta final. Em outra execução relatada durante a validação, a pergunta foi respondida sem a expansão MultiQuery; esse resultado confirma que o caminho convencional pode concluir quando o serviço volta a responder a tempo da geração.
-
-### 20.3. Interpretação
-
-O comportamento representa uma estratégia de degradação controlada: na ausência das reformulações, o pipeline preserva a busca semântica pela pergunta original. A continuidade da recuperação não deve ser interpretada como equivalência de qualidade. Uma única consulta pode recuperar menos documentos ou deixar de localizar conteúdos que seriam encontrados por reformulações.
-
-A geração continua sujeita à disponibilidade do Gemini. Se o serviço permanecer indisponível, o fluxo pode terminar com erro na etapa de geração, mesmo que Retriever e Reranker tenham sido executados corretamente.
-
-### 20.4. Resultado e decisão
-
-O fallback foi considerado funcional para a etapa de recuperação e não motivou alteração de código. A contingência deve ser mantida. A avaliação futura deverá distinguir falha na expansão MultiQuery, falha na geração final e indisponibilidade geral do provedor, registrando separadamente o resultado de cada etapa.
