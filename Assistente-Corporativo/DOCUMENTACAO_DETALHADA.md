@@ -1092,32 +1092,15 @@ entregues.
 
 A arquitetura inicial proposta separa a interface, a identidade dos
 usuários, os dados transacionais e a recuperação vetorial:
-  Camada                  Tecnologia/serviço      Responsabilidade
-                          proposto                
-  ----------------------- ----------------------- -----------------------
-  Interface               Streamlit               Apresentar o chat e o
-                                                  painel administrativo
-
-  Hospedagem da aplicação Streamlit Community     Publicar a demonstração
-                          Cloud                   web
-
-  Identidade e            Supabase Auth           Login, sessão e
-  autenticação                                    validação do perfil já
-                                                  integrados à aplicação
-
-  Banco relacional        PostgreSQL gerenciado   Perfis, papéis,
-                          pelo Supabase           conversas, mensagens,
-                                                  auditoria e métricas
-                                                  técnicas
-
-  RAG                     LangGraph existente     Orquestrar Retriever,
-                                                  Reranker e Generator
-
-  Banco vetorial          ChromaDB existente      Armazenar e recuperar
-                                                  os vetores documentais
-
-  Modelos                 E5-small, BGE Reranker  Embeddings, reranking e
-                          e Gemini                geração
+| Camada | Tecnologia/serviço proposto | Responsabilidade |
+|---|---|---|
+| Interface | Streamlit | Apresentar o chat e o painel administrativo |
+| Hospedagem da aplicação | Streamlit Community Cloud | Publicar a demonstração web |
+| Identidade e autenticação | Supabase Auth | Login, sessão e validação do perfil |
+| Banco relacional | PostgreSQL gerenciado pelo Supabase | Perfis, papéis, conversas, mensagens, auditoria e métricas técnicas |
+| RAG | LangGraph existente | Orquestrar Retriever, Reranker e Generator |
+| Banco vetorial | ChromaDB existente | Armazenar e recuperar os vetores documentais |
+| Modelos | E5-small, BGE Reranker e Gemini | Embeddings, reranking e geração |
 O Supabase Auth foi escolhido para evitar implementar armazenamento e
 verificação de senhas manualmente. O projeto Supabase foi criado na
 região de São Paulo. A integração da autenticação com a aplicação ainda
@@ -1916,9 +1899,8 @@ A diferença de duração pode estar relacionada à inicialização ou ao
 aquecimento dos componentes, mas essa hipótese não foi comprovada. A causa
 raiz da ausência anterior de logs também não foi identificada. Portanto,
 o reboot foi registrado como procedimento que restabeleceu o funcionamento
-observado, e não como correção definitiva. Como a reinicialização pode
-reprocessar dependências e inicializar novamente os modelos. Por esse motivo,
-é esperado que a recuperação possa levar mais tempo.
+observado, e não como correção definitiva. Como a reinicialização pode reprocessar dependências e inicializar novamente
+os modelos, é esperado que a recuperação possa levar mais tempo.
 
 ### 11.3. Instrumentação diagnóstica preparada
 

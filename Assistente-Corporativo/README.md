@@ -30,13 +30,13 @@ O Assistente Corporativo permite que o colaborador faça perguntas sobre a polí
 O fluxo do sistema foi estruturado para:
 
 1. receber uma pergunta;
-2. gera um embedding da pergunta;
-3. recupera documentos próximos no ChromaDB;
-4. reordena os candidatos com um Cross-Encoder;
-5. avalia o score de relevância;
-6. gera uma resposta pelo Gemini somente quando há contexto suficiente;
-7. informa a ausência de documentos relevantes quando o contexto não atinge o limite configurado;
-8. registra fontes, mensagens e métricas conforme o ambiente.
+2. gerar um embedding da pergunta;
+3. recuperar documentos próximos no ChromaDB;
+4. reordenar os candidatos com um Cross-Encoder;
+5. avaliar o score de relevância;
+6. gerar uma resposta pelo Gemini somente quando houver contexto suficiente;
+7. informar a ausência de documentos relevantes quando o contexto não atingir o limite configurado;
+8. registrar fontes, mensagens e métricas conforme o ambiente.
 
 O modelo não deve utilizar conhecimento externo à base documental. Quando a documentação não contém uma regra ou um dado solicitado, a resposta deve indicar essa ausência.
 

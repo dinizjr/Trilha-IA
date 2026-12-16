@@ -386,20 +386,11 @@ de 0/6 não deve ser interpretado como desempenho real da estratégia.
 
 A comparação foi realizada sobre a pergunta composta relacionada a
 despesas de viagem, cujo gabarito continha seis documentos essenciais.
-  Estratégia          Recall dos essenciais no          Cobertura dos 6
-                      Top 10                                 essenciais
-  ------------------- ------------------------ ------------------------
-  Busca única +       3/6                                           ---
-  Reranker                                     
-
-  Multi-Query +       4/6                                 6/6 no Top 13
-  Reranker usando a                            
-  pergunta original                            
-
-  Multi-Query com     4/6                                 6/6 no Top 13
-  agregação do maior                           
-  score das                                    
-  subconsultas                                 
+| Estratégia | Recall dos essenciais no Top 10 | Cobertura dos 6 essenciais |
+|---|---:|---:|
+| Busca única + Reranker | 3/6 | — |
+| Multi-Query + Reranker usando a pergunta original | 4/6 | 6/6 no Top 13 |
+| Multi-Query com agregação do maior score das subconsultas | 4/6 | 6/6 no Top 13 |
 A agregação do maior score por documento melhorou a cobertura no Top 3 e
 Top 5 em relação à ordenação pela pergunta original, mas não alterou o
 resultado no Top 10:
@@ -1113,6 +1104,8 @@ consulta. Somente depois dessa medição serão avaliadas alternativas como
 - A dependência `streamlit` está declarada em `requirements.txt`.
 
 ## 12. Registro da Etapa 9 - arquitetura de usuários e hospedagem
+
+> **Contexto histórico:** este capítulo registra a proposta e o estado inicial da arquitetura de usuários e hospedagem, antes da conclusão das integrações descritas nos capítulos posteriores. As pendências e os estados apresentados nas subseções 12.1 a 12.4 correspondem àquele momento e não representam o estado atual da V1. A evolução da estrutura Supabase, da autenticação, da persistência e da implantação está registrada nos capítulos 14 a 20.
 
 ### 12.1. Escopo
 
