@@ -103,6 +103,7 @@
   - [19.1. Metodologia dos testes integrados](#191-metodologia-dos-testes-integrados)
   - [19.2. Quantidade de documentos e roteamento](#192-quantidade-de-documentos-e-roteamento)
   - [19.3. Latências observadas](#193-latências-observadas)
+      - [19.3.1. Interpretação do Top 10 por consulta](#1931-interpretação-do-top-10-por-consulta)
   - [19.4. Instrumentação da consulta de origem](#194-instrumentação-da-consulta-de-origem)
   - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistência-da-métrica-multiquery)
   - [19.6. Limitações e interpretação dos resultados](#196-limitações-e-interpretação-dos-resultados)
@@ -1725,7 +1726,7 @@ Próximas verificações:
 
 ### 18.1. Reorganização do Painel Estatístico e apresentação de horários
 
-Reorganizamos a apresentação dos indicadores agregados do RAG para
+Foi reorganizada a apresentação dos indicadores agregados do RAG para
 concentrar a distribuição dos estados em uma tabela e substituir o gráfico
 de barras por uma série temporal diária.
 
@@ -1771,7 +1772,7 @@ a execução de todos os itens do checklist.
 
 Durante a operação da V1 no Streamlit Community Cloud, ocorreu uma
 ocorrência pontual em que os logs esperados de execução do RAG deixaram de
-aparecer. Após reiniciarmos a aplicação pelo Streamlit Cloud, os registros
+aparecer. Após a reinicialização da aplicação pelo Streamlit Cloud, os registros
 voltaram a ser apresentados e o processamento foi retomado.
 
 O log posterior ao reboot registrou duas execuções completas e
@@ -1793,7 +1794,7 @@ resposta no Supabase. A diferença de duração pode estar relacionada à
 inicialização ou ao aquecimento dos componentes, mas os logs não comprovam
 essa hipótese.
 
-Não determinamos a causa raiz da ocorrência anterior. Registramos o reboot
+A causa raiz da ocorrência anterior não foi determinada. O reboot foi registrado
 como procedimento que restabeleceu o funcionamento observado, sem atribuir
 a falha ao código, ao Supabase, ao Gemini ou à infraestrutura do provedor.
 As duas execuções confirmam o funcionamento do fluxo completo nos casos
@@ -1801,7 +1802,7 @@ observados, mas não comprovam estabilidade permanente.
 
 ### 18.3. Instrumentação diagnóstica preparada para `background_jobs.py`
 
-Preparamos uma versão diagnóstica de `src/background_jobs.py`, baseada no
+Foi preparada uma versão diagnóstica de `src/background_jobs.py`, baseada no
 código vigente obtido diretamente do GitHub no momento da preparação. A
 versão acrescenta eventos de rastreamento com timestamp UTC explícito e
 `flush=True` em pontos críticos do worker: início, gravação de execução,
@@ -1847,8 +1848,7 @@ A próxima fase está organizada na seguinte sequência:
    `local_supabase` e `cloud`.
 
 A migração para pgvector não está decidida. A avaliação deverá utilizar o
-ChromaDB como referência e considerar os resultados do MultiQuery. Só
-realizaremos a migração se os resultados demonstrarem benefício técnico
+ChromaDB como referência e considerar os resultados do MultiQuery. A migração somente será realizada se os resultados demonstrarem benefício técnico
 suficiente e se houver estratégia de migração controlada e retorno.
 
 Também permanecem no radar a revisão da auditoria de autenticação, o
@@ -1874,11 +1874,7 @@ Foram executados testes integrados do pipeline com MultiQuery no LangGraph. Cada
 
 A união das quatro buscas produziu entre 12 e 14 documentos únicos nos testes iniciais. Esse total pode ultrapassar dez porque o limite Top 10 é aplicado individualmente a cada consulta, antes da consolidação. O total de documentos únicos não pode exceder a quantidade de documentos distintos existente no corpus (15 arquivos na base utilizada nesta rodada), mesmo que as quatro buscas produzam até 40 ocorrências brutas. O Reranker recebe todos os documentos únicos consolidados e retorna até cinco, sempre comparando-os com a pergunta original. Em resumo: Top 10 por consulta → até 40 ocorrências brutas → deduplicação → conjunto de documentos únicos → Reranker Top 5.
 
-Seis das oito execuções seguiram para a geração. Em duas, o fluxo foi direcionado para `no_documents`: os melhores scores observados foram 0,0290 e 0,0839, ambos abaixo do threshold `0.10`. O comportamento confirma que a existência de candidatos no Retriever não garante a chamada ao Generator; o roteamento continua condicionado ao score do Reranker. Não alterei o threshold com base somente nessa amostra.
-
-### 19.3.1. Interpretação do Top 10 por consulta
-
-O valor `top_k=10` não representa um limite global do Retriever quando o MultiQuery está ativo. Ele limita cada uma das quatro buscas separadamente. O máximo teórico é de 40 ocorrências brutas, mas muitas podem apontar para o mesmo arquivo. Após a deduplicação, a quantidade representa documentos únicos e fica limitada ao tamanho do corpus. Na base de 15 arquivos utilizada nos testes, o conjunto consolidado pode variar de acordo com a sobreposição entre as consultas e alcançar, no máximo, 15 documentos únicos. O Reranker recebe esse conjunto consolidado e aplica seu próprio limite, `top_n=5`.
+Seis das oito execuções seguiram para a geração. Em duas, o fluxo foi direcionado para `no_documents`: os melhores scores observados foram 0,0290 e 0,0839, ambos abaixo do threshold `0.10`. O comportamento confirma que a existência de candidatos no Retriever não garante a chamada ao Generator; o roteamento continua condicionado ao score do Reranker. O threshold não foi alterado com base somente nessa amostra.
 
 ### 19.3. Latências observadas
 
@@ -1890,6 +1886,10 @@ O valor `top_k=10` não representa um limite global do Retriever quando o MultiQ
 | Geração Gemini | 1,25–9,00 s |
 
 A primeira execução incluiu o carregamento inicial dos modelos, por isso não deve ser comparada diretamente às execuções seguintes como medida de latência recorrente. Os intervalos são observações desta amostra e não representam SLA ou garantia de desempenho.
+
+### 19.3.1. Interpretação do Top 10 por consulta
+
+O valor `top_k=10` não representa um limite global do Retriever quando o MultiQuery está ativo. Ele limita cada uma das quatro buscas separadamente. O máximo teórico é de 40 ocorrências brutas, mas muitas podem apontar para o mesmo arquivo. Após a deduplicação, a quantidade representa documentos únicos e fica limitada ao tamanho do corpus. Na base de 15 arquivos utilizada nos testes, o conjunto consolidado pode variar de acordo com a sobreposição entre as consultas e alcançar, no máximo, 15 documentos únicos. O Reranker recebe esse conjunto consolidado e aplica seu próprio limite, `top_n=5`.
 
 ### 19.4. Instrumentação da consulta de origem
 
@@ -1905,7 +1905,7 @@ A base de avaliação contém 15 arquivos TXT curtos. Parte das perguntas exige 
 
 ### 19.7. Decisão técnica
 
-O MultiQuery permanece integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não introduzi filtro adicional pela distância do Retriever nem alterei o threshold `0.10`. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
+O MultiQuery permanece integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não foi introduzido filtro adicional pela distância do Retriever, e o threshold `0.10` foi mantido. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
 
 ## 20. Teste de contingência do MultiQuery durante indisponibilidade do Gemini
 
