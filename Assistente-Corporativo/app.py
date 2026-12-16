@@ -659,6 +659,14 @@ def exibir_painel_metricas():
                     int(registro.get("output_items") or 0)
                     for registro in registros
                 ),
+                "Tokens entrada": sum(
+                    int(registro.get("input_tokens") or 0)
+                    for registro in registros
+                ),
+                "Tokens saída": sum(
+                    int(registro.get("output_tokens") or 0)
+                    for registro in registros
+                ),
             })
 
         if resumo_etapas:
@@ -673,9 +681,11 @@ def exibir_painel_metricas():
     # --------------------------------------------------------
     # CONSUMO DO GEMINI
     # --------------------------------------------------------
+    # MultiQuery e Generator realizam chamadas ao Gemini. O consumo consolidado
+    # considera ambas as etapas, mantendo a discriminação por finalidade.
     etapas_gemini = [
         item for item in etapas
-        if str(item.get("stage_name", "")).lower() == "gemini"
+        if str(item.get("stage_name", "")).lower() in {"multi_query", "gemini"}
     ]
 
     if etapas_gemini:
@@ -687,6 +697,12 @@ def exibir_painel_metricas():
             int(item.get("output_tokens") or 0)
             for item in etapas_gemini
         )
+        total_tokens = total_tokens_entrada + total_tokens_saida
+        # Etapas ignoradas (skipped) não representam chamadas ao modelo.
+        chamadas_registradas = sum(
+            1 for item in etapas_gemini
+            if str(item.get("status") or "").lower() != "skipped"
+        )
         modelos = sorted({
             str(item.get("model_name"))
             for item in etapas_gemini
@@ -695,8 +711,9 @@ def exibir_painel_metricas():
 
         st.divider()
         st.subheader("Consumo do Gemini")
+        st.caption("Consumo consolidado de MultiQuery + Generator.")
 
-        token1, token2, token3 = st.columns(3)
+        token1, token2, token3, token4 = st.columns(4)
 
         token1.metric(
             "Tokens de entrada",
@@ -706,7 +723,49 @@ def exibir_painel_metricas():
             "Tokens de saída",
             f"{total_tokens_saida:,}".replace(",", "."),
         )
-        token3.metric("Chamadas registradas", len(etapas_gemini))
+        token3.metric(
+            "Total de tokens",
+            f"{total_tokens:,}".replace(",", "."),
+        )
+        token4.metric("Chamadas registradas", chamadas_registradas)
+
+        consumo_por_etapa = []
+        for nome_etapa, rotulo in (
+            ("multi_query", "MultiQuery"),
+            ("gemini", "Generator"),
+        ):
+            registros_etapa = [
+                item for item in etapas_gemini
+                if str(item.get("stage_name", "")).lower() == nome_etapa
+            ]
+            if not registros_etapa:
+                continue
+
+            entrada_etapa = sum(
+                int(item.get("input_tokens") or 0)
+                for item in registros_etapa
+            )
+            saida_etapa = sum(
+                int(item.get("output_tokens") or 0)
+                for item in registros_etapa
+            )
+            chamadas_etapa = sum(
+                1 for item in registros_etapa
+                if str(item.get("status") or "").lower() != "skipped"
+            )
+            consumo_por_etapa.append({
+                "Etapa": rotulo,
+                "Chamadas registradas": chamadas_etapa,
+                "Tokens de entrada": entrada_etapa,
+                "Tokens de saída": saida_etapa,
+                "Total de tokens": entrada_etapa + saida_etapa,
+            })
+
+        st.dataframe(
+            consumo_por_etapa,
+            width="stretch",
+            hide_index=True,
+        )
 
         if modelos:
             st.caption("Modelos registrados: " + ", ".join(modelos))
@@ -1089,6 +1148,31 @@ with col_conversa:
                             ),
                         )
 
+                        tokens_entrada_multi_query = int(
+                            metrica_multi_query.get("input_tokens") or 0
+                        )
+                        tokens_saida_multi_query = int(
+                            metrica_multi_query.get("output_tokens") or 0
+                        )
+                        total_tokens_multi_query = (
+                            tokens_entrada_multi_query + tokens_saida_multi_query
+                        )
+                        mq_token1, mq_token2, mq_token3 = st.columns(3)
+                        mq_token1.metric(
+                            "Tokens de entrada",
+                            f"{tokens_entrada_multi_query:,}".replace(",", "."),
+                        )
+                        mq_token2.metric(
+                            "Tokens de saída",
+                            f"{tokens_saida_multi_query:,}".replace(",", "."),
+                        )
+                        mq_token3.metric(
+                            "Total de tokens",
+                            f"{total_tokens_multi_query:,}".replace(",", "."),
+                        )
+                        if metrica_multi_query.get("model_name"):
+                            st.caption(f"Modelo: {metrica_multi_query['model_name']}")
+
                         quantidade_buscas = 1 + int(
                             metrica_multi_query.get(
                                 "generated_query_count",
@@ -1174,16 +1258,22 @@ with col_conversa:
                     metrica_gemini = metricas_por_etapa.get("gemini")
                     if metrica_gemini:
                         st.markdown("**4. Gemini — geração da resposta**")
-                        gemini_col1, gemini_col2, gemini_col3 = st.columns(3)
+                        tokens_entrada_gemini = int(metrica_gemini.get("input_tokens") or 0)
+                        tokens_saida_gemini = int(metrica_gemini.get("output_tokens") or 0)
+                        gemini_col1, gemini_col2, gemini_col3, gemini_col4 = st.columns(4)
                         gemini_col1.metric(
                             "Tokens de entrada",
-                            metrica_gemini.get("input_tokens", "—"),
+                            f"{tokens_entrada_gemini:,}".replace(",", "."),
                         )
                         gemini_col2.metric(
                             "Tokens de saída",
-                            metrica_gemini.get("output_tokens", "—"),
+                            f"{tokens_saida_gemini:,}".replace(",", "."),
                         )
                         gemini_col3.metric(
+                            "Total de tokens",
+                            f"{tokens_entrada_gemini + tokens_saida_gemini:,}".replace(",", "."),
+                        )
+                        gemini_col4.metric(
                             "Tempo da chamada",
                             f"{float(metrica_gemini.get('duration_ms') or 0):.2f} ms",
                         )
