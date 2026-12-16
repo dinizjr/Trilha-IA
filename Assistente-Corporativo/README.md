@@ -1,5 +1,7 @@
 # Assistente Corporativo RAG
 
+## Navegação pela documentação
+
 > **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
 > **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
 > **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
