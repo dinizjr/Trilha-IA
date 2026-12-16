@@ -76,7 +76,7 @@
     - [9.17.3. Integração com app.py](#9173-integração-com-apppy)
     - [9.17.4. Validação funcional realizada](#9174-validação-funcional-realizada)
     - [9.17.5. Estado atual e próximas atividades](#9175-estado-atual-e-próximas-atividades)
-- [10. Padrão de comentários e manutenção do código](#10-padrão-de-comentários-e-manutenção-do-código)
+- [10. Padronização do código, interface e operação da aplicação](#10-padronização-do-código-interface-e-operação-da-aplicação)
   - [10.1. Nomenclatura dos painéis](#101-nomenclatura-dos-painéis)
   - [10.2. Escopo de acesso definido para o piloto](#102-escopo-de-acesso-definido-para-o-piloto)
   - [10.3. Persistência e isolamento do histórico](#103-persistência-e-isolamento-do-histórico)
@@ -1716,7 +1716,7 @@ de autorização, isolamento e segurança.
 
 
 
-## 10. Padrão de comentários e manutenção do código
+## 10. Padronização do código, interface e operação da aplicação
 
 O código-fonte mantém os comentários explicativos já existentes. As novas
 implementações devem complementar essas explicações, sem apagar ou resumir
@@ -1902,9 +1902,8 @@ de estabilidade ou encerramento de todas as validações de segurança.
 
 Durante a operação, houve uma ocorrência pontual em que os logs
 esperados do processamento RAG deixaram de aparecer. A aplicação continuava
-publicada, mas não apresentava os registros de execução esperados. Após
-realizarmos uma reinicialização pelo Streamlit Community Cloud, os logs voltaram a
-aparecer e o processamento foi retomado.
+publicada, mas não apresentava os registros de execução esperados. Após a reinicialização da aplicação pelo Streamlit Community Cloud, os logs
+voltaram a aparecer e o processamento foi retomado.
 
 O arquivo de logs posterior à reinicialização registrou duas execuções
 completas. A primeira levou aproximadamente 54,65 segundos e a segunda

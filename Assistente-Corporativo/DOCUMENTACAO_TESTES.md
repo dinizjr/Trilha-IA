@@ -49,7 +49,7 @@
   - [9.7. Decisão para a configuração V1](#97-decisão-para-a-configuração-v1)
   - [9.8. Limitações da comparação](#98-limitações-da-comparação)
 - [10. Conclusões gerais](#10-conclusões-gerais)
-- [11. Integração da interface Streamlit - implementação e validação inicial](#11-integração-da-interface-streamlit---implementação-e-validação-inicial)
+- [11. Registro histórico da integração inicial da interface Streamlit](#11-registro-histórico-da-integração-inicial-da-interface-streamlit)
   - [11.1. Componentes da interface](#111-componentes-da-interface)
   - [11.2. Formatação dos textos nas laterais](#112-formatação-dos-textos-nas-laterais)
   - [11.3. Indicador personalizado de processamento](#113-indicador-personalizado-de-processamento)
@@ -61,7 +61,7 @@
   - [12.2. Arquitetura proposta (ainda não implementada)](#122-arquitetura-proposta-ainda-não-implementada)
   - [12.3. Configuração vigente do RAG](#123-configuração-vigente-do-rag)
   - [12.4. Plano de validação de segurança](#124-plano-de-validação-de-segurança)
-- [13. Implementação da persistência de métricas do RAG](#13-implementação-da-persistência-de-métricas-do-rag)
+- [13. Registro histórico da implementação inicial da persistência de métricas](#13-registro-histórico-da-implementação-inicial-da-persistência-de-métricas)
   - [13.1. Cliente Supabase](#131-cliente-supabase)
   - [13.2. Estrutura e funções de métricas](#132-estrutura-e-funções-de-métricas)
   - [13.3. Integração com Streamlit e LangGraph](#133-integração-com-streamlit-e-langgraph)
@@ -74,7 +74,7 @@
   - [14.4. Atributos dos papéis PostgreSQL](#144-atributos-dos-papéis-postgresql)
   - [14.5. Primeiro usuário administrador](#145-primeiro-usuário-administrador)
   - [14.6. Resultado da validação estrutural](#146-resultado-da-validação-estrutural)
-- [15. Validação funcional da autenticação e da sessão](#15-validação-funcional-da-autenticação-e-da-sessão)
+- [15. Registro histórico da validação inicial da autenticação e da sessão](#15-registro-histórico-da-validação-inicial-da-autenticação-e-da-sessão)
   - [15.1. Cenários executados](#151-cenários-executados)
   - [15.2. Regra de duração da sessão](#152-regra-de-duração-da-sessão)
   - [15.3. Preservação das funcionalidades existentes](#153-preservação-das-funcionalidades-existentes)
@@ -103,7 +103,7 @@
   - [19.1. Metodologia dos testes integrados](#191-metodologia-dos-testes-integrados)
   - [19.2. Quantidade de documentos e roteamento](#192-quantidade-de-documentos-e-roteamento)
   - [19.3. Latências observadas](#193-latências-observadas)
-      - [19.3.1. Interpretação do Top 10 por consulta](#1931-interpretação-do-top-10-por-consulta)
+    - [19.3.1. Interpretação do Top 10 por consulta](#1931-interpretação-do-top-10-por-consulta)
   - [19.4. Instrumentação da consulta de origem](#194-instrumentação-da-consulta-de-origem)
   - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistência-da-métrica-multiquery)
   - [19.6. Limitações e interpretação dos resultados](#196-limitações-e-interpretação-dos-resultados)
@@ -1556,7 +1556,7 @@ representa aprovação integral dos testes de segurança multiusuário.
 
 ### 17.1. Problema identificado
 
-Durante a validação funcional da persistência de métricas, identifiquei uma
+Durante a validação funcional da persistência de métricas, foi identificada uma
 inconsistência entre a gravação dos dados no PostgreSQL e sua apresentação na
 interface Streamlit. Os registros das execuções e das etapas do RAG eram
 persistidos, mas as métricas não apareciam em algumas respostas. O problema
@@ -1589,7 +1589,7 @@ dos dados na interface.
 ### 17.3. Alteração estrutural no PostgreSQL
 
 Para permitir a associação direta entre uma mensagem e sua execução RAG,
-adicionei a coluna `execution_id` à tabela `public.messages` e criei um índice
+foi adicionada a coluna `execution_id` à tabela `public.messages` e criado um índice
 parcial:
 
 ```sql

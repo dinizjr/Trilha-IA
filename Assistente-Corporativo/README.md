@@ -14,7 +14,7 @@ O Assistente Corporativo é uma aplicação de inteligência artificial voltada 
 
 O desenvolvimento começou pela construção de um pipeline RAG, com indexação dos chunks, implementação da busca semântica, inclusão do reranking com Cross-Encoder e integração da geração de respostas pelo Gemini. Em seguida, o fluxo foi organizado com LangGraph, separando claramente as etapas de recuperação, seleção de documentos e geração.
 
-Em seguida, a solução foi ampliada para além de um script isolado. Foram incorporados uma interface em Streamlit, histórico persistente de conversas, autenticação no Supabase, execução em segundo plano e painel estatístico. Também foi preparado um modo local sem Supabase, permitindo demonstrar e avaliar o projeto em um ambiente local simplificado.
+Depois, a solução foi ampliada para além de um script isolado. Foram incorporados uma interface em Streamlit, histórico persistente de conversas, autenticação no Supabase, execução em segundo plano e painel estatístico. Também foi preparado um modo local sem Supabase, permitindo demonstrar e avaliar o projeto em um ambiente local simplificado.
 
 ## 2. O que o sistema faz
 
@@ -105,7 +105,7 @@ flowchart TD
 O MultiQuery amplia as formas de localizar conteúdo; o Retriever encontra candidatos; a consolidação remove duplicidades; e o Reranker prioriza os trechos mais relevantes. Se a expansão não estiver disponível, a recuperação continua com a pergunta original.
 
 
-### 3.1. Indexação
+### 3.3. Indexação
 
 Os arquivos TXT da pasta `chunks/` são utilizados como fonte documental. O módulo `src/ingest.py`:
 
@@ -118,7 +118,7 @@ Os arquivos TXT da pasta `chunks/` são utilizados como fonte documental. O mód
 
 A coleção está configurada com distância cosseno.
 
-### 3.2. Recuperação
+### 3.4. Recuperação
 
 O módulo `src/retriever.py` transforma a pergunta em embedding com o prefixo `query:` e consulta os documentos mais próximos no ChromaDB.
 
@@ -135,13 +135,13 @@ Se a expansão MultiQuery não puder ser executada por indisponibilidade tempor�
 
 O score mínimo atual é `0.10`, centralizado em `src/config.py`.
 
-### 3.3. Reranking
+### 3.5. Reranking
 
 O Cross-Encoder `BAAI/bge-reranker-v2-m3` recebe a pergunta e o texto de cada candidato, atribui um score de relevância e reordena os documentos.
 
 O Reranker tenta usar CUDA quando disponível e recorre à CPU caso o carregamento na GPU falhe ou quando o ambiente não oferece GPU.
 
-### 3.4. Geração
+### 3.6. Geração
 
 O contexto é montado em `src/generator.py`, que envia a pergunta e os documentos selecionados ao modelo `gemini-3.5-flash-lite`.
 
@@ -156,7 +156,7 @@ O prompt de `src/prompts.py` exige que a resposta:
 
 Após a geração, os nomes das fontes são validados em relação aos documentos efetivamente enviados ao modelo.
 
-### 3.5. Execução em segundo plano
+### 3.7. Execução em segundo plano
 
 O LangGraph foi desacoplado do ciclo de renderização do Streamlit por meio de `src/background_jobs.py`. A pergunta é encaminhada pela aplicação a um worker com um único thread executor.
 
