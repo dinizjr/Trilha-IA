@@ -95,7 +95,7 @@
   - [18.1. Reorganização do Painel Estatístico e apresentação de horários](#181-reorganização-do-painel-estatístico-e-apresentação-de-horários)
     - [18.1.1. Checklist de validação do painel](#1811-checklist-de-validação-do-painel)
   - [18.2. Estabilização operacional após reinicialização do Streamlit Cloud](#182-estabilização-operacional-após-reinicialização-do-streamlit-cloud)
-  - [18.3. Instrumentação diagnóstica preparada para `background_jobs.py`](#183-instrumentação-diagnóstica-preparada-para-background_jobspy)
+  - [18.3. Instrumentação diagnóstica preparada](#183-instrumentação-diagnóstica-preparada)
   - [18.4. Encerramento da implantação da V1](#184-encerramento-da-implantação-da-v1)
   - [18.5. Roadmap de evolução](#185-roadmap-de-evolução)
   - [18.6. Critério de registro dos resultados](#186-critério-de-registro-dos-resultados)
@@ -1800,7 +1800,7 @@ a falha ao código, ao Supabase, ao Gemini ou à infraestrutura do provedor.
 As duas execuções confirmam o funcionamento do fluxo completo nos casos
 observados, mas não comprovam estabilidade permanente.
 
-### 18.3. Instrumentação diagnóstica preparada para `background_jobs.py`
+### 18.3. Instrumentação diagnóstica preparada
 
 Foi preparada uma versão diagnóstica de `src/background_jobs.py`, baseada no
 código vigente obtido diretamente do GitHub no momento da preparação. A

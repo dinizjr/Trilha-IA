@@ -90,7 +90,7 @@
 - [11. Consolidação da V1 e evolução do produto](#11-consolidação-da-v1-e-evolução-do-produto)
   - [11.1. Encerramento da implantação](#111-encerramento-da-implantação)
   - [11.2. Ocorrência operacional no Streamlit Community Cloud](#112-ocorrência-operacional-no-streamlit-community-cloud)
-  - [11.3. Instrumentação diagnóstica de background_jobs.py](#113-instrumentação-diagnóstica-de-background_jobspy)
+  - [11.3. Instrumentação diagnóstica preparada](#113-instrumentação-diagnóstica-preparada)
   - [11.4. Reorganização do Painel Estatístico](#114-reorganização-do-painel-estatístico)
   - [11.5. Distinção entre os painéis](#115-distinção-entre-os-painéis)
   - [11.6. Próxima fase de evolução](#116-próxima-fase-de-evolução)
@@ -1920,7 +1920,7 @@ observado, e não como correção definitiva. Como a reinicialização pode
 reprocessar dependências e inicializar novamente os modelos. Por esse motivo,
 é esperado que a recuperação possa levar mais tempo.
 
-### 11.3. Instrumentação diagnóstica de `background_jobs.py`
+### 11.3. Instrumentação diagnóstica preparada
 
 Para permitir uma investigação mais precisa caso a ocorrência se repita,
 foi preparada uma versão diagnóstica de `src/background_jobs.py`, baseada no

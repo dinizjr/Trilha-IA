@@ -29,7 +29,7 @@ O Assistente Corporativo permite que o colaborador faça perguntas sobre a polí
 
 O fluxo do sistema foi estruturado para:
 
-1. recebe uma pergunta;
+1. receber uma pergunta;
 2. gera um embedding da pergunta;
 3. recupera documentos próximos no ChromaDB;
 4. reordena os candidatos com um Cross-Encoder;
