@@ -1,5 +1,12 @@
 # Desafio 2 - Assistente Corporativo
 
+## Navegação pela documentação
+
+> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.  
+> **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.   
+> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
+---
+
 ## 🤖 Contexto
 
 Você faz parte de uma equipe responsável pelo desenvolvimento de soluções de inteligência artificial para uma empresa fictícia.

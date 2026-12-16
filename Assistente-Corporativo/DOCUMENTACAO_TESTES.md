@@ -6,10 +6,11 @@
 
 ## Navegação pela documentação
 
-- [Visão geral do projeto](README.md)
-- [Documentação detalhada](DOCUMENTACAO_DETALHADA.md)
-- [Documentação original do desafio](README_DESAFIO.md)
+> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.  
+> **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
+> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
 
+---
 
 Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 

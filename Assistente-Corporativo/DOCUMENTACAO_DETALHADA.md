@@ -2,11 +2,10 @@
 
 ## Navegação pela documentação
 
-> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.
+> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.  
+> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
+> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.    
 
-> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md).
-
-> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md).
 ---
 Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 
