@@ -1,5 +1,10 @@
 # Assistente Corporativo RAG
 
+> **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
+> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
+> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.
+
+
 ## 1. Projeto
 
 O Assistente Corporativo é uma aplicação de inteligência artificial voltada ao esclarecimento de dúvidas sobre viagens corporativas e reembolsos. A empresa utilizada no desafio é fictícia, assim como sua política interna. O objetivo do projeto foi transformar 15 documentos textuais em uma base consultável por linguagem natural e produzir respostas sustentadas exclusivamente pela documentação disponível.
@@ -55,7 +60,7 @@ ChromaDB + Gemini + Persistência
 ```
 
 
-### 3.1. Visão visual da arquitetura
+### 3.1. Visual da arquitetura
 
 ```mermaid
 flowchart TB
@@ -180,7 +185,6 @@ O worker mantém os trabalhos apenas em memória. Ele não substitui uma fila ex
 | `tests/` | Testes de recuperação, reranking, embeddings e geração |
 | `database/chroma_db/` | Banco vetorial persistente do ChromaDB |
 | `database/local_demo.sqlite3` | Histórico local do modo demonstração |
-| `Queries/Exec_x_Metrics.sql` | Consulta auxiliar de execuções e métricas |
 
 ## 5. Base documental
 
@@ -328,7 +332,7 @@ Apenas perfis `admin` e `support` podem visualizar o painel agregado nos ambient
 
 A interface disponibiliza:
 
-- formulário de login nos ambientes Supabase;
+- tela de login nos ambientes Supabase;
 - criação e renomeação de conversas;
 - histórico persistente de mensagens;
 - lista de perguntas recentes;
@@ -387,7 +391,7 @@ Os testes estão organizados por área:
 - integração do Reranker;
 - autenticação.
 
-Os detalhes, casos de teste e formas de validação estão em `DOCUMENTACAO_TESTES_ATUALIZADA.md`.
+Os detalhes, casos de teste e formas de validação estão em `DOCUMENTACAO_TESTES.md`.
 
 Um item do checklist não deve ser considerado validado apenas porque existe uma regra correspondente no código; a conferência deve ocorrer nos ambientes local e Cloud.
 

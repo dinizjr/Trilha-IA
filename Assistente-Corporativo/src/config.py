@@ -22,13 +22,12 @@ COLLECTION_NAME = "assistente_corporativo"
 # Modelo de embeddings
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 
-# Modelo de Reranking
-RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
-
 # ============================================================
 # CONFIGURAÇÕES DO RERANKER
 # ============================================================
 
+# Modelo de Reranking
+RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
 # Score mínimo de relevância exigido para permitir a geração
 # de uma resposta baseada nos documentos recuperados.
 RERANKER_THRESHOLD = 0.10

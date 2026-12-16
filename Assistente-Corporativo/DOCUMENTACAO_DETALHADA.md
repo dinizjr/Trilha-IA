@@ -1,43 +1,45 @@
 # Assistente Corporativo - RAG
 
-> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.
-> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md).
-> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md).
-
 ## Navegação pela documentação
 
+> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.
+
+> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md).
+
+> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md).
+---
 Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 
 - [1. Sobre o projeto](#1-sobre-o-projeto)
 - [2. Tecnologias utilizadas](#2-tecnologias-utilizadas)
 - [3. Desenvolvimento](#3-desenvolvimento)
-  - [3.1. Etapa 1 - Entendimento do problema e definição da solução](#31-etapa-1-entendimento-do-problema-e-definição-da-solução)
-  - [3.2. Etapa 2 - Indexação dos documentos](#32-etapa-2-indexação-dos-documentos)
+  - [3.1. Etapa 1 - Entendimento do problema e definição da solução](#31-etapa-1---entendimento-do-problema-e-definição-da-solução)
+  - [3.2. Etapa 2 - Indexação dos documentos (`embeddings.py`)](#32-etapa-2---indexação-dos-documentos)
     - [3.2.1. Modelo de embeddings](#321-modelo-de-embeddings)
     - [3.2.2. Banco de dados vetorial](#322-banco-de-dados-vetorial)
-    - [3.2.3. Processo de ingestão](#323-processo-de-ingestão)
+    - [3.2.3. Processo de ingestão (`ingest.py`)](#323-processo-de-ingestão)
     - [3.2.4. Organização das configurações](#324-organização-das-configurações)
-  - [3.3. Etapa 3 - Recuperação semântica (Retriever)](#33-etapa-3-recuperação-semântica-retriever)
+  - [3.3. Etapa 3 - Recuperação semântica (`retriever.py`)](#33-etapa-3---recuperação-semântica-retriever)
     - [3.3.1. Conexão com o banco vetorial](#331-conexão-com-o-banco-vetorial)
     - [3.3.2. Busca semântica](#332-busca-semântica)
     - [3.3.3. Primeiro teste de recuperação](#333-primeiro-teste-de-recuperação)
-  - [3.4. Etapa 4 - Reranking dos documentos](#34-etapa-4-reranking-dos-documentos)
+  - [3.4. Etapa 4 - Reranking dos documentos (`reranker.py`)](#34-etapa-4---reranking-dos-documentos)
     - [3.4.1. Modelo Cross-Encoder](#341-modelo-cross-encoder)
     - [3.4.2. Implementação](#342-implementação)
     - [3.4.3. Integração com o Retriever](#343-integração-com-o-retriever)
     - [3.4.4. Testes realizados](#344-testes-realizados)
     - [3.4.5. Conclusão dos testes](#345-conclusão-dos-testes)
-  - [3.5. Etapa 5 - Geração de respostas com LLM](#35-etapa-5-geração-de-respostas-com-llm)
-  - [3.6. Etapa 6 - Orquestração do fluxo com LangGraph](#36-etapa-6-orquestração-do-fluxo-com-langgraph)
+  - [3.5. Etapa 5 - Geração de respostas com LLM (`generator.py`)](#35-etapa-5---geração-de-respostas-com-llm)
+  - [3.6. Etapa 6 - Orquestração do fluxo com LangGraph (`graph.py`)](#36-etapa-6---orquestração-do-fluxo-com-langgraph)
     - [3.6.1. Estado compartilhado (GraphState)](#361-estado-compartilhado-graphstate)
     - [3.6.2. Nós do grafo](#362-nós-do-grafo)
     - [3.6.3. Roteamento condicional baseado no score do Reranker](#363-roteamento-condicional-baseado-no-score-do-reranker)
     - [3.6.4. Testes do roteamento condicional](#364-testes-do-roteamento-condicional)
     - [3.6.5. Conclusão e pontos de atenção](#365-conclusão-e-pontos-de-atenção)
-- [4. Etapa 7 - Testes avançados e avaliação do RAG](#4-etapa-7-testes-avançados-e-avaliação-do-rag)
+- [4. Etapa 7 - Testes avançados e avaliação do RAG](#4-etapa-7---testes-avançados-e-avaliação-do-rag)
   - [4.1. Resumo dos testes realizados](#41-resumo-dos-testes-realizados)
   - [4.2. Conclusão da avaliação e configuração escolhida](#42-conclusão-da-avaliação-e-configuração-escolhida)
-- [5. Interface web com Streamlit](#5-interface-web-com-streamlit)
+- [5. Interface web com Streamlit (`app.py`)](#5-interface-web-com-streamlit)
   - [5.1. Organização visual](#51-organização-visual)
   - [5.2. Gerenciamento de conversas na sessão](#52-gerenciamento-de-conversas-na-sessão)
   - [5.3. Integração com o LangGraph](#53-integração-com-o-langgraph)
@@ -51,7 +53,7 @@
   - [8.2. Executar o teste de recuperação e reranking](#82-executar-o-teste-de-recuperação-e-reranking)
   - [8.3. Executar o fluxo completo com LangGraph](#83-executar-o-fluxo-completo-com-langgraph)
   - [8.4. Executar a interface web](#84-executar-a-interface-web)
-- [9. Etapa 9 - Cadastro de usuários, administração e hospedagem](#9-etapa-9-cadastro-de-usuários-administração-e-hospedagem)
+- [9. Etapa 9 - Cadastro de usuários, administração e hospedagem](#9-etapa-9---cadastro-de-usuários-administração-e-hospedagem)
   - [9.1. Decisões de escopo](#91-decisões-de-escopo)
   - [9.2. Arquitetura-alvo em avaliação](#92-arquitetura-alvo-em-avaliação)
   - [9.3. Fluxo de acesso previsto](#93-fluxo-de-acesso-previsto)
@@ -66,21 +68,22 @@
   - [9.12. Modelagem das métricas técnicas do RAG](#912-modelagem-das-métricas-técnicas-do-rag)
   - [9.13. Políticas e privilégios das tabelas de métricas](#913-políticas-e-privilégios-das-tabelas-de-métricas)
   - [9.14. Decisões de arquitetura e pontos ainda pendentes](#914-decisões-de-arquitetura-e-pontos-ainda-pendentes)
-  - [9.15. Implementação dos módulos de banco e métricas](#915-implementação-dos-módulos-de-banco-e-métricas)
+  - [9.15. Implementação dos módulos de banco e métricas (`database.py`)](#915-implementação-dos-módulos-de-banco-e-métricas)
+    - [9.15.1 Persistência de métricas (`metrics.py`)](#9151-persistência-de-métricas-srcmetricspy)
   - [9.16. Estado da Etapa 9](#916-estado-da-etapa-9)
-  - [9.17. Integração da autenticação e controle de sessão](#917-integração-da-autenticação-e-controle-de-sessão)
+  - [9.17. Integração da autenticação e controle de sessão (`auth.py`)](#917-integração-da-autenticação-e-controle-de-sessão)
     - [9.17.1. Separação entre cliente de autenticação e cliente administrativo](#9171-separação-entre-cliente-de-autenticação-e-cliente-administrativo)
     - [9.17.2. Duração máxima da sessão](#9172-duração-máxima-da-sessão)
-    - [9.17.3. Integração com `app.py`](#9173-integração-com-apppy)
+    - [9.17.3. Integração com app.py](#9173-integração-com-apppy)
     - [9.17.4. Validação funcional realizada](#9174-validação-funcional-realizada)
     - [9.17.5. Estado atual e próximas atividades](#9175-estado-atual-e-próximas-atividades)
 - [10. Padrão de comentários e manutenção do código](#10-padrão-de-comentários-e-manutenção-do-código)
   - [10.1. Nomenclatura dos painéis](#101-nomenclatura-dos-painéis)
   - [10.2. Escopo de acesso definido para o piloto](#102-escopo-de-acesso-definido-para-o-piloto)
   - [10.3. Persistência e isolamento do histórico](#103-persistência-e-isolamento-do-histórico)
-  - [10.4. Associação das métricas às mensagens e recuperação no histórico](#104-associação-das-métricas-às-mensagens-e-recuperação-no-histórico)
+  - [10.4. Associação das métricas às mensagens e recuperação no histórico (`history.py`)](#104-associação-das-métricas-às-mensagens-e-recuperação-no-histórico)
     - [10.4.1. Associação entre mensagens e execuções](#1041-associação-entre-mensagens-e-execuções)
-    - [10.4.2. Persistência e recuperação](#1042-persistência-e-recuperação)
+    - [10.4.2. Persistência e recuperação (`background_jobs.py`)](#1042-persistência-e-recuperação)
     - [10.4.3. Sincronização da interface](#1043-sincronização-da-interface)
     - [10.4.4. Validação e resultado](#1044-validação-e-resultado)
     - [10.4.5. Regras de acesso](#1045-regras-de-acesso)
@@ -88,7 +91,7 @@
 - [11. Consolidação da V1 e evolução do produto](#11-consolidação-da-v1-e-evolução-do-produto)
   - [11.1. Encerramento da implantação](#111-encerramento-da-implantação)
   - [11.2. Ocorrência operacional no Streamlit Community Cloud](#112-ocorrência-operacional-no-streamlit-community-cloud)
-  - [11.3. Instrumentação diagnóstica de `background_jobs.py`](#113-instrumentação-diagnóstica-de-background_jobspy)
+  - [11.3. Instrumentação diagnóstica de background_jobs.py](#113-instrumentação-diagnóstica-de-background_jobspy)
   - [11.4. Reorganização do Painel Estatístico](#114-reorganização-do-painel-estatístico)
   - [11.5. Distinção entre os painéis](#115-distinção-entre-os-painéis)
   - [11.6. Próxima fase de evolução](#116-próxima-fase-de-evolução)
@@ -1496,7 +1499,7 @@ funcionalidades existentes da interface e do fluxo RAG.
     cliente é destinado às operações internas e não representa a sessão
     autenticada de um colaborador.
 
-**Persistência de métricas (`src/metrics.py`):**
+#### 9.15.1 Persistência de métricas (`src/metrics.py`):
 
 - `start_execution()` cria o registro da execução em `rag_executions`,
     com UUID, horário UTC e estado inicial `running`.
@@ -1634,7 +1637,7 @@ de `st.fragment(run_every="30s")`, compatível com a versão utilizada no
 ambiente de desenvolvimento. O limite é de duração total da sessão, e
 não um temporizador de inatividade.
 
-#### 9.17.3. Integração com `app.py`
+#### 9.17.3. Integração com app.py
 
 Adaptei o `app.py` para apresentar a tela de login antes de inicializar
 e disponibilizar a interface de conversação. Depois da autenticação e
