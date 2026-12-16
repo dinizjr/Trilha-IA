@@ -1914,12 +1914,12 @@ Supabase e a finalização do worker com status `success`. Na segunda execução
 o resultado registrou cinco documentos processados.
 
 A diferença de duração pode estar relacionada à inicialização ou ao
-aquecimento dos componentes, mas não comprovamos essa hipótese. Também não
-identificamos a causa raiz da ausência anterior de logs. Portanto,
+aquecimento dos componentes, mas essa hipótese não foi comprovada. A causa
+raiz da ausência anterior de logs também não foi identificada. Portanto,
 o reboot foi registrado como procedimento que restabeleceu o funcionamento
 observado, e não como correção definitiva. Como a reinicialização pode
-reprocessar dependências e inicializar novamente os modelos, consideramos
-normal que a recuperação possa levar mais tempo.
+reprocessar dependências e inicializar novamente os modelos. Por esse motivo,
+é esperado que a recuperação possa levar mais tempo.
 
 ### 11.3. Instrumentação diagnóstica de `background_jobs.py`
 
