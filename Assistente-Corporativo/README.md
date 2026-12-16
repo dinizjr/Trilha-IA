@@ -2,11 +2,11 @@
 
 ## 1. Projeto
 
-Desenvolvi o Assistente Corporativo como uma aplicação de inteligência artificial voltada a dúvidas sobre viagens corporativas e reembolsos. A empresa utilizada no desafio é fictícia, assim como sua política interna. Meu objetivo foi transformar 15 documentos textuais em uma base consultável por linguagem natural e fazer com que as respostas fossem sustentadas exclusivamente pela documentação disponível.
+O Assistente Corporativo é uma aplicação de inteligência artificial voltada ao esclarecimento de dúvidas sobre viagens corporativas e reembolsos. A empresa utilizada no desafio é fictícia, assim como sua política interna. O objetivo do projeto foi transformar 15 documentos textuais em uma base consultável por linguagem natural e produzir respostas sustentadas exclusivamente pela documentação disponível.
 
-Eu comecei pelo desafio de construir um pipeline RAG: indexei os chunks, implementei busca semântica, adicionei um reranking com Cross-Encoder e integrei uma resposta gerada pelo Gemini. Depois, organizei o fluxo com LangGraph, para que recuperação, seleção de documentos e geração fossem etapas claramente separadas.
+O desenvolvimento começou pela construção de um pipeline RAG, com indexação dos chunks, implementação da busca semântica, inclusão do reranking com Cross-Encoder e integração da geração de respostas pelo Gemini. Em seguida, o fluxo foi organizado com LangGraph, separando claramente as etapas de recuperação, seleção de documentos e geração.
 
-Em seguida, eu ampliei a solução além de um script isolado. Passei a oferecer uma interface em Streamlit, histórico persistente de conversas, autenticação no Supabase, execução em segundo plano e painel estatístico. Eu também preparei o modo local sem Supabase, permitindo que o projeto seja demonstrado e avaliado em um ambiente local simples.
+Em seguida, a solução foi ampliada para além de um script isolado. Foram incorporados uma interface em Streamlit, histórico persistente de conversas, autenticação no Supabase, execução em segundo plano e painel estatístico. Também foi preparado um modo local sem Supabase, permitindo demonstrar e avaliar o projeto em um ambiente local simplificado.
 
 ## 2. O que o sistema faz
 
@@ -19,7 +19,7 @@ O Assistente Corporativo permite que o colaborador faça perguntas sobre a polí
 - como funciona o adiantamento e a devolução de valores;
 - quais despesas não são reembolsáveis.
 
-Eu estruturei o sistema para que ele:
+O fluxo do sistema foi estruturado para:
 
 1. receba uma pergunta;
 2. gere um embedding da pergunta;
@@ -30,7 +30,7 @@ Eu estruturei o sistema para que ele:
 7. informe que não encontrou documentos relevantes quando o contexto não passar no limite de relevância;
 8. registre fontes, mensagens e métricas conforme o ambiente.
 
-O modelo não deve responder com conhecimento externo. Quando a documentação não contém uma regra ou um dado solicitado, a resposta deve indicar essa ausência.
+O modelo não deve utilizar conhecimento externo à base documental. Quando a documentação não contém uma regra ou um dado solicitado, a resposta deve indicar essa ausência.
 
 ## 3. Arquitetura
 
@@ -99,7 +99,7 @@ O MultiQuery amplia as formas de localizar conteúdo; o Retriever encontra candi
 
 ### 3.1. Indexação
 
-Eu uso os arquivos TXT da pasta `chunks/` como fonte documental. O módulo `src/ingest.py`:
+Os arquivos TXT da pasta `chunks/` são utilizados como fonte documental. O módulo `src/ingest.py`:
 
 - lê os arquivos em UTF-8;
 - ignora arquivos vazios;
@@ -129,13 +129,13 @@ O score mínimo atual é `0.10`, centralizado em `src/config.py`.
 
 ### 3.3. Reranking
 
-Eu utilizo o Cross-Encoder `BAAI/bge-reranker-v2-m3`. Ele recebe a pergunta e o texto de cada candidato, atribui um score de relevância e reordena os documentos.
+O Cross-Encoder `BAAI/bge-reranker-v2-m3` recebe a pergunta e o texto de cada candidato, atribui um score de relevância e reordena os documentos.
 
 O Reranker tenta usar CUDA quando disponível e recorre à CPU caso o carregamento na GPU falhe ou quando o ambiente não oferece GPU.
 
 ### 3.4. Geração
 
-Eu monto o contexto em `src/generator.py` e envio a pergunta com os documentos selecionados ao modelo `gemini-3.5-flash-lite`.
+O contexto é montado em `src/generator.py`, que envia a pergunta e os documentos selecionados ao modelo `gemini-3.5-flash-lite`.
 
 O prompt de `src/prompts.py` exige que a resposta:
 
@@ -146,11 +146,11 @@ O prompt de `src/prompts.py` exige que a resposta:
 - informe quando a documentação não permite responder;
 - retorne um JSON com `answer` e `sources`.
 
-Depois da resposta, eu valido os nomes das fontes contra os documentos efetivamente enviados ao modelo.
+Após a geração, os nomes das fontes são validados em relação aos documentos efetivamente enviados ao modelo.
 
 ### 3.5. Execução em segundo plano
 
-Eu desacoplei o LangGraph do ciclo de renderização do Streamlit por meio de `src/background_jobs.py`. A aplicação envia a pergunta a um worker com um único thread executor.
+O LangGraph foi desacoplado do ciclo de renderização do Streamlit por meio de `src/background_jobs.py`. A pergunta é encaminhada pela aplicação a um worker com um único thread executor.
 
 Essa abordagem evita que o rerun da interface interrompa ou duplique o processamento e permite persistir a resposta mesmo quando o usuário navega durante a execução.
 
@@ -184,7 +184,7 @@ O worker mantém os trabalhos apenas em memória. Ele não substitui uma fila ex
 
 ## 5. Base documental
 
-Eu indexei 15 chunks:
+Foram indexados 15 chunks:
 
 | Documento | Assunto |
 |---|---|
@@ -221,7 +221,7 @@ A política é fictícia e foi criada para fins educacionais.
 | Backend local | SQLite |
 | Métricas visuais | Plotly |
 
-Eu escolhi ChromaDB para manter uma instalação simples e persistente. A comparação com PostgreSQL/pgvector continua sendo uma avaliação futura; a migração não foi decidida.
+O ChromaDB foi escolhido por oferecer uma instalação simples e persistente. A comparação com PostgreSQL/pgvector permanece como avaliação futura; a migração ainda não foi decidida.
 
 ## 7. Ambientes de execução
 
@@ -229,7 +229,7 @@ A aplicação utiliza três cenários operacionais, mas não exige uma variável
 
 ### 7.1. Demonstração local (`local_demo`)
 
-Para executar uma demonstração independente do Supabase, eu defino `APP_RUNTIME=local_demo` no arquivo `.env`, localizado na raiz da pasta `Assistente-Corporativo`, junto de `app.py`. Essa declaração explícita força o modo de demonstração mesmo que existam credenciais Supabase disponíveis no ambiente.
+Para executar uma demonstração independente do Supabase, deve ser definida a variável `APP_RUNTIME=local_demo` no arquivo `.env`, localizado na raiz da pasta `Assistente-Corporativo`, junto de `app.py`. Essa declaração explícita força o modo de demonstração mesmo que existam credenciais Supabase disponíveis no ambiente.
 
 Neste modo:
 
@@ -241,7 +241,7 @@ Neste modo:
 
 ### 7.2. Execução local integrada ao Supabase (`local_supabase`)
 
-Para executar localmente com autenticação e persistência remota, eu disponibilizo no `.env` a chave Gemini e as três configurações Supabase. A variável `APP_RUNTIME=local_demo` deve estar ausente ou comentada. Não é necessário declarar `APP_RUNTIME=local_supabase`: sem uma seleção explícita, a presença do conjunto completo de credenciais faz a aplicação identificar `local_supabase` automaticamente.
+Para executar localmente com autenticação e persistência remota, devem ser disponibilizadas no `.env` a chave Gemini e as três configurações Supabase. A variável `APP_RUNTIME=local_demo` deve estar ausente ou comentada. Não é necessário declarar `APP_RUNTIME=local_supabase`: sem uma seleção explícita, a presença do conjunto completo de credenciais faz a aplicação identificar `local_supabase` automaticamente.
 
 Neste modo:
 
@@ -252,7 +252,7 @@ Neste modo:
 
 ### 7.3. Streamlit Community Cloud
 
-No Streamlit Community Cloud, eu cadastro os valores necessários diretamente em **Settings → Secrets**. Não preciso cadastrar `APP_RUNTIME`, nem criar ou enviar um arquivo `.env` para o ambiente hospedado. Como as credenciais Supabase estão disponíveis nos Secrets, a detecção identifica o backend integrado e o código atribui internamente o modo `local_supabase`.
+No Streamlit Community Cloud, os valores necessários devem ser cadastrados diretamente em **Settings → Secrets**. Não é necessário cadastrar `APP_RUNTIME`, nem criar ou enviar um arquivo `.env` para o ambiente hospedado. Como as credenciais Supabase estão disponíveis nos Secrets, a detecção identifica o backend integrado e o código atribui internamente o modo `local_supabase`.
 
 `local_supabase` é apenas o identificador interno retornado pela configuração atual; não significa que a aplicação esteja sendo executada no computador local. O contexto de hospedagem continua sendo o Streamlit Community Cloud. Para o funcionamento atual, tanto a execução local integrada quanto a hospedada utilizam autenticação e persistência Supabase.
 
@@ -278,7 +278,7 @@ flowchart LR
 
 ## 8. Configuração
 
-Eu recomendo criar um ambiente virtual Python, instalar as dependências e configurar as variáveis de ambiente de acordo com o cenário de execução. O ambiente virtual (`.venv`) guarda as bibliotecas Python; o arquivo `.env` guarda as configurações e credenciais locais. São recursos diferentes.
+Recomenda-se criar um ambiente virtual Python, instalar as dependências e configurar as variáveis de ambiente de acordo com o cenário de execução. O ambiente virtual (`.venv`) guarda as bibliotecas Python; o arquivo `.env` guarda as configurações e credenciais locais. São recursos diferentes.
 
 ```powershell
 python -m venv .venv
@@ -288,14 +288,14 @@ python -m src.ingest
 streamlit run app.py
 ```
 
-O arquivo `.env` deve ficar na raiz de `Assistente-Corporativo`, no mesmo nível de `app.py`. Para demonstração local sem Supabase, eu utilizo:
+O arquivo `.env` deve ficar na raiz de `Assistente-Corporativo`, no mesmo nível de `app.py`. Para demonstração local sem Supabase, utilizar:
 
 ```dotenv
 APP_RUNTIME=local_demo
 GEMINI_API_KEY=sua-chave-do-gemini
 ```
 
-Para execução local integrada ao Supabase, eu retiro ou comento a linha `APP_RUNTIME=local_demo` e informo as credenciais necessárias:
+Para execução local integrada ao Supabase, a linha `APP_RUNTIME=local_demo` deve ser retirada ou comentada, e as credenciais necessárias devem ser informadas:
 
 ```dotenv
 GEMINI_API_KEY=sua-chave-do-gemini
@@ -306,11 +306,11 @@ SUPABASE_SERVICE_ROLE_KEY=chave-de-servidor
 
 Não é necessário acrescentar `APP_RUNTIME=local_supabase`: o código identifica esse modo pela presença das três configurações Supabase. No Streamlit Community Cloud, as mesmas credenciais são cadastradas em **Settings → Secrets**; não se cadastra `APP_RUNTIME=cloud`.
 
-Eu nunca incluo chaves reais na documentação ou no repositório. O arquivo `.env` deve permanecer fora do controle de versão, protegido pelo `.gitignore`. Cada pessoa que executar o projeto localmente deve criar seu próprio `.env` e fornecer suas próprias credenciais.
+Chaves reais não devem ser incluídas na documentação ou no repositório. O arquivo `.env` deve permanecer fora do controle de versão, protegido pelo `.gitignore`. Cada pessoa que executar o projeto localmente deve criar seu próprio `.env` e fornecer suas próprias credenciais.
 
 ## 9. Segurança e privacidade
 
-Eu adotei as seguintes proteções no escopo da aplicação:
+No escopo da aplicação, foram adotadas as seguintes proteções:
 
 - credenciais ficam fora do código e dos logs;
 - a chave administrativa não é enviada ao navegador;
@@ -326,7 +326,7 @@ Apenas perfis `admin` e `support` podem visualizar o painel agregado nos ambient
 
 ## 10. Interface
 
-Eu disponibilizei na interface:
+A interface disponibiliza:
 
 - formulário de login nos ambientes Supabase;
 - criação e renomeação de conversas;
@@ -342,7 +342,7 @@ Eu disponibilizei na interface:
 
 ## 11. Painel estatístico
 
-No painel agregado, eu reuni:
+O painel agregado apresenta:
 
 - total de execuções;
 - execuções concluídas;
@@ -355,25 +355,25 @@ No painel agregado, eu reuni:
 - histórico das últimas execuções;
 - quantidade de execuções por dia.
 
-Os timestamps são gravados em UTC. Na interface, eu converto a apresentação para UTC-3 e uso o dia local de Brasília na série diária. Dias sem execuções aparecem com zero.
+Os timestamps são gravados em UTC. Na interface, os horários são convertidos para UTC-3, utilizando o dia local de Brasília na série diária. Dias sem execuções aparecem com zero.
 
 A consulta agregada considera até 500 execuções dentro da janela de 30 dias. Os indicadores representam esse conjunto retornado e não necessariamente o histórico integral caso o volume exceda o limite.
 
 ## 12. Tratamento de erros
 
-Eu separo três situações principais:
+São consideradas três situações principais:
 
 - **RAG concluído:** o Gemini respondeu usando contexto;
 - **Sem documentos:** o reranking não encontrou score suficiente;
 - **Erro:** uma etapa retornou uma falha e o status da execução é registrado como `error`.
 
-Quando o pipeline encontra uma falha, eu preservo as métricas das etapas anteriores e guardo o nome da etapa e o código da exceção. A resposta ao usuário permanece no formato seguro definido pela aplicação.
+Quando o pipeline encontra uma falha, as métricas das etapas anteriores são preservadas, juntamente com o nome da etapa e o código da exceção. A resposta ao usuário permanece no formato seguro definido pela aplicação.
 
 A telemetria não pode impedir a entrega da resposta. Falhas ao gravar métricas são registradas em aviso no log.
 
 ## 13. Testes
 
-Eu mantenho testes separados para:
+Os testes estão organizados por área:
 
 - recuperação no ChromaDB;
 - reranking Top 3 e Top 5;
@@ -389,7 +389,7 @@ Eu mantenho testes separados para:
 
 Os detalhes, casos de teste e formas de validação estão em `DOCUMENTACAO_TESTES_ATUALIZADA.md`.
 
-Eu não considero um checklist marcado apenas porque o código contém uma regra; os itens devem ser conferidos no ambiente local e no ambiente Cloud.
+Um item do checklist não deve ser considerado validado apenas porque existe uma regra correspondente no código; a conferência deve ocorrer nos ambientes local e Cloud.
 
 ## 14. Exemplos cobertos pelo desafio
 
@@ -409,7 +409,7 @@ Os resultados esperados devem ser comparados com os 15 chunks originais. Nenhum 
 
 ## 15. Limitações
 
-Eu reconheço que o projeto possui limites:
+O projeto possui as seguintes limitações:
 
 - a qualidade depende dos 15 chunks disponibilizados;
 - o banco vetorial não contém documentos externos;
@@ -424,7 +424,7 @@ Eu reconheço que o projeto possui limites:
 
 ## 16. Evolução planejada
 
-Eu pretendo continuar o projeto de forma incremental:
+A evolução do projeto está planejada de forma incremental:
 
 1. manter a estabilização operacional e observar novas execuções;
 2. avaliar continuamente a qualidade das reformulações MultiQuery e seu impacto na recuperação;
@@ -434,4 +434,4 @@ Eu pretendo continuar o projeto de forma incremental:
 6. revisar autenticação, tratamento de erros e auditoria;
 7. revisar continuamente o prompt e a documentação.
 
-A migração para pgvector não está decidida. Eu só realizarei uma mudança nessa natureza se os testes demonstrarem benefício técnico claro.
+A migração para pgvector não está decidida. Uma mudança dessa natureza somente deverá ser realizada se os testes demonstrarem benefício técnico claro.
