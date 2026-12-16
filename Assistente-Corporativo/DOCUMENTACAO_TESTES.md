@@ -107,6 +107,11 @@
   - [19.5. Falha de persistência da métrica MultiQuery](#195-falha-de-persistência-da-métrica-multiquery)
   - [19.6. Limitações e interpretação dos resultados](#196-limitações-e-interpretação-dos-resultados)
   - [19.7. Decisão técnica](#197-decisão-técnica)
+- [20. Teste de contingência do MultiQuery durante indisponibilidade do Gemini](#20-teste-de-contingência-do-multiquery-durante-indisponibilidade-do-gemini)
+  - [20.1. Objetivo](#201-objetivo)
+  - [20.2. Comportamento observado](#202-comportamento-observado)
+  - [20.3. Interpretação](#203-interpretação)
+  - [20.4. Resultado e decisão](#204-resultado-e-decisão)
 
 ## 1. Objetivo e escopo
 
@@ -993,7 +998,9 @@ resultados permitem registrar as seguintes observações:
     Retriever, ainda não é possível atribuir a falha ao Retriever ou ao
     Reranker.
 
-## 11. Integração da interface Streamlit - implementação e validação inicial
+## 11. Registro histórico da integração inicial da interface Streamlit
+
+> **Contexto histórico:** este capítulo registra a etapa inicial de implementação da interface, antes da integração posterior da autenticação, da persistência relacional de conversas e mensagens e da recuperação do histórico. As descrições de `st.session_state` e as pendências abaixo representam o estado observado naquela etapa, não o estado atual da V1. As evoluções posteriores estão documentadas nos capítulos seguintes.
 
 Após a conclusão da avaliação experimental da Etapa 7, foi implementada
 a interface web em `app.py`. Esta seção registra a integração funcional
@@ -1178,7 +1185,9 @@ fluxo Streamlit/LangGraph. Ainda não há evidência de login, sessão
 autenticada, painel administrativo, histórico multiusuário ou
 implantação pública implementados ou testados.
 
-## 13. Implementação da persistência de métricas do RAG
+## 13. Registro histórico da implementação inicial da persistência de métricas
+
+> **Contexto histórico:** este capítulo documenta a primeira integração da telemetria, quando a persistência de conversas, mensagens e associação entre execuções ainda não estava concluída. As pendências listadas refletem aquele momento do desenvolvimento. A evolução posterior da persistência e da recuperação está registrada nos capítulos 16 a 18.
 
 ### 13.1. Cliente Supabase
 
@@ -1416,7 +1425,9 @@ entre usuários, permissões de `admin`, `support` e `collaborator`,
 bloqueio de contas e comportamento de sessão.
 
 
-## 15. Validação funcional da autenticação e da sessão
+## 15. Registro histórico da validação inicial da autenticação e da sessão
+
+> **Contexto histórico:** os testes deste capítulo foram realizados antes da conclusão da persistência relacional do histórico. As observações sobre `st.session_state` e as pendências de persistência descrevem a etapa inicial e não devem ser interpretadas como o estado atual da aplicação. As implementações posteriores estão registradas nos capítulos 16 a 18.
 
 A autenticação foi integrada ao `app.py` por meio do módulo
 `src/auth.py`. Esta seção registra os testes manuais realizados pela
@@ -1811,8 +1822,7 @@ prevenir a substituição de alterações posteriores.
 
 ### 18.4. Encerramento da implantação da V1
 
-A implantação inicial da V1 no Streamlit Community Cloud foi concluída.
-Cloud para fins de transição à fase de evolução. A aplicação publicada
+A implantação inicial da V1 no Streamlit Community Cloud foi concluída, permitindo a transição para a fase de evolução. A aplicação publicada
 integra interface, autenticação, processamento RAG, persistência de
 conversas e respostas e gravação das métricas técnicas. As execuções
 posteriores ao reboot demonstraram o funcionamento do fluxo completo nos
@@ -1820,16 +1830,16 @@ casos observados.
 
 O encerramento da implantação não representa certificação definitiva de
 estabilidade, nem conclusão de todos os testes de autorização e segurança.
-O acompanhamento operacional e a validação contínua dos papéis permanecem necessários,
-das permissões e do isolamento dos dados.
+O acompanhamento operacional deve continuar, assim como a validação dos papéis, das permissões e do isolamento dos dados.
 
 ### 18.5. Roadmap de evolução
 
-Definimos a seguinte sequência para a próxima fase:
+A próxima fase está organizada na seguinte sequência:
 
 1. Melhorias pontuais no Painel Estatístico, com validação individual.
-2. Experimento MultiQuery, medindo quantidade e relevância dos documentos,
-   qualidade das respostas, latência adicional e consumo/custo de tokens.
+2. Avaliação e otimização contínuas do MultiQuery já integrado ao LangGraph,
+   medindo quantidade e relevância dos documentos, qualidade das respostas,
+   latência adicional e consumo/custo de tokens.
 3. Avaliação comparativa do ChromaDB e PostgreSQL com pgvector, considerando
    desempenho, qualidade de busca, persistência, manutenção e integração com
    Supabase.
@@ -1847,8 +1857,8 @@ isolamento multiusuário.
 
 ### 18.6. Critério de registro dos resultados
 
-Diferenciamos resultados comprovados por logs ou testes, hipóteses técnicas
-e atividades planejadas. Uma execução bem-sucedida comprova o comportamento
+Os registros distinguem resultados comprovados por logs ou testes, hipóteses
+técnicas e atividades planejadas. Uma execução bem-sucedida comprova o comportamento
 observado naquela execução, não a ausência de falhas futuras. Uma alteração
 documentada como implementada não deve ser tratada como integralmente
 validada enquanto os cenários correspondentes não forem executados.
@@ -1858,7 +1868,7 @@ validada enquanto os cenários correspondentes não forem executados.
 
 ### 19.1. Metodologia dos testes integrados
 
-Executei testes completos do pipeline com MultiQuery integrado ao LangGraph. Cada execução gera até três reformulações pelo Gemini e realiza quatro buscas independentes no ChromaDB: uma para a pergunta original e uma para cada reformulação. O `top_k=10` é aplicado individualmente em cada busca, não sobre a união final. Portanto, cada busca pode retornar até dez ocorrências e as quatro buscas podem produzir até 40 ocorrências brutas (4 × 10). Os resultados são consolidados por identidade do documento (origem e texto normalizado), removendo duplicatas e mantendo a menor distância cosseno encontrada para cada documento.
+Foram executados testes integrados do pipeline com MultiQuery no LangGraph. Cada execução gera até três reformulações pelo Gemini e realiza quatro buscas independentes no ChromaDB: uma para a pergunta original e uma para cada reformulação. O `top_k=10` é aplicado individualmente em cada busca, não sobre a união final. Portanto, cada busca pode retornar até dez ocorrências e as quatro buscas podem produzir até 40 ocorrências brutas (4 × 10). Os resultados são consolidados por identidade do documento (origem e texto normalizado), removendo duplicatas e mantendo a menor distância cosseno encontrada para cada documento.
 
 ### 19.2. Quantidade de documentos e roteamento
 
@@ -1883,7 +1893,7 @@ A primeira execução incluiu o carregamento inicial dos modelos, por isso não 
 
 ### 19.4. Instrumentação da consulta de origem
 
-Ampliei os dados de diagnóstico para preservar, em cada documento, a consulta que o recuperou, seu índice na lista de consultas e a distância do Retriever. A informação acompanha o documento até o Reranker. O painel individual passa a exibir a consulta de origem nas tabelas de recuperação e reranking; na segunda tabela, também apresenta a distância vetorial herdada e o score do CrossEncoder. Os logs do Reranker exibem os mesmos elementos para facilitar a conferência fora da interface.
+Os dados de diagnóstico foram ampliados para preservar, em cada documento, a consulta que o recuperou, seu índice na lista de consultas e a distância do Retriever. A informação acompanha o documento até o Reranker. O painel individual passa a exibir a consulta de origem nas tabelas de recuperação e reranking; na segunda tabela, também apresenta a distância vetorial herdada e o score do CrossEncoder. Os logs do Reranker exibem os mesmos elementos para facilitar a conferência fora da interface.
 
 ### 19.5. Falha de persistência da métrica MultiQuery
 

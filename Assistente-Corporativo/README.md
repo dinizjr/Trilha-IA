@@ -29,14 +29,14 @@ O Assistente Corporativo permite que o colaborador faça perguntas sobre a polí
 
 O fluxo do sistema foi estruturado para:
 
-1. receba uma pergunta;
-2. gere um embedding da pergunta;
-3. procure documentos próximos no ChromaDB;
-4. reordene os candidatos com um Cross-Encoder;
-5. avalie o score de relevância;
-6. gere uma resposta pelo Gemini somente quando houver contexto suficiente;
-7. informe que não encontrou documentos relevantes quando o contexto não passar no limite de relevância;
-8. registre fontes, mensagens e métricas conforme o ambiente.
+1. recebe uma pergunta;
+2. gera um embedding da pergunta;
+3. recupera documentos próximos no ChromaDB;
+4. reordena os candidatos com um Cross-Encoder;
+5. avalia o score de relevância;
+6. gera uma resposta pelo Gemini somente quando há contexto suficiente;
+7. informa a ausência de documentos relevantes quando o contexto não atinge o limite configurado;
+8. registra fontes, mensagens e métricas conforme o ambiente.
 
 O modelo não deve utilizar conhecimento externo à base documental. Quando a documentação não contém uma regra ou um dado solicitado, a resposta deve indicar essa ausência.
 
@@ -177,7 +177,9 @@ O worker mantém os trabalhos apenas em memória. Ele não substitui uma fila ex
 | `src/prompts.py` | Prompt central da geração |
 | `src/generator.py` | Integração com Gemini e geração de consultas alternativas |
 | `src/graph.py` | Workflow LangGraph e roteamento de ausência de contexto |
-| `src/background_jobs.py` | Execução assíncrona e persistência da resposta |
+| `src/background_jobs.py` | Execução em segundo plano, acompanhamento do worker e persistência da resposta |
+| `src/activity_logger.py` | Registro de eventos de atividade e auditoria |
+| `src/execution_logging.py` | Captura de logs de execução para diagnóstico |
 | `src/auth.py` | Login, sessão, perfil e auditoria |
 | `src/history.py` | Histórico de conversas no Supabase |
 | `src/local_history.py` | Histórico de conversas no SQLite |
@@ -386,11 +388,11 @@ Os testes estão organizados por área:
 - reranking Top 3 e Top 5;
 - relevância semântica essencial e complementar;
 - comparação de modelos de embedding;
-- Multi-Query manual;
+- experimentos exploratórios de Multi-Query (anteriores à integração);
 - influência de reformulações no Reranker;
 - avaliação do Generator;
 - diagnóstico de documentos compostos;
-- pipeline integrado;
+- pipeline integrado com MultiQuery no LangGraph;
 - integração do Reranker;
 - autenticação.
 

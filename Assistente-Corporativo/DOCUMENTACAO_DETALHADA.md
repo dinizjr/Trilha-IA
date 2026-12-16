@@ -96,6 +96,8 @@
   - [11.6. Próxima fase de evolução](#116-próxima-fase-de-evolução)
   - [11.7. Princípio de manutenção](#117-princípio-de-manutenção)
 - [12. Registro da integração MultiQuery e observabilidade da recuperação](#12-registro-da-integração-multiquery-e-observabilidade-da-recuperação)
+  - [12.1. Comportamento de contingência quando o serviço Gemini está indisponível](#121-comportamento-de-contingência-quando-o-serviço-gemini-está-indisponível)
+  - [12.2. Ajuste final do indicador e da rolagem da conversa](#122-ajuste-final-do-indicador-e-da-rolagem-da-conversa)
 
 
 ## 1. Sobre o projeto
@@ -110,22 +112,18 @@ conhecimento. A proposta é recuperar os documentos mais relevantes para
 cada pergunta e, posteriormente, utilizar essas informações como
 contexto para gerar respostas fundamentadas na documentação.
 
-O desenvolvimento está sendo realizado em etapas, desde a preparação e
-indexação dos documentos até a recuperação semântica, o reranking, a
-geração de respostas e a orquestração do fluxo com LangGraph.
+O desenvolvimento foi conduzido em etapas, abrangendo a preparação e
+indexação dos documentos, a recuperação semântica, o reranking, a geração
+de respostas e a orquestração do fluxo com LangGraph.
 
-> **Status do projeto:** concluímos a construção do pipeline RAG, sua
-> integração à interface Streamlit, a autenticação com Supabase Auth, a
-> persistência de conversas e mensagens, a associação das respostas às
-> métricas de execução e a publicação da V1 no Streamlit Community Cloud.
-> O ambiente publicado apresentou execuções completas após uma
-> reinicialização da aplicação. A causa da instabilidade pontual observada
-> anteriormente ainda não foi determinada; por isso, o acompanhamento
-> operacional permanece necessário. A implantação da V1 está encerrada como
-> marco de entrega, e a evolução incremental constitui a fase atual.
-> Permanecem como pontos de validação contínua os testes de autorização
-> dos três papéis, o isolamento multiusuário e a revisão das políticas de
-> segurança.
+> **Status do projeto:** a V1 contempla o pipeline RAG integrado à interface
+> Streamlit, a autenticação com Supabase Auth, a persistência de conversas e
+> mensagens, a associação das respostas às métricas de execução e a publicação
+> no Streamlit Community Cloud. A implantação inicial foi concluída como
+> marco de entrega, e a fase atual está direcionada à evolução incremental
+> da aplicação. Permanecem como pontos de validação contínua os testes de
+> autorização dos três papéis, o isolamento multiusuário e a revisão das
+> políticas de segurança.
 
 ## 2. Tecnologias utilizadas
   Tecnologia                         Aplicação
@@ -865,16 +863,15 @@ A animação respeita a preferência de acessibilidade
 
 ### 5.5. Estado atual e próximos ajustes
 
-A estrutura visual e a interação básica foram implementadas. A próxima
-validação deverá observar o comportamento em diferentes perguntas, a
-recuperação do histórico e o tratamento de caracteres especiais. Também
-foi identificada uma demora perceptível na abertura inicial da
-aplicação. A investigação de desempenho será realizada separadamente,
-medindo o tempo de inicialização dos modelos de embeddings e reranking e
-a criação dos recursos utilizados pelo RAG.
+A estrutura visual, a interação com o assistente e a recuperação do
+histórico entre sessões estão integradas à aplicação. O comportamento da
+interface continua sujeito a validações funcionais em diferentes perguntas,
+na navegação entre conversas e no tratamento de caracteres especiais.
 
-A otimização de carregamento ainda não foi implementada e não deve ser
-considerada concluída nesta versão.
+A abertura inicial pode apresentar maior latência devido à inicialização
+dos componentes e ao carregamento dos modelos de embeddings e reranking.
+Esse comportamento deve ser acompanhado separadamente das medições de
+latência das consultas realizadas após a inicialização.
 
 ## 6. Arquitetura atual do LangGraph
 
@@ -884,22 +881,16 @@ documentos selecionados pelo Reranker e o threshold configurado em
 `RERANKER_THRESHOLD`.
 
 ``` mermaid
-
 flowchart TD
-
-    A([START]) --> B[Retrieve - ChromaDB]
-
-    B --> C[Rerank - Cross Encoder]
-
-    C --> D{Maior score >= 0.10?}
-
-    D -->|Sim| E[Generate - Gemini]
-
-    E --> F([END])
-
-    D -->|Não| G[No Documents]
-
-    G --> F
+    A([START]) --> B[MultiQuery - Gemini]
+    B --> C[Retrieve - ChromaDB]
+    C --> D[Consolidação e remoção de duplicatas]
+    D --> E[Rerank - Cross Encoder]
+    E --> F{Maior score >= 0.10?}
+    F -->|Sim| G[Generate - Gemini]
+    G --> H([END])
+    F -->|Não| I[No Documents]
+    I --> H
 ```
 
 O LangGraph coordena os nós por meio do estado compartilhado
@@ -907,13 +898,17 @@ O LangGraph coordena os nós por meio do estado compartilhado
 atualiza `documents` com os scores e metadados, e o nó escolhido pelo
 roteamento atualiza `answer`.
 
-> **Observação:** o threshold de `0.10` é experimental e foi validado
-> inicialmente com os dois cenários documentados na seção 6.4. Ele
-> deverá ser reavaliado em uma bateria mais ampla de testes.
+> **Observação:** o threshold de `0.10` é experimental. Os resultados
+> dos testes de roteamento e a justificativa para manter esse valor estão
+> registrados na seção 3.6.4 e na documentação complementar de testes.
+> A distância do Retriever permanece disponível para análise, mas não é
+> utilizada atualmente como critério adicional de roteamento.
 
 ## 7. Estrutura atual do projeto
 
-A estrutura lógica implementada até o momento é:
+A estrutura abaixo resume os principais diretórios e módulos da aplicação.
+Os arquivos de configuração local e os diretórios gerados em execução podem
+variar conforme o ambiente:
 
 ``` text
 
@@ -944,26 +939,22 @@ Assistente-Corporativo/
 ├── app.py                  # Interface web Streamlit
 │
 ├── src/
-
-│   ├── config.py
-
-│   ├── embeddings.py
-
-│   ├── ingest.py
-
-│   ├── retriever.py
-
-│   ├── reranker.py
-
-│   ├── generator.py
-
-│   ├── prompts.py
-
-│   ├── graph.py
-
-│   ├── database.py             # Cliente Supabase compartilhado
-
-│   └── metrics.py              # Persistência opcional das métricas do RAG
+│   ├── config.py
+│   ├── embeddings.py
+│   ├── ingest.py
+│   ├── retriever.py
+│   ├── reranker.py
+│   ├── generator.py
+│   ├── prompts.py
+│   ├── graph.py
+│   ├── database.py          # Cliente Supabase compartilhado
+│   ├── metrics.py           # Persistência das métricas do RAG
+│   ├── auth.py              # Autenticação e sessão
+│   ├── history.py           # Persistência e recuperação do histórico
+│   ├── background_jobs.py   # Execução em segundo plano
+│   ├── activity_logger.py   # Registro de atividades
+│   ├── execution_logging.py # Logs de execução
+│   └── runtime_config.py    # Configuração do ambiente de execução
 
 │
 
@@ -972,6 +963,8 @@ Assistente-Corporativo/
 ├── .gitignore
 
 ├── README.md
+
+├── README_DETALHADO.md        # Documentação técnica detalhada do projeto
 
 ├── README_DESAFIO.md
 
@@ -984,8 +977,15 @@ do repositório; as credenciais não devem ser publicadas no GitHub.
 
 ### 7.1. Diretório de testes
 
+A pasta `tests/` reúne os testes de recuperação, reranking, MultiQuery,
+geração, diagnóstico, integração e autenticação. A estrutura atual é:
+
 ``` text
 tests/
+├── __pycache__/
+├── resultados/
+├── __init__.py
+├── benchmark_reranker.py
 ├── test_01_retrieval.py
 ├── test_02_reranker.py
 ├── test_03_reranker_semantic.py
@@ -995,14 +995,23 @@ tests/
 ├── test_07_reranker_query_variations.py
 ├── test_08_reranker_comprovacao.py
 ├── test_09_embedding_comparison.py
-└── test_10_generator_evaluation.py
+├── test_10_generator_evaluation.py
+├── test_11_retrieval_diagnostic.py
+├── test_12_diagnostic_document_011.py
+├── test_13_diagnostic_documents_004_007.py
+├── test_14_diagnostic_test6.py
+├── test_15_multi_query_generator.py
+├── test_16_multi_query_retrieval.py
+├── test_pipeline_completo.py
+├── test_reranker_integracao.py
+└── teste_auth.py
 ```
 
-Os scripts são organizados em ordem cronológica de experimentação. A
-metodologia, os resultados e o status de cada teste estão descritos na
-documentação complementar de testes. Os testes 08, 09 e 10 foram
-executados e documentados. O Teste 10 avaliou 15 perguntas com Top 3 e
-Top 5, incluindo consumo de tokens e qualidade das respostas.
+Além dos testes numerados, a pasta contém um benchmark específico para
+o Reranker, testes de integração do pipeline e do Reranker e um teste
+relacionado à autenticação. Os diretórios `__pycache__/` e `resultados/`
+também fazem parte da estrutura apresentada; o primeiro é utilizado pelo
+Python para arquivos compilados e o segundo reúne resultados dos testes.
 
 ## 8. Como executar
 
@@ -1053,6 +1062,13 @@ módulos permanecem no cache de importação do Python.
 
 
 ## 9. Etapa 9 - Cadastro de usuários, administração e hospedagem
+
+As subseções 9.1 a 9.16 preservam o registro cronológico das decisões,
+da modelagem e das etapas de implementação realizadas durante a evolução
+da aplicação. Os planos e estados descritos nessas subseções representam
+os respectivos momentos do desenvolvimento e não devem ser interpretados
+como retrato do estado atual. A situação consolidada após a implantação
+está registrada nas seções 9.17, 10 e 11.
 
 ### 9.1. Decisões de escopo
 
@@ -1576,7 +1592,7 @@ relacional do histórico de conversas e mensagens.
 
 ### 9.17. Integração da autenticação e controle de sessão
 
-Implementei a autenticação da aplicação utilizando o Supabase Auth,
+A autenticação da aplicação foi implementada utilizando o Supabase Auth,
 mantendo separadas as responsabilidades do serviço de identidade, do
 banco relacional e do fluxo RAG.
 
@@ -1589,14 +1605,14 @@ que as consultas realizadas com a identidade do usuário sejam submetidas
 
 O processo de entrada ficou organizado nas seguintes operações:
 
-1. Recebo o e-mail e a senha informados na interface.
-2. Envio as credenciais ao Supabase Auth por meio de
+1. O e-mail e a senha informados na interface são recebidos.
+2. As credenciais são enviadas ao Supabase Auth por meio de
    `sign_in_with_password()`.
-3. Recupero a identidade e a sessão retornadas pelo serviço.
-4. Consulto o registro correspondente em `public.profiles`.
-5. Verifico se a conta está ativa e se o papel pertence ao conjunto
+3. A identidade e a sessão retornadas pelo serviço são recuperadas.
+4. O registro correspondente é consultado em `public.profiles`.
+5. É verificado se a conta está ativa e se o papel pertence ao conjunto
    permitido pela aplicação: `admin`, `support` ou `collaborator`.
-6. Armazeno o cliente autenticado, os dados básicos do usuário, o perfil
+6. O cliente autenticado, os dados básicos do usuário, o perfil
    validado e os tokens necessários à sessão no estado do Streamlit.
 
 A aplicação não considera o usuário autorizado apenas porque o
@@ -1606,7 +1622,7 @@ reconhecido não devem prosseguir para o assistente.
 
 #### 9.17.1. Separação entre cliente de autenticação e cliente administrativo
 
-Mantive dois usos distintos do SDK:
+Foram mantidos dois usos distintos do SDK:
 
 - O cliente de autenticação utiliza a chave pública e a sessão individual
   do usuário. É a identidade utilizada nas operações que devem respeitar
@@ -1622,7 +1638,7 @@ incluída em componentes visuais ou versionada no repositório.
 
 #### 9.17.2. Duração máxima da sessão
 
-Defini uma duração máxima de dez minutos a partir do login. O controle
+Foi definida uma duração máxima de dez minutos a partir do login. O controle
 utiliza `time.monotonic()` e não é renovado por atividade do usuário nem
 pela renovação dos tokens do Supabase.
 
@@ -1638,11 +1654,11 @@ não um temporizador de inatividade.
 
 #### 9.17.3. Integração com app.py
 
-Adaptei o `app.py` para apresentar a tela de login antes de inicializar
+O `app.py` foi adaptado para apresentar a tela de login antes de inicializar
 e disponibilizar a interface de conversação. Depois da autenticação e
 da validação do perfil, a aplicação libera o fluxo que já existia.
 
-Também incluí a identificação da conta autenticada e a ação de logout.
+Também foram incluídas a identificação da conta autenticada e a ação de logout.
 Ao sair, a sessão do Supabase é encerrada quando possível e os dados
 locais de autenticação e de conversação mantidos na sessão do Streamlit
 são limpos, evitando que o próximo usuário da mesma sessão do navegador
@@ -1656,7 +1672,7 @@ automática e execução do LangGraph com registro das métricas técnicas.
 
 #### 9.17.4. Validação funcional realizada
 
-Validei manualmente o fluxo pela interface, utilizando a conta
+O fluxo foi validado manualmente pela interface, utilizando a conta
 administrativa inicial. Os testes realizados confirmaram:
 
 - apresentação da tela de login para uma sessão sem autenticação;
@@ -1670,9 +1686,10 @@ administrativa inicial. Os testes realizados confirmaram:
 - retorno à tela de login após a expiração e possibilidade de autenticar
   novamente.
 
-Durante a validação, também executei perguntas e naveguei pela interface
-para verificar se a integração de autenticação havia afetado o
-comportamento anterior. Os recursos observados permaneceram funcionais.
+Durante a validação, também foram enviadas perguntas e realizadas
+navegações pela interface para verificar se a integração de autenticação
+havia afetado o comportamento anterior. Os recursos observados
+permaneceram funcionais.
 
 Esses resultados correspondem a testes manuais com a conta utilizada.
 Ainda não representam a validação completa dos três papéis, nem
@@ -1681,21 +1698,21 @@ diretamente no banco.
 
 #### 9.17.5. Estado atual e próximas atividades
 
-A autenticação básica e o controle de duração da sessão estão
-integrados e tiveram seu fluxo principal validado manualmente. A
-autorização específica de `admin`, `support` e `collaborator` ainda
-precisa ser exercitada com contas e sessões distintas.
+A autenticação básica e o controle de duração da sessão estão integrados,
+e o fluxo principal foi validado manualmente. A aplicação também conta com
+persistência relacional de conversas e mensagens no Supabase, permitindo a
+recuperação do histórico entre sessões.
 
-As próximas atividades são concluir os testes de autorização, implementar
-o provisionamento e gerenciamento administrativo de contas e integrar
-a persistência de conversas e mensagens ao PostgreSQL. A interface
-continua mantendo o histórico em `st.session_state`; portanto, a
-recuperação de conversas entre sessões ainda não está implementada.
+A autorização específica de `admin`, `support` e `collaborator` ainda
+requer validação funcional abrangente com contas e sessões distintas. Também
+permanecem como atividades de validação a conferência do isolamento entre
+usuários e a revisão das políticas de segurança, especialmente nas operações
+realizadas pelo backend com a credencial `service_role`.
 
-Os ajustes visuais adicionais da tela de login e da área principal
-permanecem como refinamento posterior. A prioridade é concluir as
-funcionalidades, a segurança e os testes antes de realizar o acabamento
-visual.
+O provisionamento e o gerenciamento administrativo de contas integram a
+evolução funcional da aplicação. Os ajustes visuais adicionais permanecem
+como refinamentos posteriores, sem substituir a prioridade das validações
+de autorização, isolamento e segurança.
 
 
 
@@ -1759,16 +1776,18 @@ A associação entre uma mensagem e sua execução RAG é realizada por
 funcionalidades existentes da interface, incluindo fontes e recursos de
 apresentação das métricas conforme o papel autorizado.
 
-O planejamento permanece: concluir os testes de isolamento e permissões dos
-três perfis; validar o painel estatístico e a administração de usuários;
-retomar os experimentos de MultiQuery; avaliar ChromaDB versus PostgreSQL
-pgvector; preparar hospedagem; e consolidar a documentação final.
+A persistência relacional do histórico e a associação das mensagens às
+execuções RAG já estão implementadas. Permanecem como atividades de validação
+os testes de isolamento e permissões dos três perfis e a revisão das políticas
+de segurança. A avaliação de ChromaDB versus PostgreSQL com pgvector continua
+como possibilidade futura, sem decisão de migração. A implantação da V1 e a
+publicação no Streamlit Community Cloud foram concluídas.
 
 ### 10.4. Associação das métricas às mensagens e recuperação no histórico
 
-Após integrar a persistência das métricas do RAG, iniciei a validação da
+Após a integração da persistência das métricas do RAG, foi iniciada a validação da
 apresentação dessas informações junto às respostas do assistente. Durante os
-testes, identifiquei que as métricas eram gravadas no banco de dados, mas nem
+testes, foi identificado que as métricas eram gravadas no banco de dados, mas nem
 sempre eram exibidas corretamente na interface, principalmente ao navegar
 entre o chat e o painel estatístico ou ao recuperar conversas anteriores.
 
@@ -1784,8 +1803,8 @@ A investigação identificou três pontos principais:
 
 #### 10.4.1. Associação entre mensagens e execuções
 
-Adicionei a coluna `execution_id` à tabela `public.messages` e criei um índice
-parcial para facilitar a consulta das mensagens associadas a execuções:
+A coluna `execution_id` foi adicionada à tabela `public.messages`, e um índice
+parcial foi criado para facilitar a consulta das mensagens associadas a execuções:
 
 ```sql
 ALTER TABLE public.messages
@@ -1802,11 +1821,11 @@ armazenadas em `rag_stage_metrics`.
 
 #### 10.4.2. Persistência e recuperação
 
-No `background_jobs.py`, ajustei o processo de persistência para encaminhar
+No `background_jobs.py`, o processo de persistência foi ajustado para encaminhar
 o `execution_id` ao salvamento da resposta do assistente. Assim, novas
 mensagens podem manter a referência direta à execução correspondente.
 
-No `history.py`, ampliei a recuperação para consultar o identificador da
+No `history.py`, a recuperação foi ampliada para consultar o identificador da
 execução, buscar as métricas das etapas e recuperar a duração total e o estado
 em `rag_executions`. Os dados são organizados para utilização pelo componente
 de apresentação de métricas. O parâmetro `execution_id` foi mantido opcional
@@ -1815,8 +1834,8 @@ execução associada.
 
 #### 10.4.3. Sincronização da interface
 
-No `app.py`, corrigi a sincronização executada ao retornar do painel
-estatístico. As métricas recuperadas do histórico passaram a ser preservadas,
+No `app.py`, a sincronização executada ao retornar do painel estatístico foi
+corrigida. As métricas recuperadas do histórico passaram a ser preservadas,
 e os dados mantidos em memória são utilizados como alternativa quando o
 histórico não fornece informações de execução.
 
@@ -1884,7 +1903,7 @@ de estabilidade ou encerramento de todas as validações de segurança.
 Durante a operação, houve uma ocorrência pontual em que os logs
 esperados do processamento RAG deixaram de aparecer. A aplicação continuava
 publicada, mas não apresentava os registros de execução esperados. Após
-realizarmos um reboot pelo Streamlit Community Cloud, os logs voltaram a
+realizarmos uma reinicialização pelo Streamlit Community Cloud, os logs voltaram a
 aparecer e o processamento foi retomado.
 
 O arquivo de logs posterior à reinicialização registrou duas execuções
@@ -1897,7 +1916,7 @@ o resultado registrou cinco documentos processados.
 A diferença de duração pode estar relacionada à inicialização ou ao
 aquecimento dos componentes, mas não comprovamos essa hipótese. Também não
 identificamos a causa raiz da ausência anterior de logs. Portanto,
-registramos o reboot como procedimento que restabeleceu o funcionamento
+o reboot foi registrado como procedimento que restabeleceu o funcionamento
 observado, e não como correção definitiva. Como a reinicialização pode
 reprocessar dependências e inicializar novamente os modelos, consideramos
 normal que a recuperação possa levar mais tempo.
@@ -1928,7 +1947,7 @@ concluídas (`success`), com erro (`error`), sem documentos
 tabela **Desempenho por etapa**, com quantidade de registros, tempo médio,
 entradas e saídas de cada etapa do pipeline.
 
-Substituímos o gráfico de barras de distribuição de status por um gráfico de
+O gráfico de barras de distribuição de status foi substituído por um gráfico de
 linha **Quantidade de execuções por dia**, com janela de 30 dias. A série
 agrega pela data local de Brasília e inclui dias sem registros com valor
 zero. A consulta permanece limitada às últimas 500 execuções dentro da
@@ -1962,19 +1981,20 @@ detalhes de uma execução individual.
 
 A evolução do produto está organizada em entregas incrementais,
 preservando o comportamento validado e medindo os efeitos de cada mudança.
-A sequência definida é:
+A fase atual concentra-se em:
 
-1. **Melhorias pontuais no Painel Estatístico:** implementar a primeira
-   melhoria priorizada e validar seus efeitos sem reformular toda a página.
-2. **MultiQuery:** testar reformulações da pergunta antes da recuperação e
-   comparar quantidade e relevância dos documentos, qualidade das respostas,
-   latência adicional e consumo/custo de tokens.
-3. **Avaliação do ChromaDB versus PostgreSQL com pgvector:** comparar
-   desempenho, qualidade da busca, persistência, manutenção, custos e
-   integração com Supabase antes de decidir por uma migração.
-4. **Estabilidade e desempenho:** acompanhar os modos `local_demo`,
-   `local_supabase` e `cloud`, observando inicialização, carregamento de
+1. **Validação de autorização e isolamento:** exercitar os papéis `admin`,
+   `support` e `collaborator` com contas distintas e conferir as permissões
+   no backend e nas operações protegidas.
+2. **Revisão de segurança:** revisar as políticas RLS, os filtros aplicados
+   às operações com `service_role` e o tratamento de falhas de autenticação
+   e persistência.
+3. **Observabilidade e desempenho:** acompanhar os modos `local_demo`,
+   `local_supabase` e `cloud`, observando inicialização, carregamento dos
    modelos, latência e comportamento após reinicializações.
+4. **Avaliação futura do ChromaDB versus PostgreSQL com pgvector:** comparar
+   desempenho, qualidade da busca, persistência, manutenção, custos e
+   integração com Supabase antes de decidir por uma eventual migração.
 
 A migração para pgvector permanece como hipótese técnica, não como decisão
 assumida. O ChromaDB atual será utilizado como referência, e os resultados dos
@@ -1999,13 +2019,13 @@ hipóteses e atividades planejadas.
 
 A expansão MultiQuery foi integrada ao fluxo principal do LangGraph. Para cada pergunta, o Gemini produz até três reformulações. O Retriever executa uma busca independente para cada consulta: a pergunta original e cada uma das três reformulações. O parâmetro `top_k=10` é aplicado separadamente em cada busca, e não ao conjunto consolidado. Assim, quatro consultas podem gerar até 40 ocorrências brutas (4 × 10), antes da consolidação. Em seguida, os resultados são reunidos, as duplicatas são removidas e, para cada documento repetido, é preservada a menor distância cosseno encontrada. Portanto, o número de documentos únicos pode ser superior a dez. O limite efetivo dessa união é a quantidade de documentos distintos disponíveis no corpus; com os 15 arquivos atuais, o conjunto consolidado pode conter até 15 documentos únicos. O total consolidado é encaminhado ao Reranker, que seleciona até cinco documentos.
 
-O Reranker recebe os candidatos consolidados, mas continua comparando cada documento com a pergunta original. São selecionados os cinco primeiros documentos e permanece o threshold `RERANKER_THRESHOLD = 0.10` no roteamento condicional. Não introduzi um corte adicional pela distância do Retriever: primeiro a observabilidade é ampliada e são acumuladas evidências reais para avaliar se essa regra é necessária.
+O Reranker recebe os candidatos consolidados, mas continua comparando cada documento com a pergunta original. São selecionados os cinco primeiros documentos e permanece o threshold `RERANKER_THRESHOLD = 0.10` no roteamento condicional. Não foi introduzido um corte adicional pela distância do Retriever: primeiro a observabilidade é ampliada e são acumuladas evidências reais para avaliar se essa regra é necessária.
 
 Para permitir esse diagnóstico, cada candidato passou a preservar a consulta que efetivamente o recuperou, seu índice na lista de consultas e a distância vetorial. Esses dados acompanham o documento até o Reranker e são apresentados no painel individual da resposta. Assim, a tabela do Retriever mostra a consulta responsável pela recuperação e a distância; a tabela do Reranker mostra a mesma origem, a distância herdada e o score produzido pelo CrossEncoder. Os logs do nó Rerank também exibem essas informações.
 
 Nos oito testes completos realizados após a integração, cada execução utilizou a pergunta original e três reformulações. A consolidação retornou entre 12 e 14 documentos únicos. Seis execuções seguiram para geração e duas foram encerradas pelo roteamento `no_documents`, pois o melhor score do Reranker ficou abaixo do threshold. Foram observados, nesses dois casos, scores máximos de 0,0290 e 0,0839. Esses resultados não justificam, isoladamente, alterar o threshold.
 
-A expansão MultiQuery apresentou latência entre 0,91 e 8,87 segundos; as quatro buscas vetoriais, entre 0,33 e 1,70 segundo; o Reranker, entre 0,60 e 2,36 segundos; e a geração Gemini, entre 1,25 e 9,00 segundos. A primeira execução também sofreu o custo de carregamento inicial dos modelos, portanto não a utilizo como referência direta de desempenho em regime estável.
+A expansão MultiQuery apresentou latência entre 0,91 e 8,87 segundos; as quatro buscas vetoriais, entre 0,33 e 1,70 segundo; o Reranker, entre 0,60 e 2,36 segundos; e a geração Gemini, entre 1,25 e 9,00 segundos. A primeira execução também sofreu o custo de carregamento inicial dos modelos, portanto, ela não é utilizada como referência direta de desempenho em regime estável.
 
 Durante a integração, a persistência da métrica `multi_query` foi inicialmente rejeitada pela constraint `rag_stage_metrics_stage_name_check`. A constraint foi corrigida no banco para aceitar essa etapa. A validação local posterior confirmou a gravação das quatro métricas (`multi_query`, `retriever`, `reranker` e `gemini`) em quatro execuções consecutivas, inclusive em uma execução cuja chamada ao Gemini falhou. A consulta direta à tabela `public.rag_stage_metrics` confirmou os registros e suas durações.
 
@@ -2019,4 +2039,4 @@ Os registros de execução analisados demonstraram respostas de contingência co
 
 ### 12.2. Ajuste final do indicador e da rolagem da conversa
 
-Ajustei a posição do fragmento responsável pelo acompanhamento do processamento para permanecer dentro da coluna principal da conversa, imediatamente antes do campo de entrada. O indicador visual foi mantido em iframe isolado, sem comandos de rolagem global da página. Para a navegação até a mensagem mais recente, foi mantido um direcionamento específico ao último elemento de mensagem, com tentativas adicionais após a atualização do layout. A validação manual confirmou que a navegação alcança a pergunta mais recente; a rolagem até o limite absoluto inferior da página ainda pode apresentar pequena diferença visual. Como o comportamento principal está funcional, não foi introduzida nova alteração.
+A posição do fragmento responsável pelo acompanhamento do processamento foi ajustada para permanecer dentro da coluna principal da conversa, imediatamente antes do campo de entrada. O indicador visual foi mantido em iframe isolado, sem comandos de rolagem global da página. Para a navegação até a mensagem mais recente, foi mantido um direcionamento específico ao último elemento de mensagem, com tentativas adicionais após a atualização do layout. A validação manual confirmou que a navegação alcança a pergunta mais recente; a rolagem até o limite absoluto inferior da página ainda pode apresentar pequena diferença visual. Como o comportamento principal está funcional, não foi introduzida nova alteração.
