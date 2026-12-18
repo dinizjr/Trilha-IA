@@ -52,6 +52,7 @@ if AUTH_ENABLED:
         sign_in,
         sign_out,
         restore_session,
+        enforce_session_timeout,
         AuthenticationError,
         SESSION_USER,
         SESSION_CLIENT,
@@ -62,6 +63,7 @@ else:
     sign_in = None
     sign_out = None
     restore_session = None
+    enforce_session_timeout = None
     AuthenticationError = Exception
     SESSION_USER = "auth_user"
 
@@ -125,7 +127,7 @@ st.markdown(
 # qualquer conteúdo da aplicação.
 #
 # O módulo auth.py valida a sessão Supabase, o perfil, o status da conta
-# e o limite absoluto de 10 minutos contado desde o login.
+# e o limite absoluto de 30 minutos contado desde o login.
 #
 # O cliente administrativo/service_role não é utilizado neste fluxo.
 
@@ -281,7 +283,10 @@ if AUTH_ENABLED:
 
     @st.fragment(run_every="30s")
     def monitorar_expiracao_sessao():
-        if not restore_session():
+        # O monitor verifica somente o timeout local. A validação remota
+        # de usuário e perfil ocorre no fluxo principal, com intervalo
+        # controlado por restore_session() no módulo auth.py.
+        if not enforce_session_timeout():
             st.rerun(scope="app")
 
     monitorar_expiracao_sessao()

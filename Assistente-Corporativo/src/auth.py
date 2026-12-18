@@ -125,10 +125,16 @@ SESSION_PROFILE = "auth_profile"
 # Utilizamos time.monotonic() para medir o tempo decorrido, pois esse relógio
 # não depende de ajustes no horário do sistema operacional.
 #
-# O controle automático da interface será implementado posteriormente
-# utilizando st.fragment, com verificações periódicas.
+# O app.py utiliza st.fragment para verificar periodicamente o timeout
+# local, sem executar consultas remotas a cada ciclo.
 
 SESSION_LOGIN_TIMESTAMP = "auth_login_timestamp"
+
+# Instante da última validação remota bem-sucedida de usuário e perfil.
+SESSION_LAST_REMOTE_VALIDATION = "auth_last_remote_validation"
+
+# Evita repetir get_user() e consulta a profiles em reruns próximos.
+SESSION_REMOTE_VALIDATION_INTERVAL_SECONDS = 120
 
 SESSION_TIMEOUT_SECONDS = 1800
 
@@ -314,6 +320,7 @@ def _clear_auth_state() -> None:
         SESSION_USER,
         SESSION_PROFILE,
         SESSION_LOGIN_TIMESTAMP,
+        SESSION_LAST_REMOTE_VALIDATION,
     )
 
     for key in auth_keys:
@@ -530,6 +537,8 @@ def sign_in(email: str, password: str) -> dict:
         st.session_state[SESSION_USER] = {"id": str(user.id), "email": user.email}
         st.session_state[SESSION_PROFILE] = profile
         st.session_state[SESSION_LOGIN_TIMESTAMP] = time.monotonic()
+        # O login acabou de validar usuário e perfil remotamente.
+        st.session_state[SESSION_LAST_REMOTE_VALIDATION] = time.monotonic()
         log_step("save_session_state", started)
 
         etapa = "auditoria_login_success"
@@ -786,6 +795,7 @@ def _restore_session_impl() -> bool:
 
         # Atualiza o perfil e o papel autorizado.
         st.session_state[SESSION_PROFILE] = profile
+        st.session_state[SESSION_LAST_REMOTE_VALIDATION] = time.monotonic()
 
         return True
 
@@ -810,20 +820,66 @@ def _restore_session_impl() -> bool:
         return False
 
 
-def restore_session() -> bool:
-    """Restaura a sessão e registra o tempo total da validação."""
+def restore_session(*, force_remote_validation: bool = False) -> bool:
+    """
+    Restaura a sessão e evita validações remotas repetidas em reruns próximos.
+
+    O limite absoluto da sessão é sempre verificado localmente. Usuário e perfil
+    são revalidados no Supabase, no máximo, a cada
+    SESSION_REMOTE_VALIDATION_INTERVAL_SECONDS, salvo quando force_remote_validation=True.
+    """
     started = time.perf_counter()
     status = "success"
+
     try:
+        # O timeout nunca depende do intervalo de cache.
+        if not enforce_session_timeout():
+            status = "invalid_or_absent"
+            return False
+
+        last_validation = st.session_state.get(SESSION_LAST_REMOTE_VALIDATION)
+        client = st.session_state.get(SESSION_CLIENT)
+        access_token = st.session_state.get(SESSION_ACCESS_TOKEN)
+        refresh_token = st.session_state.get(SESSION_REFRESH_TOKEN)
+        user = st.session_state.get(SESSION_USER)
+        profile = st.session_state.get(SESSION_PROFILE)
+
+        session_complete = all((
+            client is not None,
+            access_token,
+            refresh_token,
+            user,
+            profile,
+        ))
+
+        cache_is_fresh = (
+            last_validation is not None
+            and time.monotonic() - last_validation
+            < SESSION_REMOTE_VALIDATION_INTERVAL_SECONDS
+        )
+
+        if (
+            not force_remote_validation
+            and session_complete
+            and cache_is_fresh
+        ):
+            status = "cached"
+            return True
+
         valid = _restore_session_impl()
         status = "success" if valid else "invalid_or_absent"
         return valid
+
     except Exception as error:
         status = f"error={type(error).__name__}"
         raise
+
     finally:
         elapsed = (time.perf_counter() - started) * 1000
-        print(f"[INIT][AUTH] restore_session_total | {elapsed:.2f} ms | {status}", flush=True)
+        print(
+            f"[INIT][AUTH] restore_session_total | {elapsed:.2f} ms | {status}",
+            flush=True,
+        )
 
 
 # ---------------------------------------------------------------------------
