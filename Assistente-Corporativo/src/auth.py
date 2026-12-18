@@ -281,7 +281,14 @@ def _create_auth_client() -> Client:
     #
     # Neste momento ainda não existe uma identidade autenticada.
     # Ela será estabelecida posteriormente pelo método sign_in_with_password.
-    return create_client(url, publishable_key)
+    started = time.perf_counter()
+    try:
+        client = create_client(url, publishable_key)
+        print(f"[INIT][AUTH] create_client | {(time.perf_counter() - started) * 1000:.2f} ms | success", flush=True)
+        return client
+    except Exception as error:
+        print(f"[INIT][AUTH] create_client | {(time.perf_counter() - started) * 1000:.2f} ms | error={type(error).__name__}", flush=True)
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -395,13 +402,19 @@ def _load_profile(client: Client, user_id: str) -> dict:
     #
     # O filtro pelo UUID restringe a consulta ao próprio usuário.
     # A proteção definitiva também depende da política RLS existente.
-    response = (
-        client.table("profiles")
+    started = time.perf_counter()
+    try:
+        response = (
+            client.table("profiles")
         .select("id, role, status")
         .eq("id", user_id)
-        .maybe_single()
-        .execute()
-    )
+            .maybe_single()
+            .execute()
+        )
+        print(f"[INIT][AUTH] profile_query | {(time.perf_counter() - started) * 1000:.2f} ms | success", flush=True)
+    except Exception as error:
+        print(f"[INIT][AUTH] profile_query | {(time.perf_counter() - started) * 1000:.2f} ms | error={type(error).__name__}", flush=True)
+        raise
 
     profile = response.data
 
@@ -459,219 +472,127 @@ def _load_profile(client: Client, user_id: str) -> dict:
 
 
 def sign_in(email: str, password: str) -> dict:
-    """
-    Autentica um usuário utilizando e-mail e senha.
+    """Autentica o usuário e registra a duração de cada etapa, sem expor credenciais."""
+    total_started = time.perf_counter()
+    etapa = "validacao_credenciais"
+    timings = {}
 
-    Registra informações técnicas nos logs para identificar a etapa
-    responsável por eventuais falhas, sem expor credenciais ou tokens.
+    def log_step(name: str, started: float, status: str = "success") -> None:
+        elapsed = (time.perf_counter() - started) * 1000
+        timings[name] = elapsed
+        print(f"[INIT][AUTH] {name} | {elapsed:.2f} ms | {status}", flush=True)
 
-    Args:
-        email:
-            Endereço de e-mail cadastrado no Supabase Auth.
-
-        password:
-            Senha informada pelo usuário.
-
-    Returns:
-        Perfil validado contendo id, role e status.
-
-    Raises:
-        AuthenticationError:
-            Quando ocorrer falha no login ou na autorização.
-    """
-
-    # Impede requisições sem credenciais e registra a tentativa sem senha.
     if not email or not password:
         _record_auth_activity(
             "login_failure",
             email=email,
             details={"stage": "validacao_credenciais", "reason": "credenciais_ausentes"},
         )
-        raise AuthenticationError(
-            "Informe o e-mail e a senha."
-        )
-
-    # Identifica a etapa atual para facilitar o diagnóstico.
-    etapa = "criacao_cliente"
+        raise AuthenticationError("Informe o e-mail e a senha.")
 
     try:
-        # Cria um cliente independente para a autenticação.
-        client = _create_auth_client()
+        etapa = "criacao_cliente"
+        started = time.perf_counter()
+        try:
+            client = _create_auth_client()
+            log_step("create_auth_client", started)
+        except Exception as error:
+            log_step("create_auth_client", started, f"error={type(error).__name__}")
+            raise
 
-        # --------------------------------------------------------
-        # ETAPA 1: AUTENTICAÇÃO NO SUPABASE AUTH
-        # --------------------------------------------------------
         etapa = "supabase_auth_sign_in"
-
-        print(
-            "[AUTH][LOGIN] Iniciando autenticação no Supabase Auth.",
-            flush=True,
-        )
-
-        response = client.auth.sign_in_with_password(
-            {
-                "email": email.strip(),
-                "password": password,
-            }
-        )
-
-        session = response.session
-        user = response.user
-
-        # Confirma que o Supabase retornou uma sessão e identidade.
-        if not session or not user:
-            raise AuthenticationError(
-                "O Supabase não retornou uma sessão válida."
+        started = time.perf_counter()
+        try:
+            response = client.auth.sign_in_with_password(
+                {"email": email.strip(), "password": password}
             )
+            session = response.session
+            user = response.user
+            if not session or not user:
+                raise AuthenticationError("O Supabase não retornou uma sessão válida.")
+            log_step("supabase_auth_sign_in", started)
+        except Exception as error:
+            log_step("supabase_auth_sign_in", started, f"error={type(error).__name__}")
+            raise
 
-        print(
-            "[AUTH][LOGIN] Autenticação no Supabase Auth concluída.",
-            flush=True,
-        )
-
-        # --------------------------------------------------------
-        # ETAPA 2: CONSULTA E VALIDAÇÃO DO PERFIL
-        # --------------------------------------------------------
         etapa = "consulta_perfil_profiles"
+        started = time.perf_counter()
+        try:
+            profile = _load_profile(client, str(user.id))
+            log_step("profile_validation_total", started)
+        except Exception as error:
+            log_step("profile_validation_total", started, f"error={type(error).__name__}")
+            raise
 
-        print(
-            "[AUTH][PERFIL] Consultando perfil na tabela profiles.",
-            flush=True,
-        )
-
-        profile = _load_profile(
-            client,
-            str(user.id),
-        )
-
-        print(
-            "[AUTH][PERFIL] Perfil validado com sucesso.",
-            flush=True,
-        )
-
-        # --------------------------------------------------------
-        # ETAPA 3: ARMAZENAMENTO DA SESSÃO
-        # --------------------------------------------------------
         etapa = "armazenamento_sessao"
-
+        started = time.perf_counter()
         _save_session(client, session)
-
-        st.session_state[SESSION_USER] = {
-            "id": str(user.id),
-            "email": user.email,
-        }
-
+        st.session_state[SESSION_USER] = {"id": str(user.id), "email": user.email}
         st.session_state[SESSION_PROFILE] = profile
-
-        # Registra o instante inicial do login.
         st.session_state[SESSION_LOGIN_TIMESTAMP] = time.monotonic()
+        log_step("save_session_state", started)
 
-        # Auditoria de login concluído após autenticação e autorização.
+        etapa = "auditoria_login_success"
+        started = time.perf_counter()
         _record_auth_activity(
             "login_success",
             actor_user_id=str(user.id),
             email=user.email or email,
             details={"stage": "login_concluido", "role": profile.get("role")},
         )
+        log_step("audit_login_success", started)
 
-        print(
-            "[AUTH][LOGIN] Login concluído com sucesso.",
-            flush=True,
-        )
-
+        log_step("sign_in_total", total_started)
         return profile
 
     except AuthenticationError as error:
-
-        # Registra falha de autenticação/autorização sem armazenar senha.
         authenticated_user = locals().get("user")
+        started = time.perf_counter()
         _record_auth_activity(
             "login_failure",
             actor_user_id=str(authenticated_user.id) if authenticated_user else None,
             email=(getattr(authenticated_user, "email", None) or email),
             details={"stage": etapa, "reason": type(error).__name__},
         )
-
-        # Registra falhas controladas, como perfil inexistente,
-        # conta inativa ou papel não autorizado.
+        log_step("audit_login_failure", started)
         print(
-            f"[AUTH][ERRO] etapa={etapa} "
-            f"tipo={type(error).__name__} "
-            f"mensagem={str(error)}",
+            f"[AUTH][ERRO] etapa={etapa} tipo={type(error).__name__} mensagem={str(error)}",
             flush=True,
         )
-
-        # Se uma sessão chegou a ser criada, tenta encerrá-la.
         try:
             if "client" in locals():
                 client.auth.sign_out()
         except Exception as erro_logout:
-            print(
-                "[AUTH][AVISO] Falha ao encerrar sessão após erro "
-                f"tipo={type(erro_logout).__name__}.",
-                flush=True,
-            )
-
+            print(f"[AUTH][AVISO] Falha ao encerrar sessão após erro tipo={type(erro_logout).__name__}.", flush=True)
         _clear_auth_state()
+        log_step("sign_in_total", total_started, f"error={type(error).__name__}")
         raise
 
     except Exception as error:
-
-        # Registra falhas inesperadas de login sem armazenar dados sensíveis.
         authenticated_user = locals().get("user")
+        started = time.perf_counter()
         _record_auth_activity(
             "login_failure",
             actor_user_id=str(authenticated_user.id) if authenticated_user else None,
             email=(getattr(authenticated_user, "email", None) or email),
             details={"stage": etapa, "reason": type(error).__name__},
         )
-
-        # Registra a exceção original no log do servidor.
-        # Não registra senha, tokens ou chaves de acesso.
+        log_step("audit_login_failure", started)
         print(
-            f"[AUTH][ERRO] etapa={etapa} "
-            f"tipo={type(error).__name__} "
-            f"mensagem={str(error)}",
+            f"[AUTH][ERRO] etapa={etapa} tipo={type(error).__name__} mensagem={str(error)}",
             flush=True,
         )
-
-        # Se uma sessão chegou a ser criada, tenta encerrá-la.
         try:
             if "client" in locals():
                 client.auth.sign_out()
         except Exception as erro_logout:
-            print(
-                "[AUTH][AVISO] Falha ao encerrar sessão após erro "
-                f"tipo={type(erro_logout).__name__}.",
-                flush=True,
-            )
-
+            print(f"[AUTH][AVISO] Falha ao encerrar sessão após erro tipo={type(erro_logout).__name__}.", flush=True)
         _clear_auth_state()
-
-        # Mantém a mensagem genérica na interface.
-        # O diagnóstico detalhado fica restrito aos logs do servidor.
+        log_step("sign_in_total", total_started, f"error={type(error).__name__}")
         raise AuthenticationError(
             "Não foi possível autenticar. Verifique as credenciais, "
             "a conexão e a confirmação do endereço de e-mail."
         ) from error
-
-
-# ---------------------------------------------------------------------------
-# 9.1. VERIFICAÇÃO DO TEMPO MÁXIMO DE SESSÃO
-# ---------------------------------------------------------------------------
-# Verifica se o usuário ainda está dentro do período máximo permitido.
-#
-# O prazo é contado a partir do login e não é renovado por atividade
-# ou pela renovação dos tokens do Supabase.
-#
-# Quando o prazo termina:
-#    1. A sessão é encerrada no Supabase, quando possível.
-#    2. Os dados locais de autenticação são removidos.
-#    3. O acesso às funções protegidas é bloqueado.
-#
-# A verificação periódica da interface será implementada posteriormente
-# utilizando st.fragment.
-# ---------------------------------------------------------------------------
 
 def enforce_session_timeout() -> bool:
     """
@@ -743,7 +664,7 @@ def enforce_session_timeout() -> bool:
 # autenticado após uma reexecução na qual o objeto do cliente não esteja mais
 # disponível no estado da aplicação.
 
-def restore_session() -> bool:
+def _restore_session_impl() -> bool:
     """
     Restaura e valida a sessão existente.
 
@@ -791,7 +712,9 @@ def restore_session() -> bool:
             client = _create_auth_client()
 
             # Solicita ao SDK a restauração da sessão.
+            remote_started = time.perf_counter()
             response = client.auth.set_session(access_token, refresh_token)
+            print(f"[INIT][AUTH] set_session | {(time.perf_counter() - remote_started) * 1000:.2f} ms | success", flush=True)
 
             if not response.session:
                 _record_auth_activity(
@@ -837,8 +760,10 @@ def restore_session() -> bool:
         _save_session(client, session)
 
         # Confirma que o token ainda representa uma identidade válida.
+        remote_started = time.perf_counter()
         user_response = client.auth.get_user(session.access_token)
         user = user_response.user
+        print(f"[INIT][AUTH] get_user | {(time.perf_counter() - remote_started) * 1000:.2f} ms | success", flush=True)
 
         if not user:
             _record_auth_activity(
@@ -883,6 +808,22 @@ def restore_session() -> bool:
         )
         _clear_auth_state()
         return False
+
+
+def restore_session() -> bool:
+    """Restaura a sessão e registra o tempo total da validação."""
+    started = time.perf_counter()
+    status = "success"
+    try:
+        valid = _restore_session_impl()
+        status = "success" if valid else "invalid_or_absent"
+        return valid
+    except Exception as error:
+        status = f"error={type(error).__name__}"
+        raise
+    finally:
+        elapsed = (time.perf_counter() - started) * 1000
+        print(f"[INIT][AUTH] restore_session_total | {elapsed:.2f} ms | {status}", flush=True)
 
 
 # ---------------------------------------------------------------------------

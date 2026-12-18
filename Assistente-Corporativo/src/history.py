@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 from datetime import datetime, timezone
+import time
 from src.database import get_supabase_client
 
 _ALLOWED_ROLES = {"admin", "support", "collaborator"}
@@ -27,12 +28,20 @@ class HistoryAuthorizationError(PermissionError):
 
 def _authorized_context() -> tuple[Any, str, str]:
     """Revalida a sessão e retorna cliente backend, UUID e papel confiáveis."""
-    # Importação local evita dependência circular durante o carregamento dos módulos.
     import streamlit as st
     from src.auth import restore_session, SESSION_USER, SESSION_PROFILE
 
+    started = time.perf_counter()
     if not restore_session():
+        print(
+            f"[INIT][HISTORY] restore_session_in_authorized_context | {(time.perf_counter() - started) * 1000:.2f} ms | invalid",
+            flush=True,
+        )
         raise HistoryAuthorizationError("A sessão expirou. Entre novamente.")
+    print(
+        f"[INIT][HISTORY] restore_session_in_authorized_context | {(time.perf_counter() - started) * 1000:.2f} ms | success",
+        flush=True,
+    )
 
     user = st.session_state.get(SESSION_USER) or {}
     profile = st.session_state.get(SESSION_PROFILE) or {}
@@ -42,9 +51,20 @@ def _authorized_context() -> tuple[Any, str, str]:
     if not user_id or role not in _ALLOWED_ROLES:
         raise HistoryAuthorizationError("Identidade ou papel sem autorização para o histórico.")
 
-    client = get_supabase_client(required=True)
+    started = time.perf_counter()
+    try:
+        client = get_supabase_client(required=True)
+        print(
+            f"[INIT][HISTORY] get_backend_client | {(time.perf_counter() - started) * 1000:.2f} ms | success",
+            flush=True,
+        )
+    except Exception as error:
+        print(
+            f"[INIT][HISTORY] get_backend_client | {(time.perf_counter() - started) * 1000:.2f} ms | error={type(error).__name__}",
+            flush=True,
+        )
+        raise
     return client, user_id, role
-
 
 def _ensure_conversation_access(client: Any, conversation_id: str, user_id: str, role: str) -> dict:
     """Confirma existência e autorização da conversa antes de ler/alterar mensagens."""
@@ -59,23 +79,38 @@ def _ensure_conversation_access(client: Any, conversation_id: str, user_id: str,
 
 
 def list_conversations() -> list[dict[str, Any]]:
-    """Lista conversas visíveis ao usuário, da mais recente para a mais antiga."""
+    """Lista conversas e mede autorização e consulta."""
+    total_started = time.perf_counter()
     client, user_id, role = _authorized_context()
     query = client.table("conversations").select("id,user_id,title,created_at,updated_at")
     query = query.eq("user_id", user_id)
 
+    started = time.perf_counter()
     try:
         response = query.order("updated_at", desc=True).execute()
-        return response.data or []
-
-    except Exception as erro:
+        rows = response.data or []
+        print(
+            f"[INIT][HISTORY] list_conversations_query | {(time.perf_counter() - started) * 1000:.2f} ms | rows={len(rows)}",
+            flush=True,
+        )
+        return rows
+    except Exception as error:
+        print(
+            f"[INIT][HISTORY] list_conversations_query | {(time.perf_counter() - started) * 1000:.2f} ms | error={type(error).__name__}",
+            flush=True,
+        )
         print("[HISTORY][ERRO DETALHADO] Falha ao listar conversas.")
-        print(f"Tipo: {type(erro).__name__}")
-        print(f"Mensagem: {erro}")
-        print(f"Detalhes: {getattr(erro, 'details', None)}")
-        print(f"Código: {getattr(erro, 'code', None)}")
-        print(f"Hint: {getattr(erro, 'hint', None)}")
+        print(f"Tipo: {type(error).__name__}")
+        print(f"Mensagem: {error}")
+        print(f"Detalhes: {getattr(error, 'details', None)}")
+        print(f"Código: {getattr(error, 'code', None)}")
+        print(f"Hint: {getattr(error, 'hint', None)}")
         raise
+    finally:
+        print(
+            f"[INIT][HISTORY] list_conversations_total | {(time.perf_counter() - total_started) * 1000:.2f} ms | finished",
+            flush=True,
+        )
 
 def create_conversation(title: str = "Nova conversa") -> dict[str, Any]:
     """Cria uma conversa vinculada obrigatoriamente ao usuário autenticado."""
@@ -90,9 +125,18 @@ def create_conversation(title: str = "Nova conversa") -> dict[str, Any]:
 
 
 def load_messages(conversation_id: str) -> list[dict[str, Any]]:
-    """Carrega mensagens e métricas da execução associada a cada resposta."""
+    """Carrega mensagens e métricas, medindo cada consulta remota."""
+    total_started = time.perf_counter()
     client, user_id, role = _authorized_context()
+
+    started = time.perf_counter()
     _ensure_conversation_access(client, conversation_id, user_id, role)
+    print(
+        f"[INIT][HISTORY] verify_conversation_access | {(time.perf_counter() - started) * 1000:.2f} ms | success",
+        flush=True,
+    )
+
+    started = time.perf_counter()
     response = (
         client.table("messages")
         .select("id,conversation_id,role,content,sources,execution_id,created_at")
@@ -102,6 +146,11 @@ def load_messages(conversation_id: str) -> list[dict[str, Any]]:
         .execute()
     )
     rows = response.data or []
+    print(
+        f"[INIT][HISTORY] load_messages_query | {(time.perf_counter() - started) * 1000:.2f} ms | rows={len(rows)}",
+        flush=True,
+    )
+
     execution_ids = list(dict.fromkeys(
         str(row["execution_id"]) for row in rows
         if row.get("role") == "assistant" and row.get("execution_id")
@@ -110,6 +159,7 @@ def load_messages(conversation_id: str) -> list[dict[str, Any]]:
     total_by_execution = {}
 
     if execution_ids:
+        started = time.perf_counter()
         try:
             stages = (
                 client.table("rag_stage_metrics")
@@ -125,7 +175,12 @@ def load_messages(conversation_id: str) -> list[dict[str, Any]]:
                 if isinstance(details, dict):
                     normalized.update(details)
                 metrics_by_execution.setdefault(execution_id, []).append(normalized)
+            print(
+                f"[INIT][HISTORY] load_stage_metrics | {(time.perf_counter() - started) * 1000:.2f} ms | rows={len(stages.data or [])}",
+                flush=True,
+            )
 
+            started = time.perf_counter()
             executions = (
                 client.table("rag_executions")
                 .select("execution_id,total_time_ms")
@@ -136,11 +191,21 @@ def load_messages(conversation_id: str) -> list[dict[str, Any]]:
                 str(item.get("execution_id")): item.get("total_time_ms")
                 for item in (executions.data or [])
             }
-        except Exception as erro:
-            # Telemetria indisponível não pode impedir a leitura das mensagens.
-            print(f"[HISTORY][METRICS][AVISO] Falha ao recuperar métricas ({type(erro).__name__}): {erro}", flush=True)
+            print(
+                f"[INIT][HISTORY] load_execution_totals | {(time.perf_counter() - started) * 1000:.2f} ms | rows={len(executions.data or [])}",
+                flush=True,
+            )
+        except Exception as error:
+            print(
+                f"[INIT][HISTORY] load_metrics_queries | {(time.perf_counter() - started) * 1000:.2f} ms | error={type(error).__name__}",
+                flush=True,
+            )
+            print(
+                f"[HISTORY][METRICS][AVISO] Falha ao recuperar métricas ({type(error).__name__}): {error}",
+                flush=True,
+            )
 
-    return [
+    result = [
         {
             "role": row.get("role"),
             "content": row.get("content", ""),
@@ -152,7 +217,11 @@ def load_messages(conversation_id: str) -> list[dict[str, Any]]:
         }
         for row in rows
     ]
-
+    print(
+        f"[INIT][HISTORY] load_messages_total | {(time.perf_counter() - total_started) * 1000:.2f} ms | messages={len(result)}",
+        flush=True,
+    )
+    return result
 
 def save_message(
     conversation_id: str,

@@ -437,7 +437,7 @@ A evolução do projeto está planejada de forma incremental:
 
 1. manter a estabilização operacional e observar novas execuções;
 2. avaliar continuamente a qualidade das reformulações MultiQuery e seu impacto na recuperação;
-3. comparar ChromaDB e PostgreSQL com pgvector, testar a avaliar possível transição;
+3. comparar ChromaDB e PostgreSQL com pgvector, testar a avaliar possível migração;
 4. estudar melhorias no threshold e na quantidade de documentos;
 5. ampliar os testes automatizados;
 6. revisar autenticação, tratamento de erros e auditoria;

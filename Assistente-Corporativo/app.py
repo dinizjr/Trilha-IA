@@ -214,6 +214,8 @@ def exibir_tela_login():
 # 1.1. AUTENTICAÇÃO E SELEÇÃO DO HISTÓRICO
 # ============================================================
 
+bootstrap_started = time.perf_counter()
+
 if AUTH_ENABLED:
 
     # --------------------------------------------------------
@@ -222,7 +224,13 @@ if AUTH_ENABLED:
     # Cloud e local_supabase continuam utilizando autenticação
     # individual e histórico persistente no PostgreSQL.
 
+    auth_restore_started = time.perf_counter()
     sessao_autenticada = restore_session()
+    print(
+        f"[INIT][APP] initial_restore_session | {(time.perf_counter() - auth_restore_started) * 1000:.2f} ms | "
+        f"{'success' if sessao_autenticada else 'invalid_or_absent'}",
+        flush=True,
+    )
 
     if not sessao_autenticada:
         exibir_tela_login()
@@ -822,15 +830,29 @@ if area_selecionada == "Painel Estatístico":
 usuario_id_atual = str(usuario_autenticado.get("id") or "")
 
 if st.session_state.get("history_loaded_for_user") != usuario_id_atual:
+    history_bootstrap_started = time.perf_counter()
     try:
         with st.spinner("Carregando seu histórico..."):
+            list_started = time.perf_counter()
             registros_conversas = history_api.list_conversations()
+            print(
+                f"[INIT][APP] list_conversations_call | {(time.perf_counter() - list_started) * 1000:.2f} ms | "
+                f"conversations={len(registros_conversas)}",
+                flush=True,
+            )
             conversas_carregadas = {}
             for registro in registros_conversas:
                 conversa_id = str(registro["id"])
+                messages_started = time.perf_counter()
+                mensagens_conversa = history_api.load_messages(conversa_id)
+                print(
+                    f"[INIT][APP] conversation_messages | {(time.perf_counter() - messages_started) * 1000:.2f} ms | "
+                    f"messages={len(mensagens_conversa)}",
+                    flush=True,
+                )
                 conversas_carregadas[conversa_id] = {
                     "title": registro.get("title") or "Nova conversa",
-                    "messages": history_api.load_messages(conversa_id),
+                    "messages": mensagens_conversa,
                     "user_id": registro.get("user_id"),
                     "created_at": registro.get("created_at"),
                     "updated_at": registro.get("updated_at"),
@@ -841,6 +863,11 @@ if st.session_state.get("history_loaded_for_user") != usuario_id_atual:
             next(iter(conversas_carregadas)) if conversas_carregadas else None
         )
         st.session_state.history_loaded_for_user = usuario_id_atual
+        print(
+            f"[INIT][APP] history_bootstrap_total | {(time.perf_counter() - history_bootstrap_started) * 1000:.2f} ms | "
+            f"conversations={len(conversas_carregadas)}",
+            flush=True,
+        )
     except Exception as erro_historico:
         print(f"[HISTORY][ERRO] Falha ao carregar histórico ({type(erro_historico).__name__}).")
         st.error(
@@ -869,6 +896,11 @@ if not st.session_state.conversations:
             "do ambiente e o acesso ao armazenamento do histórico."
         )
         st.stop()
+
+print(
+    f"[INIT][APP] authenticated_bootstrap_total | {(time.perf_counter() - bootstrap_started) * 1000:.2f} ms | success",
+    flush=True,
+)
 
 if "active_conversation" not in st.session_state or st.session_state.active_conversation not in st.session_state.conversations:
     st.session_state.active_conversation = next(iter(st.session_state.conversations))

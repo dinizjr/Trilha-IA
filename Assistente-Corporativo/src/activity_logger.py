@@ -36,6 +36,7 @@ automaticamente pelo PostgreSQL.
 from __future__ import annotations
 
 from typing import Any, Mapping
+import time
 
 from src.database import get_supabase_client
 
@@ -89,32 +90,14 @@ def record_activity(
     target_user_id: str | None = None,
     details: Mapping[str, Any] | None = None,
 ) -> bool:
-    """
-    Insere um evento na tabela public.activity_logs.
+    """Insere auditoria e mede separadamente aquisição do cliente e INSERT."""
+    total_started = time.perf_counter()
 
-    Args:
-        action:
-            Um dos eventos definidos em ALLOWED_ACTIVITY_ACTIONS.
-
-        actor_user_id:
-            UUID do usuário que realizou a ação. Pode ser None, por exemplo,
-            quando a tentativa de login falha antes de identificar o usuário.
-
-        target_user_id:
-            UUID do usuário afetado, quando aplicável.
-
-        details:
-            Metadados não sensíveis em formato compatível com JSON.
-
-    Returns:
-        True quando o Supabase confirma a operação.
-        False quando a gravação não é realizada ou falha.
-
-    Observação:
-        A falha de auditoria não é propagada para o fluxo principal da aplicação.
-        Isso evita que uma indisponibilidade da tabela impeça o usuário de
-        autenticar ou encerrar sua sessão.
-    """
+    def log_step(name: str, started: float, status: str) -> None:
+        print(
+            f"[INIT][AUDIT] {name} | {(time.perf_counter() - started) * 1000:.2f} ms | {status}",
+            flush=True,
+        )
 
     if action not in ALLOWED_ACTIVITY_ACTIONS:
         print(
@@ -124,10 +107,14 @@ def record_activity(
         )
         return False
 
-    # Obtém o cliente administrativo centralizado. A chave service_role
-    # não é duplicada nem lida diretamente neste módulo.
     try:
-        client = get_supabase_client(required=False)
+        started = time.perf_counter()
+        try:
+            client = get_supabase_client(required=False)
+            log_step("get_supabase_client", started, "success" if client is not None else "unavailable")
+        except Exception as error:
+            log_step("get_supabase_client", started, f"error={type(error).__name__}")
+            raise
 
         if client is None:
             print(
@@ -144,10 +131,13 @@ def record_activity(
             "details": dict(details or {}),
         }
 
-        # Não informamos id nem created_at:
-        # - id é IDENTITY ALWAYS e será gerado pelo PostgreSQL.
-        # - created_at possui DEFAULT now().
-        client.table("activity_logs").insert(payload).execute()
+        started = time.perf_counter()
+        try:
+            client.table("activity_logs").insert(payload).execute()
+            log_step(f"insert_{action}", started, "success")
+        except Exception as error:
+            log_step(f"insert_{action}", started, f"error={type(error).__name__}")
+            raise
 
         print(
             f"[ACTIVITY_LOGGER] Evento registrado: {action}.",
@@ -156,14 +146,14 @@ def record_activity(
         return True
 
     except Exception as error:
-        # Mantém o diagnóstico técnico sem imprimir detalhes retornados pela API,
-        # que podem expor informações internas do projeto ou da infraestrutura.
         error_code = getattr(error, "code", None)
-
         print(
             "[ACTIVITY_LOGGER][ERRO] Falha ao registrar evento "
             f"{action}; tipo={type(error).__name__}; code={error_code}.",
             flush=True,
         )
-
         return False
+
+    finally:
+        log_step(f"record_activity_total_{action}", total_started, "finished")
+
