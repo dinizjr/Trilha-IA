@@ -146,10 +146,19 @@ def limpar_estado_aplicacao():
         "pending_question",
         "history_loaded_for_user",
         "conversation_title_draft",
+        # O acompanhamento pertence à sessão/usuário que iniciou o job.
+        # O worker continua no backend, mas outra conta não deve herdá-lo.
+        "active_rag_job_id",
+        "active_rag_job_conversation_id",
     )
 
     for chave in chaves_aplicacao:
         st.session_state.pop(chave, None)
+
+    # Remove também o estado visual dinâmico de jobs anteriores.
+    for chave in list(st.session_state.keys()):
+        if str(chave).startswith("rag_job_last_state_"):
+            st.session_state.pop(chave, None)
 
 
 def exibir_tela_login():
@@ -1470,10 +1479,15 @@ with col_conversa:
                 # O backend selecionado (Supabase ou SQLite) é abstraído por history_api.
                 print(f"[RAG][TRACE][UI] event=completion_ui_refresh_start | job={job_id}", flush=True)
                 try:
-                    conversa_id = st.session_state.get("active_conversation")
+                    # A conversa é capturada no agendamento. O usuário pode
+                    # navegar para outra conversa enquanto o worker executa.
+                    conversa_id = st.session_state.get(
+                        "active_rag_job_conversation_id"
+                    )
                     if conversa_id:
                         mensagens_atualizadas = history_api.load_messages(conversa_id)
-                        conversa = st.session_state.conversations.get(conversa_id)
+                        conversas = st.session_state.get("conversations", {})
+                        conversa = conversas.get(conversa_id)
                         if conversa is not None:
                             conversa["messages"] = mensagens_atualizadas
                         print(
@@ -1498,6 +1512,7 @@ with col_conversa:
                 forget_job(job_id)
                 st.session_state.pop(f"rag_job_last_state_{job_id}", None)
                 st.session_state.pop("active_rag_job_id", None)
+                st.session_state.pop("active_rag_job_conversation_id", None)
                 st.rerun(scope="app")
 
             if estado_job.get("state") == "failed":
@@ -1513,6 +1528,7 @@ with col_conversa:
                 forget_job(job_id)
                 st.session_state.pop(f"rag_job_last_state_{job_id}", None)
                 st.session_state.pop("active_rag_job_id", None)
+                st.session_state.pop("active_rag_job_conversation_id", None)
                 st.rerun(scope="app")
 
             if estado_job.get("state") == "unknown":
@@ -1526,6 +1542,7 @@ with col_conversa:
                 )
                 st.session_state.pop(f"rag_job_last_state_{job_id}", None)
                 st.session_state.pop("active_rag_job_id", None)
+                st.session_state.pop("active_rag_job_conversation_id", None)
                 st.rerun(scope="app")
 
         acompanhar_processamento_rag(job_id_ativo)
@@ -1758,13 +1775,15 @@ if pergunta:
             from src.database import get_supabase_client
             cliente_supabase = get_supabase_client(required=True)
 
+        conversa_id_job = st.session_state.active_conversation
         job_id = submit_rag_job(
             client=cliente_supabase,
             user_id=usuario_id_atual,
-            conversation_id=st.session_state.active_conversation,
+            conversation_id=conversa_id_job,
             question=pergunta,
         )
         st.session_state["active_rag_job_id"] = job_id
+        st.session_state["active_rag_job_conversation_id"] = conversa_id_job
         print(f"[RAG][BACKGROUND] Execução agendada: {job_id}")
         st.rerun()
 

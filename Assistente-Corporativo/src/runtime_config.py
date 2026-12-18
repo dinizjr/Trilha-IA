@@ -126,17 +126,35 @@ def detect_runtime_mode() -> str:
         return configured_mode
 
     # Para considerar o Supabase disponível, verificamos a presença
-    # da URL e da chave administrativa utilizada pelo backend.
-    supabase_url = read_setting("SUPABASE_URL")
-    publishable_key = read_setting("SUPABASE_PUBLISHABLE_KEY")
-    service_role_key = read_setting("SUPABASE_SERVICE_ROLE_KEY")
+    # do conjunto completo de credenciais exigido pelo backend.
+    supabase_settings = {
+        "SUPABASE_URL": read_setting("SUPABASE_URL"),
+        "SUPABASE_PUBLISHABLE_KEY": read_setting("SUPABASE_PUBLISHABLE_KEY"),
+        "SUPABASE_SERVICE_ROLE_KEY": read_setting("SUPABASE_SERVICE_ROLE_KEY"),
+    }
 
-    if supabase_url and publishable_key and service_role_key:
+    configuracoes_presentes = [
+        nome for nome, valor in supabase_settings.items() if valor
+    ]
+
+    if len(configuracoes_presentes) == len(supabase_settings):
         return "local_supabase"
 
-    # Sem configuração explícita e sem o conjunto completo de credenciais,
-    # adotamos local_demo. Isso garante que o modo local independente seja
-    # sempre identificado como um dos ambientes válidos.
+    if configuracoes_presentes:
+        faltantes = [
+            nome for nome, valor in supabase_settings.items() if not valor
+        ]
+        raise RuntimeError(
+            "Configuração Supabase incompleta. Defina todas as variáveis "
+            "necessárias (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e "
+            "SUPABASE_SERVICE_ROLE_KEY) ou remova as configurações parciais "
+            "para utilizar local_demo. Variáveis ausentes: "
+            f"{', '.join(faltantes)}."
+        )
+
+    # O modo demonstrativo só é selecionado quando não existe nenhuma
+    # credencial Supabase configurada. Uma seleção explícita por APP_RUNTIME
+    # continua tendo prioridade no início desta função.
     return "local_demo"
 
 
