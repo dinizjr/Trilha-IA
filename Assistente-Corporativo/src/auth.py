@@ -489,6 +489,10 @@ def sign_in(email: str, password: str) -> dict:
         timings[name] = elapsed
         print(f"[INIT][AUTH] {name} | {elapsed:.2f} ms | {status}", flush=True)
 
+    # Normaliza o e-mail antes da validação para impedir que uma string
+    # composta somente por espaços avance até a chamada remota.
+    email = email.strip() if isinstance(email, str) else ""
+
     if not email or not password:
         _record_auth_activity(
             "login_failure",
@@ -511,7 +515,7 @@ def sign_in(email: str, password: str) -> dict:
         started = time.perf_counter()
         try:
             response = client.auth.sign_in_with_password(
-                {"email": email.strip(), "password": password}
+                {"email": email, "password": password}
             )
             session = response.session
             user = response.user
@@ -844,12 +848,22 @@ def restore_session(*, force_remote_validation: bool = False) -> bool:
         user = st.session_state.get(SESSION_USER)
         profile = st.session_state.get(SESSION_PROFILE)
 
+        # Além da presença dos dados, confirma que usuário e perfil pertencem
+        # à mesma identidade. Em caso de estado inconsistente, força a
+        # restauração remota em vez de aceitar o cache.
+        user_id = str(user.get("id") or "") if isinstance(user, dict) else ""
+        profile_user_id = (
+            str(profile.get("id") or "") if isinstance(profile, dict) else ""
+        )
+        identity_is_consistent = bool(user_id and profile_user_id == user_id)
+
         session_complete = all((
             client is not None,
             access_token,
             refresh_token,
             user,
             profile,
+            identity_is_consistent,
         ))
 
         cache_is_fresh = (
