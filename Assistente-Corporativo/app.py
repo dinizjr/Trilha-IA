@@ -833,8 +833,21 @@ if st.session_state.get("history_loaded_for_user") != usuario_id_atual:
     history_bootstrap_started = time.perf_counter()
     try:
         with st.spinner("Carregando seu histórico..."):
+            # A sessão já foi validada por restore_session() no início do app.
+            # Reutilizamos esse contexto somente durante este bootstrap, evitando
+            # uma nova validação remota para cada conversa carregada.
+            contexto_historico = (
+                history_api.get_bootstrap_context()
+                if AUTH_ENABLED
+                else None
+            )
+
             list_started = time.perf_counter()
-            registros_conversas = history_api.list_conversations()
+            registros_conversas = (
+                history_api.list_conversations(_context=contexto_historico)
+                if AUTH_ENABLED
+                else history_api.list_conversations()
+            )
             print(
                 f"[INIT][APP] list_conversations_call | {(time.perf_counter() - list_started) * 1000:.2f} ms | "
                 f"conversations={len(registros_conversas)}",
@@ -844,7 +857,14 @@ if st.session_state.get("history_loaded_for_user") != usuario_id_atual:
             for registro in registros_conversas:
                 conversa_id = str(registro["id"])
                 messages_started = time.perf_counter()
-                mensagens_conversa = history_api.load_messages(conversa_id)
+                mensagens_conversa = (
+                    history_api.load_messages(
+                        conversa_id,
+                        _context=contexto_historico,
+                    )
+                    if AUTH_ENABLED
+                    else history_api.load_messages(conversa_id)
+                )
                 print(
                     f"[INIT][APP] conversation_messages | {(time.perf_counter() - messages_started) * 1000:.2f} ms | "
                     f"messages={len(mensagens_conversa)}",

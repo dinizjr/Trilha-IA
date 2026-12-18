@@ -1,8 +1,9 @@
 """Persistência e autorização do histórico de conversas do Assistente Corporativo.
 
-As operações usam o cliente administrativo somente no backend. Antes de cada
-operação, a sessão Supabase é revalidada por auth.restore_session(); a identidade
-e o papel são obtidos do estado autenticado do servidor, nunca de parâmetros da UI.
+As operações usam o cliente administrativo somente no backend. Operações normais
+revalidam a sessão por auth.restore_session(). No bootstrap inicial, app.py valida
+a sessão uma vez e reutiliza um contexto interno apenas durante a leitura do histórico.
+A identidade e o papel vêm do estado autenticado do servidor, nunca da UI.
 Como service_role ignora RLS, este módulo aplica explicitamente as regras:
 - todos os perfis: somente conversas cujo user_id é o próprio UUID autenticado.
 As permissões de métricas e administração são tratadas em módulos separados.
@@ -15,6 +16,7 @@ messages(id, conversation_id, role, content, sources, execution_id, created_at)
 from __future__ import annotations
 
 from typing import Any
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import time
 from src.database import get_supabase_client
@@ -26,30 +28,63 @@ class HistoryAuthorizationError(PermissionError):
     """Indica tentativa de acessar histórico sem identidade/permissão válida."""
 
 
-def _authorized_context() -> tuple[Any, str, str]:
-    """Revalida a sessão e retorna cliente backend, UUID e papel confiáveis."""
-    import streamlit as st
-    from src.auth import restore_session, SESSION_USER, SESSION_PROFILE
+@dataclass(frozen=True)
+class _HistoryContext:
+    """Contexto autenticado reutilizável durante um único bootstrap do histórico."""
 
-    started = time.perf_counter()
-    if not restore_session():
+    client: Any
+    user_id: str
+    role: str
+    access_token: str
+
+
+def _authorized_context(
+    context: _HistoryContext | None = None,
+    *,
+    session_already_validated: bool = False,
+) -> tuple[Any, str, str]:
+    """Retorna contexto confiável; revalida a sessão salvo no bootstrap controlado."""
+    import streamlit as st
+    from src.auth import (
+        restore_session,
+        SESSION_USER,
+        SESSION_PROFILE,
+        SESSION_ACCESS_TOKEN,
+    )
+
+    if context is None and not session_already_validated:
+        started = time.perf_counter()
+        if not restore_session():
+            print(
+                f"[INIT][HISTORY] restore_session_in_authorized_context | {(time.perf_counter() - started) * 1000:.2f} ms | invalid",
+                flush=True,
+            )
+            raise HistoryAuthorizationError("A sessão expirou. Entre novamente.")
         print(
-            f"[INIT][HISTORY] restore_session_in_authorized_context | {(time.perf_counter() - started) * 1000:.2f} ms | invalid",
+            f"[INIT][HISTORY] restore_session_in_authorized_context | {(time.perf_counter() - started) * 1000:.2f} ms | success",
             flush=True,
         )
-        raise HistoryAuthorizationError("A sessão expirou. Entre novamente.")
-    print(
-        f"[INIT][HISTORY] restore_session_in_authorized_context | {(time.perf_counter() - started) * 1000:.2f} ms | success",
-        flush=True,
-    )
 
     user = st.session_state.get(SESSION_USER) or {}
     profile = st.session_state.get(SESSION_PROFILE) or {}
     user_id = str(user.get("id") or "").strip()
     role = str(profile.get("role") or "").strip().lower()
+    access_token = str(st.session_state.get(SESSION_ACCESS_TOKEN) or "")
 
-    if not user_id or role not in _ALLOWED_ROLES:
+    if not user_id or role not in _ALLOWED_ROLES or not access_token:
         raise HistoryAuthorizationError("Identidade ou papel sem autorização para o histórico.")
+
+    if context is not None:
+        # O contexto só pode ser reutilizado enquanto identidade, papel e token
+        # continuarem iguais aos validados no início deste bootstrap.
+        if (
+            not isinstance(context, _HistoryContext)
+            or context.user_id != user_id
+            or context.role != role
+            or context.access_token != access_token
+        ):
+            raise HistoryAuthorizationError("O contexto de autenticação foi alterado ou expirou.")
+        return context.client, context.user_id, context.role
 
     started = time.perf_counter()
     try:
@@ -64,7 +99,30 @@ def _authorized_context() -> tuple[Any, str, str]:
             flush=True,
         )
         raise
+
     return client, user_id, role
+
+
+def get_bootstrap_context() -> _HistoryContext:
+    """Cria contexto para o bootstrap após app.py validar restore_session().
+
+    Não realiza uma segunda chamada remota de autenticação. Deve ser chamado
+    somente imediatamente após restore_session() retornar True no app.py.
+    """
+    client, user_id, role = _authorized_context(session_already_validated=True)
+    import streamlit as st
+    from src.auth import SESSION_ACCESS_TOKEN
+
+    access_token = str(st.session_state.get(SESSION_ACCESS_TOKEN) or "")
+    if not access_token:
+        raise HistoryAuthorizationError("Token de sessão ausente durante o bootstrap.")
+
+    return _HistoryContext(
+        client=client,
+        user_id=user_id,
+        role=role,
+        access_token=access_token,
+    )
 
 def _ensure_conversation_access(client: Any, conversation_id: str, user_id: str, role: str) -> dict:
     """Confirma existência e autorização da conversa antes de ler/alterar mensagens."""
@@ -78,10 +136,10 @@ def _ensure_conversation_access(client: Any, conversation_id: str, user_id: str,
     return conversation
 
 
-def list_conversations() -> list[dict[str, Any]]:
-    """Lista conversas e mede autorização e consulta."""
+def list_conversations(*, _context: _HistoryContext | None = None) -> list[dict[str, Any]]:
+    """Lista conversas; aceita contexto validado apenas no bootstrap inicial."""
     total_started = time.perf_counter()
-    client, user_id, role = _authorized_context()
+    client, user_id, role = _authorized_context(_context)
     query = client.table("conversations").select("id,user_id,title,created_at,updated_at")
     query = query.eq("user_id", user_id)
 
@@ -124,10 +182,14 @@ def create_conversation(title: str = "Nova conversa") -> dict[str, Any]:
     return response.data[0]
 
 
-def load_messages(conversation_id: str) -> list[dict[str, Any]]:
-    """Carrega mensagens e métricas, medindo cada consulta remota."""
+def load_messages(
+    conversation_id: str,
+    *,
+    _context: _HistoryContext | None = None,
+) -> list[dict[str, Any]]:
+    """Carrega mensagens e métricas, preservando a autorização por conversa."""
     total_started = time.perf_counter()
-    client, user_id, role = _authorized_context()
+    client, user_id, role = _authorized_context(_context)
 
     started = time.perf_counter()
     _ensure_conversation_access(client, conversation_id, user_id, role)
