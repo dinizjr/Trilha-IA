@@ -19,7 +19,6 @@ import time
 # CHUNKS_DIR: diretório dos arquivos TXT que servem como fontes documentais do RAG.
 from src.config import CHUNKS_DIR
 
-
 # ============================================================
 # CONFIGURAÇÃO DO AMBIENTE DE EXECUÇÃO
 # ============================================================
@@ -1745,22 +1744,6 @@ if pergunta:
         "sources": [],
         "message_id": registro_pergunta.get("id"),
     })
-
-    # Define o título da conversa a partir da primeira pergunta.
-    if conversa_atual["title"] == "Nova conversa":
-        conversa_atual["title"] = pergunta[:45]
-        if len(pergunta) > 45:
-            conversa_atual["title"] += "..."
-        try:
-            history_api.rename_conversation(
-                st.session_state.active_conversation,
-                conversa_atual["title"],
-            )
-        except Exception as erro_historico:
-            print(
-                "[HISTORY][AVISO] Não foi possível atualizar o título "
-                f"({type(erro_historico).__name__})."
-            )
 
     try:
         # O worker recebe um cliente Supabase somente nos ambientes integrados.

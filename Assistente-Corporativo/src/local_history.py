@@ -18,17 +18,29 @@ IMPORTANTE:
 Este módulo não altera o pipeline RAG, os embeddings,
 o Retriever, o Reranker ou o modelo Gemini.
 """
-
+# annotations: permite usar tipos de dados avançados como list[str] e dict[str, Any] sem precisar importar List ou Dict do módulo typing.
 from __future__ import annotations
 
+# json: utilizado para serializar e desserializar métricas técnicas em JSON para armazenamento no SQLite.
 import json
+
+# sqlite3: fornece acesso ao banco de dados SQLite local, utilizado para armazenar conversas e mensagens.
 import sqlite3
+
+# uuid: utilizado para gerar identificadores únicos para conversas e mensagens.
 import uuid
 
+# datetime, timezone: utilizado para gerar timestamps em UTC para registro de criação e atualização de conversas e mensagens.
 from datetime import datetime, timezone
+
+# pathlib: utilizado para manipular caminhos de arquivos e diretórios de forma independente do sistema operacional.
 from pathlib import Path
+
+# typing: fornece tipos de dados avançados como Any, list e dict para anotações de tipo.
 from typing import Any
 
+# zoneinfo: fornece suporte a fusos horários, utilizado para converter timestamps UTC para o horário de Brasília (UTC-3).
+from zoneinfo import ZoneInfo
 
 # ---------------------------------------------------------------------
 # CAMINHOS E CONFIGURAÇÕES
@@ -203,18 +215,18 @@ def list_conversations() -> list[dict[str, Any]]:
 
 
 def create_conversation(
-    title: str = "Nova conversa",
+    title: str | None = None,
 ) -> dict[str, Any]:
-    """
-    Cria uma nova conversa no banco local.
-
-    Retorna os mesmos campos básicos utilizados pelo histórico Supabase.
-    """
+    # Cria uma conversa local; sem título, utiliza data e hora de Brasília.
     conversation_id = str(uuid.uuid4())
     timestamp = _now_iso()
 
-    clean_title = (title or "Nova conversa").strip()
-    clean_title = clean_title[:200] or "Nova conversa"
+    clean_title = (title or "").strip()
+    if not clean_title:
+        clean_title = datetime.now(
+            ZoneInfo("America/Sao_Paulo")
+        ).strftime("Conversa %d/%m/%Y – %H:%M")
+    clean_title = clean_title[:200]
 
     record = {
         "id": conversation_id,

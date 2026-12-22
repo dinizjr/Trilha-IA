@@ -12,14 +12,26 @@ Estrutura utilizada (conforme public.conversations e public.messages):
 conversations(id, user_id, title, created_at, updated_at)
 messages(id, conversation_id, role, content, sources, execution_id, created_at)
 """
-
+# annotations: permite usar tipos de dados do futuro (Python 3.10+) para anotações de tipo, como list[str] e dict[str, Any].
 from __future__ import annotations
 
+# Any: tipo genérico que pode representar qualquer valor, usado para tipagem flexível.
 from typing import Any
+
+# dataclass: fornece um decorador e funções para criar classes de dados imutáveis ou mutáveis com menos código boilerplate.
 from dataclasses import dataclass
+
+# datetime, timezone: fornece classes para manipulação de datas e fusos horários, usado para registrar timestamps UTC.
 from datetime import datetime, timezone
+
+# time: fornece funções para medir o tempo de execução, usado para logging de desempenho.
 import time
+
+# get_supabase_client: fornece acesso ao Supabase com service_role, usado apenas no backend para operações administrativas.
 from src.database import get_supabase_client
+
+# zoneinfo: fornece suporte a fusos horários, utilizado para converter timestamps UTC para o horário de Brasília (UTC-3).
+from zoneinfo import ZoneInfo
 
 _ALLOWED_ROLES = {"admin", "support", "collaborator"}
 
@@ -170,12 +182,19 @@ def list_conversations(*, _context: _HistoryContext | None = None) -> list[dict[
             flush=True,
         )
 
-def create_conversation(title: str = "Nova conversa") -> dict[str, Any]:
-    """Cria uma conversa vinculada obrigatoriamente ao usuário autenticado."""
+def create_conversation(title: str | None = None) -> dict[str, Any]:
+    # Cria uma conversa com título personalizado ou data e hora de criação.
     client, user_id, _role = _authorized_context()
+
+    clean_title = (title or "").strip()
+    if not clean_title:
+        clean_title = datetime.now(
+            ZoneInfo("America/Sao_Paulo")
+        ).strftime("Conversa %d/%m/%Y – %H:%M")
+
     response = client.table("conversations").insert({
         "user_id": user_id,
-        "title": (title or "Nova conversa").strip()[:200] or "Nova conversa",
+        "title": clean_title[:200],
     }).execute()
     if not response.data:
         raise RuntimeError("O Supabase não retornou a conversa criada.")
