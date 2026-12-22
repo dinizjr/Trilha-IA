@@ -1267,19 +1267,37 @@ with col_conversa:
                         )
                         recuperados = metrica_retriever.get("retrieved_details", [])
                         if recuperados:
+                            dados_retriever = [
+                                {
+                                    "Posição": item.get("position"),
+                                    "Documento": item.get("source"),
+                                    "Consulta que recuperou": item.get("matched_query"),
+                                    "Distância": item.get("distance"),
+                                }
+                                for item in recuperados
+                            ]
+
                             st.dataframe(
-                                [
-                                    {
-                                        "Posição": item.get("position"),
-                                        "Documento": item.get("source"),
-                                        "Consulta que recuperou": item.get("matched_query"),
-                                        "Distância": (
-                                            round(float(item["distance"]), 6)
-                                            if item.get("distance") is not None else None
-                                        ),
-                                    }
-                                    for item in recuperados
-                                ],
+                                dados_retriever,
+                                column_config={
+                                    "Posição": st.column_config.NumberColumn(
+                                        "Posição",
+                                        width="content",
+                                    ),
+                                    "Documento": st.column_config.TextColumn(
+                                        "Documento",
+                                        width="medium",
+                                    ),
+                                    "Consulta que recuperou": st.column_config.TextColumn(
+                                        "Consulta que recuperou",
+                                        width="small",
+                                    ),
+                                    "Distância": st.column_config.NumberColumn(
+                                        "Distância",
+                                        width="small",
+                                        format="%.4f",
+                                    ),
+                                },
                                 width="stretch",
                                 hide_index=True,
                             )
@@ -1296,23 +1314,43 @@ with col_conversa:
                         )
                         reclassificados = metrica_reranker.get("reranked_details", [])
                         if reclassificados:
+                            dados_reranker = [
+                                {
+                                    "Posição": item.get("position"),
+                                    "Documento": item.get("source"),
+                                    "Consulta que recuperou": item.get("matched_query"),
+                                    "Distância Retriever": item.get("distance"),
+                                    "Score Reranker": item.get("score"),
+                                }
+                                for item in reclassificados
+                            ]
+
                             st.dataframe(
-                                [
-                                    {
-                                        "Posição": item.get("position"),
-                                        "Documento": item.get("source"),
-                                        "Consulta que recuperou": item.get("matched_query"),
-                                        "Distância Retriever": (
-                                            round(float(item["distance"]), 6)
-                                            if item.get("distance") is not None else None
-                                        ),
-                                        "Score Reranker": (
-                                            round(float(item["score"]), 6)
-                                            if item.get("score") is not None else None
-                                        ),
-                                    }
-                                    for item in reclassificados
-                                ],
+                                dados_reranker,
+                                column_config={
+                                    "Posição": st.column_config.NumberColumn(
+                                        "Posição",
+                                        width="content",
+                                    ),
+                                    "Documento": st.column_config.TextColumn(
+                                        "Documento",
+                                        width="medium",
+                                    ),
+                                    "Consulta que recuperou": st.column_config.TextColumn(
+                                        "Consulta que recuperou",
+                                        width="small",
+                                    ),
+                                    "Distância Retriever": st.column_config.NumberColumn(
+                                        "Distância Retriever",
+                                        width="small",
+                                        format="%.4f",
+                                    ),
+                                    "Score Reranker": st.column_config.NumberColumn(
+                                        "Score Reranker",
+                                        width="small",
+                                        format="%.4f",
+                                    ),
+                                },
                                 width="stretch",
                                 hide_index=True,
                             )
