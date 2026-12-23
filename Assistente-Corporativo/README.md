@@ -1,4 +1,5 @@
 # Assistente Corporativo RAG
+Este documento apresenta uma visão geral do Assistente Corporativo RAG, reunindo seus objetivos, arquitetura, tecnologias utilizadas, principais funcionalidades e instruções de instalação e utilização. Seu propósito é oferecer uma visão resumida do projeto, permitindo compreender sua proposta e conhecer a solução sem precisar consultar toda a documentação técnica.
 
 ## Navegação pela documentação
 
@@ -6,7 +7,6 @@
 > **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
 > **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
 ---
-
 
 ## 1. Projeto
 

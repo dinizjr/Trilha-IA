@@ -12,7 +12,7 @@
 
 ---
 
-Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
+> Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 
 - [1. Objetivo e escopo](#1-objetivo-e-escopo-)
 - [2. Ambiente e componentes avaliados](#2-ambiente-e-componentes-avaliados-)

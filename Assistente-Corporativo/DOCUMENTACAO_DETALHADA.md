@@ -1,4 +1,5 @@
-# Assistente Corporativo - RAG
+# Documentação Detalhada - Assistente Corporativo RAG
+Este documento reúne a documentação técnica completa do Assistente Corporativo RAG, apresentando em detalhes sua arquitetura, implementação, componentes, decisões técnicas, configurações, integrações e evolução do desenvolvimento. Seu objetivo é registrar o funcionamento da solução e fornecer uma referência técnica para compreender, manter e dar continuidade ao projeto.
 
 ## Navegação pela documentação
 
