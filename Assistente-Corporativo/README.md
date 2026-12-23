@@ -261,16 +261,34 @@ Neste modo:
 
 ### 7.3. Streamlit Community Cloud
 
-No Streamlit Community Cloud, os valores necessários devem ser cadastrados diretamente em **Settings → Secrets**. Não é necessário cadastrar `APP_RUNTIME`, nem criar ou enviar um arquivo `.env` para o ambiente hospedado. Como as credenciais Supabase estão disponíveis nos Secrets, a detecção identifica o backend integrado e o código atribui internamente o modo `local_supabase`.
+No Streamlit Community Cloud, os valores necessários devem ser cadastrados
+diretamente em **Settings → Secrets**. Para identificar explicitamente o
+ambiente hospedado, deve ser definida a variável `APP_RUNTIME = "cloud"`,
+além das credenciais do Gemini e do Supabase. Não é necessário criar ou
+enviar um arquivo `.env` para o ambiente hospedado.
 
-`local_supabase` é apenas o identificador interno retornado pela configuração atual; não significa que a aplicação esteja sendo executada no computador local. O contexto de hospedagem continua sendo o Streamlit Community Cloud. Para o funcionamento atual, tanto a execução local integrada quanto a hospedada utilizam autenticação e persistência Supabase.
+A configuração esperada nos Secrets é:
 
-No Cloud:
+```toml
+APP_RUNTIME = "cloud"
+GEMINI_API_KEY = "sua-chave-do-gemini"
+SUPABASE_URL = "url-do-projeto"
+SUPABASE_PUBLISHABLE_KEY = "chave-publica"
+SUPABASE_SERVICE_ROLE_KEY = "chave-de-servidor"
+```
 
-- autenticação e histórico usam Supabase;
-- o painel técnico é limitado aos perfis autorizados;
-- o ChromaDB pode ser inicializado automaticamente caso a coleção esteja vazia;
-- os logs podem ser usados para acompanhar a execução do worker.
+Com essa seleção explícita, `src/runtime_config.py` define internamente
+`RUNTIME_MODE = "cloud"`. O modo `cloud` identifica a execução hospedada,
+mas mantém a autenticação e a integração Supabase ativas, assim como ocorre
+no modo `local_supabase`. A aplicação continua utilizando Supabase Auth
+para autenticação e Supabase/PostgreSQL para persistência de conversas,
+mensagens e métricas.
+
+O código também permite a detecção automática de `local_supabase` quando
+`APP_RUNTIME` não está definido e as três configurações Supabase estão
+presentes. No ambiente hospedado, entretanto, a declaração explícita
+`APP_RUNTIME = "cloud"` evita que o runtime seja registrado com o
+identificador `local_supabase`.
 
 ### 7.4. Visão dos ambientes e da persistência
 
@@ -313,9 +331,68 @@ SUPABASE_PUBLISHABLE_KEY=chave-publica
 SUPABASE_SERVICE_ROLE_KEY=chave-de-servidor
 ```
 
-Não é necessário acrescentar `APP_RUNTIME=local_supabase`: o código identifica esse modo pela presença das três configurações Supabase. No Streamlit Community Cloud, as mesmas credenciais são cadastradas em **Settings → Secrets**; não se cadastra `APP_RUNTIME=cloud`.
+No Streamlit Community Cloud, cadastre as mesmas credenciais em
+**Settings → Secrets** e inclua `APP_RUNTIME = "cloud"` para que o log
+identifique explicitamente o runtime hospedado. Não crie nem envie um
+arquivo `.env` para o Cloud. Chaves reais não devem ser incluídas na
+documentação ou no repositório. O arquivo `.env` deve permanecer fora do
+controle de versão, protegido pelo `.gitignore`. Cada pessoa que executar
+o projeto localmente deve criar seu próprio `.env` e fornecer suas próprias
+credenciais.
 
-Chaves reais não devem ser incluídas na documentação ou no repositório. O arquivo `.env` deve permanecer fora do controle de versão, protegido pelo `.gitignore`. Cada pessoa que executar o projeto localmente deve criar seu próprio `.env` e fornecer suas próprias credenciais.
+## 8.1. - Como obter e configurar a chave da API do Gemini
+
+O Assistente Corporativo utiliza os modelos Gemini, do Google, para realizar a etapa de geração das respostas. Para executar o projeto, é necessário possuir uma chave de API (`GEMINI_API_KEY`).
+
+Caso ainda não tenha uma chave, siga o procedimento abaixo.
+
+### 8.1.2. Acessar o Google AI Studio
+
+Acesse o portal oficial do Google AI Studio:
+
+[https://aistudio.google.com/](https://aistudio.google.com/)
+
+Entre com sua conta Google.
+
+### 8.1.3. Criar uma chave de API
+
+Após acessar a plataforma:
+
+1. Abra a área **API Keys**.
+2. Clique em **Create API key**.
+3. Selecione um projeto Google existente ou crie um novo, caso seja solicitado.
+4. Aguarde a geração da chave.
+5. Copie a chave disponibilizada.
+
+A documentação oficial do Google também apresenta esse procedimento:
+
+[Gemini API — Guia de início](https://ai.google.dev/gemini-api/docs/get-started?hl=pt-br).
+
+### 8.1.4. Configurar a chave no projeto
+
+Para executar o projeto localmente, abra o arquivo `.env` na raiz do repositório e informe a chave obtida:
+
+```dotenv
+GEMINI_API_KEY=sua_chave_real_aqui
+```
+
+Substitua `sua_chave_real_aqui` pela chave gerada no Google AI Studio.
+
+Caso o arquivo `.env` ainda não exista, crie uma cópia do arquivo `.env.example` e renomeie a cópia para `.env`.
+
+Após salvar a configuração, reinicie a aplicação para que a variável seja carregada.
+
+### 8.1.5. Cuidados com a chave de API
+
+- **Não compartilhe sua chave:** ela permite utilizar a API vinculada à sua conta Google.
+- **Não publique a chave no GitHub:** o arquivo `.env` deve permanecer protegido pelo `.gitignore`.
+- **Não substitua o `.env.example` pela chave real:** esse arquivo serve apenas como modelo de configuração.
+- **Se a chave for exposta:** revogue-a no Google AI Studio e gere uma nova.
+- **Verifique os limites de utilização:** as cotas, restrições e condições de cobrança dependem do projeto e do nível de utilização configurado no Google.
+
+Documentação sobre utilização e faturamento:
+
+[Gemini API — Preços e faturamento](https://ai.google.dev/gemini-api/docs/billing?hl=pt-br).
 
 ## 9. Segurança e privacidade
 
