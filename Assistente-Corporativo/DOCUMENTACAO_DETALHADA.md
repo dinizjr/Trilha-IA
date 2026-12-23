@@ -8,7 +8,7 @@ Este documento reúne a documentação técnica completa do Assistente Corporati
 > **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.    
 
 ---
-Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
+## Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
 
 - [1. Sobre o projeto](#1-sobre-o-projeto-)
 - [2. Tecnologias utilizadas](#2-tecnologias-utilizadas-)
