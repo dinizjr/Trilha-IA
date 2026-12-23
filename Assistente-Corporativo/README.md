@@ -8,6 +8,37 @@ Este documento apresenta uma visão geral do Assistente Corporativo RAG, reunind
 > **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
 ---
 
+## Índice
+
+1. [Projeto](#1-projeto)
+2. [O que o sistema faz](#2-o-que-o-sistema-faz)
+3. [Arquitetura](#3-arquitetura)
+   - [Visual da arquitetura](#31-visual-da-arquitetura)
+   - [Fluxo de uma pergunta](#32-fluxo-de-uma-pergunta)
+   - [Indexação](#33-indexação)
+   - [Recuperação](#34-recuperação)
+   - [Reranking](#35-reranking)
+   - [Geração](#36-geração)
+   - [Execução em segundo plano](#37-execução-em-segundo-plano)
+4. [Estrutura do projeto](#4-estrutura-do-projeto)
+5. [Base documental](#5-base-documental)
+6. [Modelos e tecnologias](#6-modelos-e-tecnologias)
+7. [Ambientes de execução](#7-ambientes-de-execução)
+   - [Demonstração local](#71-demonstração-local-local_demo)
+   - [Execução local integrada ao Supabase](#72-execução-local-integrada-ao-supabase-local_supabase)
+   - [Streamlit Community Cloud](#73-streamlit-community-cloud)
+   - [Visão dos ambientes e da persistência](#74-visão-dos-ambientes-e-da-persistência)
+8. [Configuração](#8-configuração)
+   - [Como obter e configurar a chave da API do Gemini](#81-como-obter-e-configurar-a-chave-da-api-do-gemini)
+9. [Segurança e privacidade](#9-segurança-e-privacidade)
+10. [Interface](#10-interface)
+11. [Painel estatístico](#11-painel-estatístico)
+12. [Tratamento de erros](#12-tratamento-de-erros)
+13. [Testes](#13-testes)
+14. [Exemplos cobertos pelo desafio](#14-exemplos-cobertos-pelo-desafio)
+15. [Limitações](#15-limitações)
+16. [Evolução planejada](#16-evolução-planejada)
+
 ## 1. Projeto
 
 O Assistente Corporativo é uma aplicação de inteligência artificial voltada ao esclarecimento de dúvidas sobre viagens corporativas e reembolsos. A empresa utilizada no desafio é fictícia, assim como sua política interna. O objetivo do projeto foi transformar 15 documentos textuais em uma base consultável por linguagem natural e produzir respostas sustentadas exclusivamente pela documentação disponível.
@@ -340,13 +371,13 @@ controle de versão, protegido pelo `.gitignore`. Cada pessoa que executar
 o projeto localmente deve criar seu próprio `.env` e fornecer suas próprias
 credenciais.
 
-## 8.1. - Como obter e configurar a chave da API do Gemini
+### 8.1. Como obter e configurar a chave da API do Gemini
 
 O Assistente Corporativo utiliza os modelos Gemini, do Google, para realizar a etapa de geração das respostas. Para executar o projeto, é necessário possuir uma chave de API (`GEMINI_API_KEY`).
 
 Caso ainda não tenha uma chave, siga o procedimento abaixo.
 
-### 8.1.2. Acessar o Google AI Studio
+#### 8.1.1. Acessar o Google AI Studio
 
 Acesse o portal oficial do Google AI Studio:
 
@@ -354,7 +385,7 @@ Acesse o portal oficial do Google AI Studio:
 
 Entre com sua conta Google.
 
-### 8.1.3. Criar uma chave de API
+#### 8.1.2. Criar uma chave de API
 
 Após acessar a plataforma:
 
@@ -368,7 +399,7 @@ A documentação oficial do Google também apresenta esse procedimento:
 
 [Gemini API — Guia de início](https://ai.google.dev/gemini-api/docs/get-started?hl=pt-br).
 
-### 8.1.4. Configurar a chave no projeto
+#### 8.1.3. Configurar a chave no projeto
 
 Para executar o projeto localmente, abra o arquivo `.env` na raiz do repositório e informe a chave obtida:
 
@@ -382,7 +413,7 @@ Caso o arquivo `.env` ainda não exista, crie uma cópia do arquivo `.env.exampl
 
 Após salvar a configuração, reinicie a aplicação para que a variável seja carregada.
 
-### 8.1.5. Cuidados com a chave de API
+#### 8.1.4. Cuidados com a chave de API
 
 - **Não compartilhe sua chave:** ela permite utilizar a API vinculada à sua conta Google.
 - **Não publique a chave no GitHub:** o arquivo `.env` deve permanecer protegido pelo `.gitignore`.
