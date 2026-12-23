@@ -1509,10 +1509,11 @@ A integração básica de login, logout e expiração de sessão foi
 confirmada manualmente com a conta administrativa utilizada. A interface
 e o fluxo RAG continuaram funcionando nos cenários exercitados.
 
-A próxima etapa de validação deve concentrar-se na autorização dos três
-papéis e no isolamento de dados. Em seguida, o histórico mantido em
-`st.session_state` deverá ser integrado às tabelas `conversations` e
-`messages`, respeitando a identidade autenticada e as políticas RLS.
+Naquele estágio, a próxima etapa consistia em validar a autorização dos
+três papéis e integrar o histórico às tabelas `conversations` e
+`messages`. Essa integração foi realizada posteriormente; permanecem
+como pendências os testes abrangentes de autorização e isolamento entre
+contas, descritos nas seções posteriores deste documento.
 
 
 
@@ -1910,17 +1911,67 @@ O valor `top_k=10` não representa um limite global do Retriever quando o MultiQ
 
 Os dados de diagnóstico foram ampliados para preservar, em cada documento, a consulta que o recuperou, seu índice na lista de consultas e a distância do Retriever. A informação acompanha o documento até o Reranker. O painel individual passa a exibir a consulta de origem nas tabelas de recuperação e reranking; na segunda tabela, também apresenta a distância vetorial herdada e o score do CrossEncoder. Os logs do Reranker exibem os mesmos elementos para facilitar a conferência fora da interface.
 
-### 19.5. Falha de persistência da métrica MultiQuery [📖](#navegação-pela-documentação)
+### 19.5. Correção e validação da persistência da métrica MultiQuery [📖](#navegação-pela-documentação)
 
-Durante a primeira rodada de integração, o banco rejeitou a gravação da métrica `multi_query` por violação da constraint `rag_stage_metrics_stage_name_check`. A falha de persistência não impediu a expansão nem as buscas, mas deixou essa etapa sem registro na tabela. A constraint foi posteriormente corrigida no Supabase. Em quatro execuções locais consecutivas, a aplicação gravou as quatro etapas (`multi_query`, `retriever`, `reranker` e `gemini`). Uma consulta direta à `public.rag_stage_metrics` confirmou os registros e as durações. A persistência também ocorreu na execução em que a chamada ao Gemini falhou, demonstrando que a gravação das métricas não depende do sucesso da geração.
+Na primeira rodada de integração, o banco rejeitou a gravação da métrica
+`multi_query` por violação da constraint
+`rag_stage_metrics_stage_name_check`. A falha não impediu a expansão nem
+as buscas, mas deixou a etapa sem registro na tabela.
+
+A constraint foi corrigida no Supabase para aceitar o nome da etapa.
+Depois do ajuste, foram realizadas quatro execuções locais consecutivas.
+Uma consulta direta à tabela `public.rag_stage_metrics` confirmou a
+persistência das quatro etapas do pipeline: `multi_query`, `retriever`,
+`reranker` e `gemini`. Também foram conferidas as durações registradas.
+A persistência ocorreu inclusive em uma execução na qual a chamada ao
+Gemini falhou, mostrando que o registro das etapas anteriores não depende
+do sucesso da geração.
+
+**Resultado:** a falha específica de constraint foi corrigida e a
+persistência das quatro etapas foi confirmada nas quatro execuções locais
+observadas. Esse resultado não equivale a uma validação exaustiva de
+todos os cenários de falha nem comprova, isoladamente, o mesmo
+comportamento em todos os runtimes.
 
 ### 19.6. Limitações e interpretação dos resultados [📖](#navegação-pela-documentação)
 
-A base de avaliação contém 15 arquivos TXT curtos. Parte das perguntas exige informações que não estão detalhadas nesse corpus; nesses casos, a ausência de resposta completa decorre da cobertura documental disponível e não pode ser atribuída automaticamente ao Retriever, ao Reranker ou ao Generator. Além disso, os logs das oito execuções não continham, de forma estruturada, a pergunta exata, a resposta final e um gabarito de documentos esperados para cada caso. Portanto, esta rodada permite avaliar quantidade de candidatos, roteamento e latência, mas não sustenta uma conclusão definitiva sobre ganho de qualidade das respostas.
+A base de avaliação contém 15 arquivos TXT curtos. Parte das perguntas
+exige informações que não estão detalhadas nesse corpus; nesses casos,
+a ausência de resposta completa decorre da cobertura documental
+disponível e não pode ser atribuída automaticamente ao Retriever, ao
+Reranker ou ao Generator.
+
+Os logs das oito execuções iniciais não continham, de forma estruturada,
+a pergunta exata, a resposta final e um gabarito de documentos esperados
+para cada caso. Portanto, aquela rodada permite avaliar quantidade de
+candidatos, roteamento e latência, mas não sustenta uma conclusão
+definitiva sobre ganho de qualidade das respostas.
+
+A validação posterior da persistência de métricas foi uma verificação
+distinta: quatro execuções locais consecutivas confirmaram os registros
+de `multi_query`, `retriever`, `reranker` e `gemini`. Ela comprova a
+correção da constraint e a gravação observada, mas não mede qualidade
+semântica do MultiQuery. Para isso, ainda é necessário construir um
+conjunto de avaliação que associe cada pergunta aos documentos
+relevantes e aos critérios esperados para a resposta.
 
 ### 19.7. Decisão técnica [📖](#navegação-pela-documentação)
 
-O MultiQuery permanece integrado ao pipeline. A união de resultados ampliou a quantidade de candidatos disponíveis ao Reranker, sem alterar a pergunta original usada na ordenação e na geração. Não foi introduzido filtro adicional pela distância do Retriever, e o threshold `0.10` foi mantido. A próxima avaliação de qualidade deverá relacionar cada pergunta a documentos de referência e verificar cobertura e fidelidade da resposta, considerando explicitamente as lacunas do corpus.
+O MultiQuery permanece integrado ao pipeline. A união das consultas
+amplia a quantidade de candidatos disponíveis ao Reranker, sem alterar
+a pergunta original utilizada na ordenação e na geração. O `top_k=10`
+é aplicado individualmente a cada consulta; depois da consolidação,
+o Reranker seleciona até cinco documentos.
+
+A persistência da etapa `multi_query` está corrigida e foi confirmada
+em quatro execuções locais consecutivas, juntamente com as etapas
+`retriever`, `reranker` e `gemini`. O threshold `0.10` foi mantido.
+
+A próxima avaliação de qualidade deverá relacionar cada pergunta a
+documentos de referência e verificar cobertura e fidelidade da
+resposta, considerando explicitamente as lacunas do corpus. A
+persistência confirmada não deve ser usada como evidência de ganho
+de qualidade do mecanismo de expansão.
 
 ## 20. Teste de contingência do MultiQuery durante indisponibilidade do Gemini [📖](#navegação-pela-documentação)
 

@@ -25,8 +25,6 @@ Projeto de análise de dados voltado à avaliação de risco de crédito, utiliz
 - Scikit-learn
 - Jupyter Notebook
 
-*O projeto está em desenvolvimento, e as etapas e os resultados serão atualizados conforme sua evolução.*
-
 📊 Análise de Crédito
 
 Projeto de Ciência de Dados voltado à análise de risco de crédito, com exploração e preparação dos dados, investigação de variáveis relevantes e desenvolvimento de modelos preditivos utilizando técnicas de Machine Learning.
@@ -34,6 +32,23 @@ Projeto de Ciência de Dados voltado à análise de risco de crédito, com explo
 🐾 Monitoramento de Fauna — DS
 
 Projeto de análise de registros de fauna, com exploração de dados, organização de informações e visualização de ocorrências relacionadas ao monitoramento de animais.
+
+### 🤖 Assistente Corporativo RAG
+
+Projeto de Inteligência Artificial que desenvolve um assistente para consultar documentos corporativos e responder perguntas com base nas informações recuperadas da própria base documental, utilizando a arquitetura **Retrieval-Augmented Generation (RAG)**.
+
+**Resumo da solução:**
+- Pipeline RAG orquestrado pelo LangGraph.
+- Embeddings E5 e busca vetorial no ChromaDB.
+- MultiQuery para ampliar a recuperação, com deduplicação dos documentos.
+- Reranking com CrossEncoder para selecionar os trechos mais relevantes.
+- Gemini para gerar as respostas com base no contexto recuperado.
+- Interface em Streamlit, com autenticação, histórico de conversas e painel de métricas.
+- Supabase para autenticação e persistência dos dados.
+
+**Tecnologias:** Python, Streamlit, LangGraph, ChromaDB, Sentence Transformers, Google Gemini e Supabase.
+
+O projeto possui uma versão publicada no Streamlit Community Cloud e segue em evolução, com foco na avaliação da qualidade das respostas e na validação dos controles de acesso.
 
 ## 🎯 Objetivo do repositório
 
