@@ -50,7 +50,7 @@ MODEL_NAME = GEMINI_MODEL
 # 2. GERAÇÃO DE CONSULTAS ALTERNATIVAS (MULTI-QUERY)
 # ============================================================
 
-def generate_multi_queries(query, num_queries=3):
+def generate_multi_queries(query, num_queries=MULTI_QUERY_COUNT):
     """Gera reformulações semânticas sem executar Retriever ou Reranker.
 
     Retorna um dicionário com as consultas e métricas técnicas da chamada.
@@ -260,7 +260,7 @@ if __name__ == "__main__":
     # Teste rápido e isolado: não chama Retriever nem Reranker.
     pergunta = "Quais cuidados devo ter com as despesas da viagem?"
     print("\nGerando consultas alternativas...\n")
-    resultado = generate_multi_queries(pergunta, num_queries=3)
+    resultado = generate_multi_queries(pergunta, num_queries=MULTI_QUERY_COUNT)
     print("PERGUNTA ORIGINAL:")
     print(pergunta)
     print("\nCONSULTAS GERADAS:")

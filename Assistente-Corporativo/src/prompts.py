@@ -137,7 +137,8 @@ JSON:
     # é responsabilidade de generator.py.
     return prompt
 
-def build_answer_prompt(query, num_queries=3):
+
+def build_multi_query_prompt(query, num_queries=3):
     """
     Monta o prompt para gerar reformulações semânticas da pergunta original.
 
@@ -154,14 +155,13 @@ def build_answer_prompt(query, num_queries=3):
             as regras de reformulação e a pergunta original.
     """
 
-    # O prompt é montado como uma f-string para inserir dinamicamente
-    # a pergunta recebida nesta execução e o número de consultas desejado.
-    prompt =   
-
-f"""
+    # Insere dinamicamente a pergunta original e a quantidade
+    # de consultas alternativas desejadas.
+    prompt = f"""
 Você é um componente de expansão de consultas para um sistema corporativo RAG.
-Crie {num_queries} reformulações diferentes da pergunta original para ampliar
-as possibilidades de recuperação de documentos relevantes.
+
+Crie exatamente {num_queries} reformulações diferentes da pergunta original
+para ampliar as possibilidades de recuperação de documentos relevantes.
 
 Regras obrigatórias:
 1. Preserve a intenção e o escopo da pergunta original.
@@ -171,11 +171,16 @@ Regras obrigatórias:
 5. Use termos alternativos que possam aparecer em documentos corporativos.
 6. Cada consulta deve ser clara, autônoma e semanticamente útil.
 7. Evite consultas repetidas ou diferenças meramente cosméticas.
-8. Retorne somente JSON válido, sem Markdown ou explicações, neste formato:
-{{"queries": ["consulta 1", "consulta 2", "consulta 3"]}}
+8. Retorne somente JSON válido, sem Markdown ou explicações,
+   seguindo esta estrutura:
+
+{{"queries": ["consulta 1", "consulta 2"]}}
+
+A lista deve conter exatamente {num_queries} consultas.
 
 Pergunta original:
 {query}
 """
-      # Devolve o texto final para o generator.py.
-      return prompt
+
+    return prompt
+
