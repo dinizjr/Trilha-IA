@@ -1164,8 +1164,8 @@ Os testes abaixo ainda não foram executados. Deverão ser realizados após
 a implementação:
 
 - [ ] Visitante não autenticado não consegue acessar o chat.
-- [ ] Usuário comum não consegue criar ou administrar contas.
-- [ ] Administrador consegue criar, bloquear e reativar usuários.
+- [ ] Nenhum usuário sem autorização administrativa consegue criar ou administrar contas; validar após a implementação do painel administrativo.
+- [ ] Após a implementação do painel administrativo, `admin` consegue criar, bloquear e reativar usuários.
 - [ ] Usuário comum acessa somente suas próprias conversas e
     mensagens.
 - [ ] Tentativas de acesso a registros de outro usuário são negadas no
@@ -1399,17 +1399,14 @@ Todas as sete tabelas apresentaram `postgres` como proprietário.
 O atributo `BYPASSRLS` de `service_role` é esperado no Supabase. Por
 isso, qualquer operação com essa chave deve ocorrer somente no backend.
 
-### 14.5. Primeiro usuário administrador [📖](#navegação-pela-documentação)
+### 14.5. Verificação estrutural do papel administrador [📖](#navegação-pela-documentação)
 
-Foi confirmado por consulta com `auth.users` e `public.profiles` que
-existe um usuário Auth vinculado a um perfil. O trigger de criação
-automática gerou inicialmente o papel padrão `collaborator`, com status
-`active`.
-
-O papel desse registro foi alterado manualmente por SQL para `admin`,
-mantendo `status = 'active'`. A consulta posterior confirmou o
-resultado. Não foram incluídos e-mail ou UUID neste registro de
-documentação.
+A estrutura do banco reconhece o papel `admin` e permite associá-lo a um
+perfil ativo. Essa constatação confirma a existência do papel no modelo
+de autorização, mas não comprova a existência de funcionalidades
+administrativas exclusivas na interface. No piloto, `admin` e `support`
+continuam com as mesmas permissões funcionais; o painel administrativo
+e o gerenciamento de usuários permanecem planejados.
 
 ### 14.6. Resultado da validação estrutural [📖](#navegação-pela-documentação)
 
@@ -1497,7 +1494,7 @@ Para concluir a validação funcional e de segurança, permanecem os seguintes p
 - [ ] Testar tentativas de leitura e alteração de conversas e mensagens pertencentes a outros usuários.
 - [ ] Validar as políticas RLS de todas as tabelas envolvidas utilizando tokens reais dos respectivos usuários.
 - [ ] Validar o bloqueio e a reativação de contas, verificando seus efeitos sobre sessões e acessos existentes.
-- [ ] Concluir os testes de criação e gerenciamento de usuários pelo administrador.
+- [ ] Implementar e, posteriormente, testar as funcionalidades administrativas exclusivas de `admin`, incluindo gerenciamento de usuários.
 - [ ] Validar o comportamento da aplicação diante de falhas de rede e indisponibilidade do Supabase.
 - [ ] Consolidar os testes de persistência, recuperação e isolamento de conversas e mensagens no PostgreSQL.
 
@@ -1533,10 +1530,13 @@ estatístico” designa a página agregada com indicadores, gráficos e tabelas.
 O rótulo de navegação da página foi alinhado para “Painel estatístico”.
 
 Para o piloto, os três papéis utilizam o assistente e consultam somente
-as próprias conversas e mensagens. `admin` e `support` podem visualizar
-métricas técnicas; `collaborator` não possui acesso às métricas nem ao painel
-estatístico. `support` não administra usuários. `admin` possui as permissões
-administrativas previstas para a aplicação. Uma eventual auditoria de
+as próprias conversas e mensagens. `admin` e `support` possuem as mesmas
+permissões funcionais: ambos podem visualizar o Painel Estatístico e as
+métricas técnicas. `collaborator` não possui acesso às métricas nem ao painel
+estatístico. Embora o papel `admin` esteja cadastrado e seja reconhecido,
+ainda não possui funcionalidades administrativas exclusivas nem gerencia
+usuários. A criação, o bloqueio, a reativação e a administração de contas
+pelo assistente permanecem como evolução futura. Uma eventual auditoria de
 conversas de terceiros deverá ser uma funcionalidade separada, com regras
 próprias de autorização.
 
@@ -1701,8 +1701,8 @@ A aplicação mantém o histórico de conversas individualizado por usuário, in
 
 O acesso às funcionalidades administrativas e às métricas técnicas segue uma separação específica:
 
-- `admin`: possui acesso ao painel estatístico, às métricas técnicas e às funcionalidades administrativas previstas para a aplicação.
-- `support`: possui acesso ao painel estatístico e às métricas técnicas, mas não possui permissões para administrar usuários.
+- `admin`: possui acesso ao Painel Estatístico e às métricas técnicas. No piloto, ainda não possui funcionalidades administrativas exclusivas nem gerencia usuários.
+- `support`: possui as mesmas permissões funcionais de `admin` no piloto, incluindo acesso ao Painel Estatístico e às métricas técnicas.
 - `collaborator`: utiliza a interface de conversação e consulta somente o próprio histórico, sem acesso ao painel estatístico ou às métricas técnicas.
 
 A implementação aplica verificações de autorização no backend antes das operações de histórico. Como o cliente administrativo do Supabase utiliza `service_role`, que não aplica as políticas RLS da mesma maneira que um cliente autenticado comum, o código também verifica explicitamente a identidade, o papel e a propriedade das conversas. O acesso às métricas é controlado separadamente, de acordo com o papel do usuário.
@@ -1851,25 +1851,29 @@ O acompanhamento operacional deve continuar, assim como a validação dos papéi
 
 ### 18.5. Roadmap de evolução [📖](#navegação-pela-documentação)
 
+No piloto atual, `admin` e `support` possuem as mesmas permissões funcionais:
+ambos utilizam o assistente, consultam somente o próprio histórico e
+visualizam o Painel Estatístico e as métricas técnicas. `collaborator`
+utiliza o assistente e consulta somente o próprio histórico, sem acesso às
+métricas. O papel `admin` existe, mas ainda não possui painel administrativo
+nem funcionalidades exclusivas de gerenciamento de usuários.
+
 A próxima fase está organizada na seguinte sequência:
 
-1. Melhorias pontuais no Painel Estatístico, com validação individual.
-2. Avaliação e otimização contínuas do MultiQuery já integrado ao LangGraph,
-   medindo quantidade e relevância dos documentos, qualidade das respostas,
-   latência adicional e consumo/custo de tokens.
-3. Avaliação comparativa do ChromaDB e PostgreSQL com pgvector, considerando
-   desempenho, qualidade de busca, persistência, manutenção e integração com
-   Supabase.
-4. Continuidade dos testes de estabilidade nos modos `local_demo`,
-   `local_supabase` e `cloud`.
+1. Validar autorização e isolamento entre contas para `admin`, `support` e `collaborator`.
+2. Implementar futuramente um painel administrativo exclusivo de `admin`, com gerenciamento de usuários e acessos; essa funcionalidade ainda não existe no piloto.
+3. Expandir a base de conhecimento para documentos de diferentes departamentos e assuntos corporativos.
+4. Definir controle granular por usuário, perfil, departamento, categoria documental e confidencialidade, aplicando os filtros antes da recuperação e da geração.
+5. Revisar RLS, verificações explícitas nas operações com `service_role`, autenticação, autorização e auditoria.
+6. Acompanhar estabilidade, latência e desempenho nos ambientes local e Cloud.
+7. Comparar ChromaDB e PostgreSQL com pgvector antes de decidir por eventual migração.
 
-A migração para pgvector não está decidida. A avaliação deverá utilizar o
-ChromaDB como referência e considerar os resultados do MultiQuery. A migração somente será realizada se os resultados demonstrarem benefício técnico
-suficiente e se houver estratégia de migração controlada e retorno.
-
-Também permanecem no radar a revisão da auditoria de autenticação, o
-tratamento de erros, a revisão das políticas de segurança e os testes de
-isolamento multiusuário.
+A expansão da base deverá ser acompanhada por testes que comprovem que
+documentos restritos não são recuperados nem enviados ao modelo para usuários
+sem autorização. Dados pessoais, salariais e demais conteúdos sensíveis
+deverão possuir regras específicas. A migração para pgvector permanece uma
+hipótese técnica, condicionada a evidências de benefício e a um plano de
+migração e retorno controlados.
 
 ### 18.6. Critério de registro dos resultados [📖](#navegação-pela-documentação)
 

@@ -1,6 +1,41 @@
 # Assistente Corporativo RAG
 Este documento apresenta uma visão geral do Assistente Corporativo RAG, reunindo seus objetivos, arquitetura, tecnologias utilizadas, principais funcionalidades e instruções de instalação e utilização. Seu propósito é oferecer uma visão resumida do projeto, permitindo compreender sua proposta e conhecer a solução sem precisar consultar toda a documentação técnica.
 
+
+## 🧭 Visão geral da arquitetura
+
+A imagem abaixo apresenta os principais módulos do projeto e como eles se relacionam: da interface e autenticação ao pipeline RAG, passando pela recuperação de documentos, geração de respostas, métricas, histórico e registros de execução.
+
+![Arquitetura completa do Assistente Corporativo RAG](assets/arquitetura_assistente_rag.webp)
+
+## 🚀 Acesso à aplicação
+
+O **Assistente Corporativo RAG** também está disponível em uma versão de demonstração publicada no Streamlit Community Cloud. Você pode acessar a aplicação e experimentar o funcionamento do assistente diretamente pelo navegador.
+
+**Acesse a aplicação:** [Abrir Assistente Corporativo RAG](https://assistente-corporativo-rag-dinizjr.streamlit.app/)
+
+### Credenciais para teste
+
+As contas abaixo são destinadas à avaliação das funcionalidades disponíveis em cada perfil:
+
+| Perfil | Usuário | Senha | O que é possível testar |
+|---|---|---|---|
+| **Suporte** | `suporte_teste` | `senha_de_teste` | Utilizar o assistente, consultar o próprio histórico e acessar o painel de métricas e indicadores de utilização. |
+| **Colaborador** | `usuario_teste` | `senha_de_teste` | Fazer perguntas ao assistente e consultar as respostas geradas com base na documentação da base de conhecimento. |
+
+> **Dica:** substitua `LINK_DO_ASSISTENTE` pelo endereço público da aplicação no Streamlit Community Cloud antes de publicar o README.
+
+### ⚠️ Sobre o ambiente de demonstração
+
+Este projeto está em fase de desenvolvimento e experimentação. A aplicação foi publicada para demonstrar a solução, permitir testes técnicos e apresentar as funcionalidades implementadas. Por isso, vale considerar alguns pontos:
+
+- **Base de conhecimento fictícia:** os documentos foram elaborados exclusivamente para simular um ambiente corporativo e testar o funcionamento do RAG.
+- **Documentação em evolução:** os materiais descrevem a implementação atual, mas ainda podem passar por ajustes e complementações.
+- **Uso experimental:** a aplicação não foi projetada nem homologada para uso corporativo em produção.
+- **Respostas geradas por IA:** apesar dos mecanismos de recuperação e validação de contexto, as respostas podem apresentar limitações e devem ser avaliadas considerando o caráter experimental do projeto.
+- **Dados de teste:** utilize somente as contas e informações disponibilizadas para demonstração. Não insira dados pessoais, confidenciais ou informações reais de uma organização.
+
+
 ## Navegação pela documentação
 
 > **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
@@ -10,6 +45,9 @@ Este documento apresenta uma visão geral do Assistente Corporativo RAG, reunind
 
 ## Índice
 
+
+- [Visão geral da arquitetura](#-visão-geral-da-arquitetura)
+- [Acesso à aplicação](#-acesso-à-aplicação)
 1. [Projeto](#1-projeto)
 2. [O que o sistema faz](#2-o-que-o-sistema-faz)
 3. [Arquitetura](#3-arquitetura)
@@ -61,14 +99,13 @@ O Assistente Corporativo permite que o colaborador faça perguntas sobre a polí
 O fluxo do sistema foi estruturado para:
 
 1. receber uma pergunta;
-2. gerar até três reformulações com MultiQuery, mantendo a pergunta original;
-3. vetorizar e pesquisar cada consulta no ChromaDB;
-4. consolidar os resultados e remover documentos duplicados;
-5. reordenar os candidatos com um Cross-Encoder;
-6. avaliar o score de relevância;
-7. gerar uma resposta pelo Gemini somente quando houver contexto suficiente;
-8. informar a ausência de documentos relevantes quando o contexto não atingir o limite configurado;
-9. registrar fontes, mensagens e métricas conforme o ambiente.
+2. gerar um embedding da pergunta;
+3. recuperar documentos próximos no ChromaDB;
+4. reordenar os candidatos com um Cross-Encoder;
+5. avaliar o score de relevância;
+6. gerar uma resposta pelo Gemini somente quando houver contexto suficiente;
+7. informar a ausência de documentos relevantes quando o contexto não atingir o limite configurado;
+8. registrar fontes, mensagens e métricas conforme o ambiente.
 
 O modelo não deve utilizar conhecimento externo à base documental. Quando a documentação não contém uma regra ou um dado solicitado, a resposta deve indicar essa ausência.
 
@@ -85,12 +122,10 @@ Worker em segundo plano
         |
         v
 LangGraph
-  1. MultiQuery
-  2. Retrieve
-  3. Consolidação e deduplicação
-  4. Rerank
-  5. Decisão por relevância
-  6. Generate ou No Documents
+  1. Retrieve
+  2. Rerank
+  3. Decisão por relevância
+  4. Generate ou No Documents
         |
         v
 ChromaDB + Gemini + Persistência
@@ -442,7 +477,7 @@ No escopo da aplicação, foram adotadas as seguintes proteções:
 - os detalhes de falha registram tipos de erro sem mensagens que possam conter dados sensíveis;
 - telemetria é separada do conteúdo das perguntas e respostas.
 
-Apenas perfis `admin` e `support` podem visualizar o painel agregado nos ambientes Supabase. No modo local de demonstração, as métricas individuais podem ser vistas junto às respostas.
+Apenas perfis `admin` e `support` podem visualizar o painel agregado nos ambientes Supabase. No piloto, esses dois papéis possuem as mesmas permissões funcionais: utilizam o assistente, consultam somente o próprio histórico e visualizam o painel e as métricas. O papel `admin` ainda não possui funcionalidades administrativas exclusivas nem gerenciamento de usuários; essa diferenciação está planejada para uma evolução futura. O perfil `collaborator` não acessa o painel agregado. No modo local de demonstração, as métricas individuais podem ser vistas junto às respostas.
 
 ## 10. Interface
 
@@ -499,9 +534,7 @@ Os testes estão organizados por área:
 - reranking Top 3 e Top 5;
 - relevância semântica essencial e complementar;
 - comparação de modelos de embedding;
-- experimentos exploratórios de Multi-Query;
-- pipeline integrado com MultiQuery no LangGraph;
-- contingência do MultiQuery quando o Gemini está indisponível;
+- experimentos exploratórios de Multi-Query (anteriores à integração);
 - influência de reformulações no Reranker;
 - avaliação do Generator;
 - diagnóstico de documentos compostos;
@@ -542,9 +575,6 @@ O projeto possui as seguintes limitações:
 - o worker em memória pode perder trabalhos em reinicializações;
 - o painel agregado mantém o limite de 500 registros;
 - a autenticação depende da configuração correta do Supabase;
-- o worker em memória não é uma fila durável e pode perder trabalhos em reinicializações;
-- a validação funcional abrangente dos três papéis, do isolamento entre contas e dos fluxos administrativos deve continuar sendo ampliada;
-- a confirmação do runtime `cloud` não substitui testes de autorização, RLS e isolamento;
 - o Cloud pode demandar reinicialização para aquecer dependências.
 
 ## 16. Evolução planejada
@@ -553,9 +583,14 @@ A evolução do projeto está planejada de forma incremental:
 
 1. manter a estabilização operacional e observar novas execuções;
 2. construir um conjunto de avaliação com perguntas, documentos esperados e critérios de resposta para medir a qualidade do MultiQuery;
-3. ampliar os testes de autorização dos papéis, isolamento entre contas e operações administrativas;
-4. comparar ChromaDB e PostgreSQL com pgvector antes de decidir por eventual migração;
-5. estudar melhorias no threshold e na quantidade de documentos;
-6. ampliar os testes automatizados e de falhas operacionais;
-7. revisar continuamente o prompt, o tratamento de erros e a documentação.
+3. validar autorização e isolamento entre contas para `admin`, `support` e `collaborator`;
+4. implementar futuramente um painel administrativo exclusivo de `admin`, incluindo gerenciamento de usuários e acessos. No piloto atual, `admin` e `support` possuem as mesmas permissões funcionais e o gerenciamento administrativo ainda não está disponível;
+5. expandir a base de conhecimento para documentos de diferentes departamentos e assuntos corporativos;
+6. implementar controle granular de acesso por usuário, perfil, departamento, categoria documental e confidencialidade, aplicando filtros antes da recuperação e da geração;
+7. revisar RLS, verificações nas operações com `service_role`, autenticação, autorização e auditoria;
+8. comparar ChromaDB e PostgreSQL com pgvector antes de decidir por eventual migração;
+9. estudar melhorias no threshold e na quantidade de documentos;
+10. ampliar os testes automatizados e de falhas operacionais;
+11. revisar continuamente o prompt, o tratamento de erros e a documentação.
 
+A expansão da base deverá preservar o isolamento das informações: documentos restritos não poderão ser recuperados nem enviados ao modelo para usuários sem autorização. Dados pessoais, salariais e demais conteúdos sensíveis deverão possuir regras específicas.

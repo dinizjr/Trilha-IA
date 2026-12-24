@@ -1190,7 +1190,7 @@ O plano de implementação foi organizado para acompanhar a evolução da infrae
 - [x] Publicar a V1 no Streamlit Community Cloud e integrar o repositório GitHub.
 - [x] Validar a identificação explícita do ambiente `cloud` por meio da variável `APP_RUNTIME`.
 - [ ] Concluir e validar os testes funcionais de autorização dos papéis `admin`, `support` e `collaborator` com sessões reais.
-- [x] Implementar as funcionalidades administrativas de gerenciamento de usuários disponíveis ao papel `admin`.
+- [ ] Implementar o painel administrativo exclusivo do papel `admin`, incluindo gerenciamento de usuários e acessos.
 - [ ] Completar os testes dos fluxos de criação, bloqueio e reativação com contas e sessões independentes.
 - [x] Implementar a persistência relacional de conversas e mensagens nos runtimes `cloud` e `local_supabase`, com histórico individualizado por usuário.
 - [ ] Concluir a validação ponta a ponta do isolamento do histórico entre contas independentes.
@@ -1202,7 +1202,7 @@ O plano de implementação foi organizado para acompanhar a evolução da infrae
 
 Posteriormente, a aplicação evoluiu para suportar diferentes ambientes de execução, com os modos `cloud`, `local_supabase` e `local_demo`. A V1 foi publicada no Streamlit Community Cloud, com configuração das variáveis secretas e identificação explícita do ambiente por meio de `APP_RUNTIME`.
 
-A implementação estrutural da autenticação, das políticas de segurança e da observabilidade representa uma etapa importante da evolução do projeto. Entretanto, a existência das políticas RLS e das funções auxiliares não substitui a validação funcional de todos os cenários de autorização. Permanecem como atividades de consolidação os testes dos três papéis com sessões reais, a validação completa do isolamento do histórico, os fluxos administrativos de gerenciamento de usuários e os testes de segurança e persistência no ambiente hospedado.
+A implementação estrutural da autenticação, das políticas de segurança e da observabilidade representa uma etapa importante da evolução do projeto. Entretanto, a existência das políticas RLS e das funções auxiliares não substitui a validação funcional de todos os cenários de autorização. Permanecem como atividades de consolidação os testes dos três papéis com sessões reais, a validação completa do isolamento do histórico, a implementação futura das funcionalidades administrativas exclusivas do papel `admin` e os testes de segurança e persistência no ambiente hospedado.
 
 ### 9.9. Decisões sobre propriedade da plataforma e papéis da aplicação [📖](#navegação-pela-documentação)
 
@@ -1213,29 +1213,31 @@ Supabase e a administração funcional do Assistente Corporativo:
     projeto terá acesso ao painel Supabase, às configurações do projeto,
     ao banco, à autenticação e às credenciais administrativas. Essa
     conta não é um papel da aplicação.
-- **`admin` (papel da aplicação):** administrador funcional do
-    Assistente. Poderá consultar as informações administrativas e as
-    métricas, além de futuramente gerenciar usuários e configurações da
-    aplicação. Não recebe, por isso, acesso ao painel Supabase.
-- **`support`:** poderá consultar exclusivamente métricas técnicas e
-    indicadores agregados do RAG. Não deverá consultar o conteúdo das
-    perguntas, respostas, conversas ou a associação entre uma execução e
-    a identidade do colaborador.
-- **`collaborator`:** poderá utilizar o chat e, quando o histórico for
-    integrado, consultar somente suas próprias conversas e mensagens.
-    Não terá acesso às métricas nem às funções administrativas.
+- **`admin` (papel da aplicação):** papel reservado ao administrador
+    funcional do Assistente. No piloto atual, possui as mesmas permissões
+    funcionais de `support`: utiliza o assistente, consulta somente as
+    próprias conversas e mensagens e visualiza o Painel Estatístico e as
+    métricas técnicas. As permissões administrativas exclusivas, como
+    gerenciamento de usuários e configurações da aplicação, ainda não
+    foram implementadas e fazem parte da evolução futura. O papel não
+    concede acesso ao painel Supabase.
+- **`support`:** no piloto, possui as mesmas permissões funcionais de
+    `admin`: utiliza o assistente, consulta somente o próprio histórico e
+    visualiza o Painel Estatístico e as métricas técnicas. Não administra
+    usuários nem acessa o conteúdo de conversas de terceiros.
+- **`collaborator`:** utiliza o chat e consulta somente suas próprias
+    conversas e mensagens. Não tem acesso ao Painel Estatístico nem às
+    métricas técnicas ou às funções administrativas.
 
 Não haverá cadastro público. As contas serão provisionadas de forma
 controlada pelo responsável/administração da aplicação. O fluxo de
 criação de usuários pelo painel administrativo ainda será implementado.
 
-O primeiro usuário foi criado no Supabase Auth. O trigger criou
-automaticamente seu registro em `public.profiles` com o papel padrão
-`collaborator`. Em seguida, o papel foi promovido manualmente para
-`admin` por SQL, mantendo o status `active`. O UUID e o e-mail da conta
-não são reproduzidos nesta documentação. A coluna `profiles.role` aceita
-`admin`, `support` e `collaborator`, e a coluna `profiles.status` aceita
-`active` e `blocked`.
+A estrutura de perfis reconhece os papéis `admin`, `support` e
+`collaborator`, e a coluna `profiles.status` aceita `active` e `blocked`.
+O provisionamento das contas permanece controlado, sem cadastro público.
+O painel administrativo para gerenciamento de usuários ainda não foi
+implementado.
 
 ### 9.10. Estrutura relacional criada no Supabase [📖](#navegação-pela-documentação)
 
@@ -1472,10 +1474,16 @@ ambientes integrados ao Supabase e associação das métricas às execuções
 e mensagens. Também possui três runtimes: `cloud`, `local_supabase` e
 `local_demo`.
 
-O painel técnico está disponível para `admin` e `support`; o papel
-`collaborator` utiliza o assistente, sem acesso ao painel. O
-gerenciamento administrativo de contas é restrito ao administrador.
-O histórico de conversas é individualizado por usuário.
+O painel técnico está disponível para `admin` e `support`, que possuem
+as mesmas permissões funcionais no piloto. Ambos utilizam o assistente,
+consultam somente o próprio histórico e visualizam o Painel Estatístico
+e as métricas técnicas. O papel `collaborator` utiliza o assistente e
+consulta somente o próprio histórico, sem acesso ao painel ou às métricas.
+Embora `admin` já exista como papel e seja reconhecido pela aplicação,
+ainda não possui funcionalidades administrativas exclusivas: não há
+painel para gerenciar usuários, bloquear ou reativar contas. Essas
+funcionalidades permanecem planejadas para uma etapa futura. O histórico
+de conversas é individualizado por usuário.
 
 O estado implementado não significa que todos os cenários de
 autorização, isolamento e falha estejam integralmente validados. As
@@ -1597,13 +1605,18 @@ recuperação do histórico entre sessões. As execuções são associadas às
 mensagens por `execution_id`, e o vínculo de propriedade é mantido em
 `rag_execution_owners`.
 
-O escopo de acesso dos papéis está implementado: `admin` e `support`
-podem acessar o painel técnico, enquanto `collaborator` utiliza o chat
-sem acesso ao painel. O gerenciamento de usuários é reservado ao
-`admin`. A validação funcional abrangente com contas independentes,
-incluindo tentativas de acesso cruzado e operações administrativas,
-continua necessária. Também permanece a revisão dos controles do
-backend que utiliza `service_role`, pois essa credencial ignora RLS.
+No piloto atual, `admin` e `support` possuem as mesmas permissões
+funcionais: podem utilizar o assistente, consultar somente o próprio
+histórico e acessar o Painel Estatístico e as métricas técnicas. O papel
+`collaborator` utiliza o chat e consulta somente o próprio histórico, sem
+acesso ao painel ou às métricas. O papel `admin` é reconhecido, mas ainda
+não dispõe de painel administrativo nem de operações exclusivas para
+criar, bloquear, reativar ou gerenciar usuários. Essas capacidades são
+uma evolução planejada, não uma funcionalidade implementada. A validação
+funcional abrangente com contas independentes, incluindo tentativas de
+acesso cruzado, continua necessária. Também permanece a revisão dos
+controles do backend que utiliza `service_role`, pois essa credencial
+ignora RLS.
 
 O provisionamento e o gerenciamento administrativo de contas integram a
 evolução funcional da aplicação. Os ajustes visuais adicionais permanecem
@@ -1640,11 +1653,12 @@ estatístico”.
 
 ### 10.2. Escopo de acesso definido para o piloto [📖](#navegação-pela-documentação)
 
-- `admin`: utiliza o assistente, consulta exclusivamente as próprias conversas,
-  visualiza o painel estatístico e administra usuários e acessos conforme as
-  permissões administrativas implementadas.
-- `support`: utiliza o assistente, consulta exclusivamente as próprias
-  conversas e visualiza métricas técnicas, sem administrar usuários.
+- `admin`: utiliza o assistente, consulta exclusivamente as próprias conversas
+  e visualiza o Painel Estatístico e as métricas técnicas. No piloto, não
+  possui funcionalidades administrativas exclusivas nem gerencia usuários.
+- `support`: possui as mesmas permissões funcionais de `admin` no piloto:
+  utiliza o assistente, consulta exclusivamente as próprias conversas e
+  visualiza o Painel Estatístico e as métricas técnicas.
 - `collaborator`: utiliza o assistente e consulta exclusivamente as próprias
   conversas e mensagens; não acessa métricas nem o painel estatístico.
 
@@ -1757,11 +1771,12 @@ poderia associar uma resposta a uma execução incorreta.
 A apresentação das métricas individuais permanece subordinada aos papéis
 definidos para a aplicação:
 
-- `admin`: pode utilizar o assistente, consultar suas próprias conversas,
-  visualizar métricas e administrar usuários e acessos conforme as
-  funcionalidades administrativas.
-- `support`: pode utilizar o assistente, consultar suas próprias conversas
-  e visualizar métricas técnicas, sem administrar usuários.
+- `admin`: pode utilizar o assistente, consultar suas próprias conversas e
+  visualizar o Painel Estatístico e as métricas técnicas. No piloto, ainda
+  não possui funcionalidades administrativas exclusivas nem administra usuários.
+- `support`: possui as mesmas permissões funcionais de `admin` no piloto:
+  utiliza o assistente, consulta suas próprias conversas e visualiza o Painel
+  Estatístico e as métricas técnicas.
 - `collaborator`: pode utilizar o assistente e consultar exclusivamente
   suas próprias conversas, sem acesso às métricas.
 
@@ -1873,28 +1888,44 @@ detalhes de uma execução individual.
 
 ### 11.6. Próxima fase de evolução [📖](#navegação-pela-documentação)
 
-A evolução do produto está organizada em entregas incrementais,
-preservando o comportamento validado e medindo os efeitos de cada mudança.
-A fase atual concentra-se em:
+A evolução do produto está organizada em entregas incrementais. No piloto,
+`admin` e `support` possuem as mesmas permissões funcionais; `collaborator`
+utiliza o assistente e consulta somente o próprio histórico, sem acesso às
+métricas.
 
-1. **Validação de autorização e isolamento:** exercitar os papéis `admin`,
-   `support` e `collaborator` com contas distintas e conferir as permissões
-   no backend e nas operações protegidas.
-2. **Revisão de segurança:** revisar as políticas RLS, os filtros aplicados
-   às operações com `service_role` e o tratamento de falhas de autenticação
-   e persistência.
-3. **Observabilidade e desempenho:** acompanhar os modos `local_demo`,
+A sequência planejada é:
+
+1. **Validação de autorização e isolamento:** exercitar os três papéis com
+   contas distintas, confirmar o acesso ao próprio histórico e verificar
+   que `collaborator` não acessa métricas nem painéis técnicos.
+2. **Painel administrativo exclusivo de `admin`:** implementar futuramente
+   as funcionalidades que diferenciarão o administrador de `support`,
+   incluindo gerenciamento de usuários e acessos. Esse painel ainda não
+   existe; no piloto, `admin` e `support` permanecem equivalentes nas
+   permissões funcionais disponíveis.
+3. **Expansão da base de conhecimento:** evoluir além do cenário inicial de
+   viagens e despesas, incorporando documentos de diferentes áreas,
+   departamentos e assuntos da empresa.
+4. **Controle granular de acesso ao conhecimento:** definir permissões por
+   usuário, perfil, departamento, categoria documental e nível de
+   confidencialidade. Os filtros deverão ser aplicados antes da recuperação
+   e da geração, impedindo que documentos não autorizados entrem no contexto
+   do modelo. Conteúdos sensíveis, como dados pessoais e salariais, exigirão
+   regras específicas e testes de acesso direto e indireto.
+5. **Revisão de segurança:** revisar políticas RLS, filtros nas operações
+   com `service_role`, autenticação, autorização, persistência e auditoria.
+6. **Observabilidade e desempenho:** acompanhar os modos `local_demo`,
    `local_supabase` e `cloud`, observando inicialização, carregamento dos
    modelos, latência e comportamento após reinicializações.
-4. **Avaliação futura do ChromaDB versus PostgreSQL com pgvector:** comparar
+7. **Avaliação futura do ChromaDB versus PostgreSQL com pgvector:** comparar
    desempenho, qualidade da busca, persistência, manutenção, custos e
-   integração com Supabase antes de decidir por uma eventual migração.
+   integração com Supabase antes de decidir por eventual migração.
 
 A migração para pgvector permanece como hipótese técnica, não como decisão
-assumida. O ChromaDB atual será utilizado como referência, e os resultados dos
-experimentos de MultiQuery serão considerados antes de qualquer proposta de mudança.
-A migração somente será realizada se houver benefício técnico demonstrável
-e um plano de migração e retorno controlados.
+assumida. O ChromaDB atual será utilizado como referência, e os resultados
+dos experimentos de MultiQuery serão considerados antes de qualquer proposta
+de mudança. A migração somente será realizada se houver benefício técnico
+demonstrável e um plano de migração e retorno controlados.
 
 Também permanecem pendentes a revisão da auditoria de autenticação, o
 tratamento de erros, a validação das políticas de segurança e os testes de
