@@ -1,13 +1,19 @@
 # Assistente Corporativo RAG
 Este documento apresenta uma visão geral do Assistente Corporativo RAG, reunindo seus objetivos, arquitetura, tecnologias utilizadas, principais funcionalidades e instruções de instalação e utilização. Seu propósito é oferecer uma visão resumida do projeto, permitindo compreender sua proposta e conhecer a solução sem precisar consultar toda a documentação técnica.
 
+## Navegação pela documentação
+
+> **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
+> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
+> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
+---
 
 ## 🧭 Visão geral da arquitetura
 
 A imagem abaixo apresenta os principais módulos do projeto e como eles se relacionam: da interface e autenticação ao pipeline RAG, passando pela recuperação de documentos, geração de respostas, métricas, histórico e registros de execução.
 
-![Arquitetura completa do Assistente Corporativo RAG](assets/arquitetura_assistente_rag.webp)
-
+## Arquitetura completa do Assistente Corporativo RAG
+![alt text](<Arquitetura Neon do Assistente RAG Corporativo.png>)
 ## 🚀 Acesso à aplicação
 
 O **Assistente Corporativo RAG** também está disponível em uma versão de demonstração publicada no Streamlit Community Cloud. Você pode acessar a aplicação e experimentar o funcionamento do assistente diretamente pelo navegador.
@@ -34,14 +40,6 @@ Este projeto está em fase de desenvolvimento e experimentação. A aplicação 
 - **Uso experimental:** a aplicação não foi projetada nem homologada para uso corporativo em produção.
 - **Respostas geradas por IA:** apesar dos mecanismos de recuperação e validação de contexto, as respostas podem apresentar limitações e devem ser avaliadas considerando o caráter experimental do projeto.
 - **Dados de teste:** utilize somente as contas e informações disponibilizadas para demonstração. Não insira dados pessoais, confidenciais ou informações reais de uma organização.
-
-
-## Navegação pela documentação
-
-> **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
-> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
-> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
----
 
 ## Índice
 
