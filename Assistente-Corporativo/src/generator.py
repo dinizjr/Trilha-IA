@@ -10,8 +10,9 @@ from dotenv import load_dotenv
 from google import genai
 
 # Importa a função que monta o prompt centralizado do projeto.
-from src.prompts import build_prompt
-
+from src.prompts import (build_answer_prompt, build_multi_query_prompt)
+# Importa a configuração do modelo Gemini definida no arquivo config.py.
+from src.config import GEMINI_MODEL
 
 # ============================================================
 # 1. CONFIGURAÇÃO DO GEMINI
@@ -42,7 +43,7 @@ def _get_gemini_api_key():
 
 GEMINI_API_KEY = _get_gemini_api_key()
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL_NAME = "gemini-3.5-flash-lite"
+MODEL_NAME = GEMINI_MODEL
 
 
 # ============================================================
@@ -61,30 +62,14 @@ def generate_multi_queries(query, num_queries=3):
     if not isinstance(num_queries, int) or num_queries < 1:
         raise ValueError("num_queries deve ser um número inteiro maior que zero.")
 
-    prompt = f"""
-Você é um componente de expansão de consultas para um sistema corporativo RAG.
-Crie {num_queries} reformulações diferentes da pergunta original para ampliar
-as possibilidades de recuperação de documentos relevantes.
-
-Regras obrigatórias:
-1. Preserve a intenção e o escopo da pergunta original.
-2. Não responda à pergunta.
-3. Não invente nomes, datas, valores, regras ou condições.
-4. Não acrescente assuntos que não foram solicitados.
-5. Use termos alternativos que possam aparecer em documentos corporativos.
-6. Cada consulta deve ser clara, autônoma e semanticamente útil.
-7. Evite consultas repetidas ou diferenças meramente cosméticas.
-8. Retorne somente JSON válido, sem Markdown ou explicações, neste formato:
-{{"queries": ["consulta 1", "consulta 2", "consulta 3"]}}
-
-Pergunta original:
-{query}
-"""
-
     inicio = time.perf_counter()
     try:
         # Reutiliza o cliente e o modelo já configurados para o Generator.
         # Esta chamada é isolada e não altera generate_answer().
+        prompt = build_multi_query_prompt(
+            query=query,
+            num_queries=num_queries
+        )
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt
@@ -202,7 +187,10 @@ def generate_answer(query, documents):
                 "a essa pergunta.")
 
     context = build_context(documents)
-    prompt = build_prompt(query=query, context=context)
+    prompt = build_answer_prompt(
+        query=query,
+        context=context
+    )
 
     inicio = time.perf_counter()
     response = client.models.generate_content(model=MODEL_NAME, contents=prompt)

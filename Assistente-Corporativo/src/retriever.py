@@ -7,7 +7,7 @@ import time
 from chromadb import PersistentClient
 
 # Importa as configurações do projeto.
-from src.config import DATABASE_DIR, COLLECTION_NAME
+from src.config import DATABASE_DIR, COLLECTION_NAME, CHROMA_DISTANCE_METRIC
 
 # Importa a função de geração de embeddings.
 from src.embeddings import generate_embeddings
@@ -42,7 +42,7 @@ def get_collection():
     # A métrica cosseno permanece igual à utilizada na ingestão original.
     collection = client.get_or_create_collection(
         name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"}
+        metadata={"hnsw:space": CHROMA_DISTANCE_METRIC}
     )
 
     # Verifica se a coleção possui documentos.

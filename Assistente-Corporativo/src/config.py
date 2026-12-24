@@ -1,33 +1,39 @@
-"""Configurações centralizadas de caminhos, modelos e parâmetros do RAG."""
 
+"""Configurações centralizadas de caminhos, modelos e parâmetros do RAG."""
 
 from pathlib import Path
 
-# CONFIGURAÇÃO CENTRAL DO PROJETO
-# Este arquivo concentra caminhos, nomes de coleções e identificadores
-# dos modelos. Altere configurações compartilhadas aqui, evitando valores
-# duplicados e divergentes nos demais módulos.
-# Diretório raiz do projeto
+# ============================================================
+# CAMINHOS E DIRETÓRIOS
+# ============================================================
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-# Diretório dos documentos
 CHUNKS_DIR = BASE_DIR / "chunks"
-
-# Diretório do banco vetorial
 DATABASE_DIR = BASE_DIR / "database" / "chroma_db"
 
-# Configurações do ChromaDB
+# ============================================================
+# CONFIGURAÇÕES DO CHROMADB
+# ============================================================
+
 COLLECTION_NAME = "assistente_corporativo"
+CHROMA_DISTANCE_METRIC = "cosine"
 
-# Modelo de embeddings
+# ============================================================
+# MODELOS DE IA
+# ============================================================
+
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
-
-# ============================================================
-# CONFIGURAÇÕES DO RERANKER
-# ============================================================
-
-# Modelo de Reranking
 RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
-# Score mínimo de relevância exigido para permitir a geração
-# de uma resposta baseada nos documentos recuperados.
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+# ============================================================
+# PARÂMETROS DO PIPELINE RAG
+# ============================================================
+# Quantidade de consultas alternativas geradas pelo MultiQuery.
+MULTI_QUERY_COUNT = 3
+# Quantidade de documentos recuperados pelo Retriever.
+RETRIEVER_TOP_K = 10
+# Quantidade de documentos reranqueados pelo Reranker.
+RERANKER_TOP_K = 5
+# Limite de diferença mínima de pontuação para considerar um documento relevante.
 RERANKER_THRESHOLD = 0.10

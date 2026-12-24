@@ -28,15 +28,22 @@ As métricas são acumuladas no estado do grafo para que a camada responsável
 pela persistência possa registrá-las sem acoplar a lógica de recuperação,
 ordenação e geração diretamente ao banco de dados.
 """
-
+# Importa bibliotecas padrão para manipulação de tempo e tipagem de dados.
 import time
+# Importa TypedDict para definir o formato do estado compartilhado do grafo.
 from typing import TypedDict
 
+# Importa a biblioteca LangGraph para definir o grafo de estados e os nós do fluxo.
 from langgraph.graph import StateGraph, START, END
 
-from src.config import RERANKER_THRESHOLD
+# Importa as configurações do projeto, incluindo o número de consultas
+# a serem geradas pelo MultiQuery, o top_k do Retriever e do Reranker
+from src.config import (MULTI_QUERY_COUNT, RETRIEVER_TOP_K, RERANKER_TOP_K, RERANKER_THRESHOLD)
+# Importa as funções que implementam cada etapa do fluxo RAG. Cada função
 from src.generator import generate_multi_queries, generate_answer
+# é responsável por executar a lógica de uma etapa específica, como recuperação,
 from src.retriever import search_documents
+# reordenação e geração de respostas. Essas funções são chamadas pelos nós
 from src.reranker import rerank_documents
 
 
@@ -106,7 +113,7 @@ def _retrieve_with_multi_query(query: str, top_k: int = 10) -> dict:
     A consulta original sempre é executada, mesmo quando o Gemini falha.
     """
     expansion_started = time.perf_counter()
-    expansion = generate_multi_queries(query=query, num_queries=3)
+    expansion = generate_multi_queries(query=query, num_queries=MULTI_QUERY_COUNT)
     expansion_metric = dict(expansion.get("metrics", {}))
 
     # Não permitir que uma resposta inesperada do gerador elimine a consulta
@@ -237,7 +244,7 @@ def _retrieve_with_multi_query(query: str, top_k: int = 10) -> dict:
 
 def retrieve_node(state: GraphState):
     """Executa MultiQuery e devolve candidatos consolidados ao Reranker."""
-    result = _retrieve_with_multi_query(query=state["query"], top_k=10)
+    result = _retrieve_with_multi_query(query=state["query"], top_k=RETRIEVER_TOP_K)
 
     stage_metrics = list(state.get("stage_metrics", []))
     stage_metrics.extend(result["metrics"])
@@ -295,7 +302,7 @@ def rerank_node(state: GraphState):
 
     # O Reranker continua recebendo a pergunta original. A expansão aumenta
     # a cobertura da recuperação, mas não altera a intenção usada na ordenação.
-    ranked = rerank_documents(query=query, documents=documents, top_k=5)
+    ranked = rerank_documents(query=query, documents=documents, top_k=RERANKER_TOP_K)
     final_documents = []
 
     for item in ranked:

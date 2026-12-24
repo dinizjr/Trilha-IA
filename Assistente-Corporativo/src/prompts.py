@@ -23,7 +23,7 @@ contendo as regras, o contexto recuperado e a pergunta.
 # Centraliza as instruções de comportamento do assistente. Ajustes de tom,
 # limites de resposta, uso das fontes e tratamento de falta de contexto
 # devem ser feitos aqui, sem espalhar regras pelo generator.py.
-def build_prompt(query, context):
+def build_answer_prompt(query, context):
     """
     Monta o prompt completo que será enviado ao Gemini.
 
@@ -136,3 +136,46 @@ JSON:
     # Neste módulo não ocorre chamada à API: a comunicação com o Gemini
     # é responsabilidade de generator.py.
     return prompt
+
+def build_answer_prompt(query, num_queries=3):
+    """
+    Monta o prompt para gerar reformulações semânticas da pergunta original.
+
+    Parâmetros:
+        query (str):
+            Pergunta original realizada pelo colaborador.
+
+        num_queries (int):
+            Quantidade de consultas alternativas a serem geradas.
+
+    Retorno:
+        str:
+            Instrução completa que orienta o Gemini sobre seu papel,
+            as regras de reformulação e a pergunta original.
+    """
+
+    # O prompt é montado como uma f-string para inserir dinamicamente
+    # a pergunta recebida nesta execução e o número de consultas desejado.
+    prompt =   
+
+f"""
+Você é um componente de expansão de consultas para um sistema corporativo RAG.
+Crie {num_queries} reformulações diferentes da pergunta original para ampliar
+as possibilidades de recuperação de documentos relevantes.
+
+Regras obrigatórias:
+1. Preserve a intenção e o escopo da pergunta original.
+2. Não responda à pergunta.
+3. Não invente nomes, datas, valores, regras ou condições.
+4. Não acrescente assuntos que não foram solicitados.
+5. Use termos alternativos que possam aparecer em documentos corporativos.
+6. Cada consulta deve ser clara, autônoma e semanticamente útil.
+7. Evite consultas repetidas ou diferenças meramente cosméticas.
+8. Retorne somente JSON válido, sem Markdown ou explicações, neste formato:
+{{"queries": ["consulta 1", "consulta 2", "consulta 3"]}}
+
+Pergunta original:
+{query}
+"""
+      # Devolve o texto final para o generator.py.
+      return prompt
