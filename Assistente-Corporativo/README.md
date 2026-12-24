@@ -29,8 +29,6 @@ As contas abaixo são destinadas à avaliação das funcionalidades disponíveis
 | **Suporte** | `suporte_teste` | `senha_de_teste` | Utilizar o assistente, consultar o próprio histórico e acessar o painel de métricas e indicadores de utilização. |
 | **Colaborador** | `usuario_teste` | `senha_de_teste` | Fazer perguntas ao assistente e consultar as respostas geradas com base na documentação da base de conhecimento. |
 
-> **Dica:** substitua `LINK_DO_ASSISTENTE` pelo endereço público da aplicação no Streamlit Community Cloud antes de publicar o README.
-
 ### ⚠️ Sobre o ambiente de demonstração
 
 Este projeto está em fase de desenvolvimento e experimentação. A aplicação foi publicada para demonstrar a solução, permitir testes técnicos e apresentar as funcionalidades implementadas. Por isso, vale considerar alguns pontos:
@@ -46,36 +44,36 @@ Este projeto está em fase de desenvolvimento e experimentação. A aplicação 
 
 - [Visão geral da arquitetura](#-visão-geral-da-arquitetura)
 - [Acesso à aplicação](#-acesso-à-aplicação)
-1. [Projeto](#1-projeto)
-2. [O que o sistema faz](#2-o-que-o-sistema-faz)
-3. [Arquitetura](#3-arquitetura)
-   - [Visual da arquitetura](#31-visual-da-arquitetura)
-   - [Fluxo de uma pergunta](#32-fluxo-de-uma-pergunta)
-   - [Indexação](#33-indexação)
-   - [Recuperação](#34-recuperação)
-   - [Reranking](#35-reranking)
-   - [Geração](#36-geração)
-   - [Execução em segundo plano](#37-execução-em-segundo-plano)
-4. [Estrutura do projeto](#4-estrutura-do-projeto)
-5. [Base documental](#5-base-documental)
-6. [Modelos e tecnologias](#6-modelos-e-tecnologias)
-7. [Ambientes de execução](#7-ambientes-de-execução)
-   - [Demonstração local](#71-demonstração-local-local_demo)
-   - [Execução local integrada ao Supabase](#72-execução-local-integrada-ao-supabase-local_supabase)
-   - [Streamlit Community Cloud](#73-streamlit-community-cloud)
-   - [Visão dos ambientes e da persistência](#74-visão-dos-ambientes-e-da-persistência)
-8. [Configuração](#8-configuração)
-   - [Como obter e configurar a chave da API do Gemini](#81-como-obter-e-configurar-a-chave-da-api-do-gemini)
-9. [Segurança e privacidade](#9-segurança-e-privacidade)
-10. [Interface](#10-interface)
-11. [Painel estatístico](#11-painel-estatístico)
-12. [Tratamento de erros](#12-tratamento-de-erros)
-13. [Testes](#13-testes)
-14. [Exemplos cobertos pelo desafio](#14-exemplos-cobertos-pelo-desafio)
-15. [Limitações](#15-limitações)
-16. [Evolução planejada](#16-evolução-planejada)
+1. [Projeto](#1-projeto-)
+2. [O que o sistema faz](#2-o-que-o-sistema-faz-)
+3. [Arquitetura](#3-arquitetura-)
+   - [Visual da arquitetura](#31-visual-da-arquitetura-)
+   - [Fluxo de uma pergunta](#32-fluxo-de-uma-pergunta-)
+   - [Indexação](#33-indexação-)
+   - [Recuperação](#34-recuperação-)
+   - [Reranking](#35-reranking-)
+   - [Geração](#36-geração-)
+   - [Execução em segundo plano](#37-execução-em-segundo-plano-)
+4. [Estrutura do projeto](#4-estrutura-do-projeto-)
+5. [Base documental](#5-base-documental-)
+6. [Modelos e tecnologias](#6-modelos-e-tecnologias-)
+7. [Ambientes de execução](#7-ambientes-de-execução-)
+   - [Demonstração local](#71-demonstração-local-local_demo-)
+   - [Execução local integrada ao Supabase](#72-execução-local-integrada-ao-supabase-local_supabase-)
+   - [Streamlit Community Cloud](#73-streamlit-community-cloud-)
+   - [Visão dos ambientes e da persistência](#74-visão-dos-ambientes-e-da-persistência-)
+8. [Configuração](#8-configuração-)
+   - [Como obter e configurar a chave da API do Gemini](#81-como-obter-e-configurar-a-chave-da-api-do-gemini-)
+9. [Segurança e privacidade](#9-segurança-e-privacidade-)
+10. [Interface](#10-interface-)
+11. [Painel estatístico](#11-painel-estatístico-)
+12. [Tratamento de erros](#12-tratamento-de-erros-)
+13. [Testes](#13-testes-)
+14. [Exemplos cobertos pelo desafio](#14-exemplos-cobertos-pelo-desafio-)
+15. [Limitações](#15-limitações-)
+16. [Evolução planejada](#16-evolução-planejada-)
 
-## 1. Projeto
+## 1. Projeto [📖](#índice)
 
 O Assistente Corporativo é uma aplicação de inteligência artificial voltada ao esclarecimento de dúvidas sobre viagens corporativas e reembolsos. A empresa utilizada no desafio é fictícia, assim como sua política interna. O objetivo do projeto foi transformar 15 documentos textuais em uma base consultável por linguagem natural e produzir respostas sustentadas exclusivamente pela documentação disponível.
 
@@ -83,7 +81,7 @@ O desenvolvimento começou pela construção de um pipeline RAG, com indexação
 
 Depois, a solução foi ampliada para além de um script isolado. Foram incorporados uma interface em Streamlit, histórico persistente de conversas, autenticação no Supabase, execução em segundo plano e painel estatístico. Também foi preparado um modo local sem Supabase, permitindo demonstrar e avaliar o projeto em um ambiente local simplificado.
 
-## 2. O que o sistema faz
+## 2. O que o sistema faz [📖](#índice)
 
 O Assistente Corporativo permite que o colaborador faça perguntas sobre a política interna, por exemplo:
 
@@ -107,7 +105,7 @@ O fluxo do sistema foi estruturado para:
 
 O modelo não deve utilizar conhecimento externo à base documental. Quando a documentação não contém uma regra ou um dado solicitado, a resposta deve indicar essa ausência.
 
-## 3. Arquitetura
+## 3. Arquitetura [📖](#índice)
 
 ```text
 Pergunta do usuário
@@ -130,7 +128,7 @@ ChromaDB + Gemini + Persistência
 ```
 
 
-### 3.1. Visual da arquitetura
+### 3.1. Visual da arquitetura [📖](#índice)
 
 ```mermaid
 flowchart TB
@@ -151,7 +149,7 @@ flowchart TB
     W -. métricas e status .-> DB
 ```
 
-### 3.2. Fluxo de uma pergunta
+### 3.2. Fluxo de uma pergunta [📖](#índice)
 
 ```mermaid
 flowchart TD
@@ -172,7 +170,7 @@ flowchart TD
 O MultiQuery amplia as formas de localizar conteúdo; o Retriever encontra candidatos; a consolidação remove duplicidades; e o Reranker prioriza os trechos mais relevantes. Se a expansão não estiver disponível, a recuperação continua com a pergunta original.
 
 
-### 3.3. Indexação
+### 3.3. Indexação [📖](#índice)
 
 Os arquivos TXT da pasta `chunks/` são utilizados como fonte documental. O módulo `src/ingest.py`:
 
@@ -185,7 +183,7 @@ Os arquivos TXT da pasta `chunks/` são utilizados como fonte documental. O mód
 
 A coleção está configurada com distância cosseno.
 
-### 3.4. Recuperação
+### 3.4. Recuperação [📖](#índice)
 
 O módulo `src/retriever.py` transforma a pergunta em embedding com o prefixo `query:` e consulta os documentos mais próximos no ChromaDB.
 
@@ -202,13 +200,13 @@ Se a expansão MultiQuery não puder ser executada por indisponibilidade tempor�
 
 O score mínimo atual é `0.10`, centralizado em `src/config.py`.
 
-### 3.5. Reranking
+### 3.5. Reranking [📖](#índice)
 
 O Cross-Encoder `BAAI/bge-reranker-v2-m3` recebe a pergunta e o texto de cada candidato, atribui um score de relevância e reordena os documentos.
 
 O Reranker tenta usar CUDA quando disponível e recorre à CPU caso o carregamento na GPU falhe ou quando o ambiente não oferece GPU.
 
-### 3.6. Geração
+### 3.6. Geração [📖](#índice)
 
 O contexto é montado em `src/generator.py`, que envia a pergunta e os documentos selecionados ao modelo `gemini-3.5-flash-lite`.
 
@@ -223,7 +221,7 @@ O prompt de `src/prompts.py` exige que a resposta:
 
 Após a geração, os nomes das fontes são validados em relação aos documentos efetivamente enviados ao modelo.
 
-### 3.7. Execução em segundo plano
+### 3.7. Execução em segundo plano [📖](#índice)
 
 O LangGraph foi desacoplado do ciclo de renderização do Streamlit por meio de `src/background_jobs.py`. A pergunta é encaminhada pela aplicação a um worker com um único thread executor.
 
@@ -231,7 +229,7 @@ Essa abordagem evita que o rerun da interface interrompa ou duplique o processam
 
 O worker mantém os trabalhos apenas em memória. Ele não substitui uma fila externa durável.
 
-## 4. Estrutura do projeto
+## 4. Estrutura do projeto [📖](#índice)
 
 | Caminho | Responsabilidade |
 |---|---|
@@ -258,7 +256,7 @@ O worker mantém os trabalhos apenas em memória. Ele não substitui uma fila ex
 | `database/chroma_db/` | Banco vetorial persistente do ChromaDB |
 | `database/local_demo.sqlite3` | Histórico local do modo demonstração |
 
-## 5. Base documental
+## 5. Base documental [📖](#índice)
 
 Foram indexados 15 chunks:
 
@@ -282,7 +280,7 @@ Foram indexados 15 chunks:
 
 A política é fictícia e foi criada para fins educacionais.
 
-## 6. Modelos e tecnologias
+## 6. Modelos e tecnologias [📖](#índice)
 
 | Componente | Implementação |
 |---|---|
@@ -299,11 +297,11 @@ A política é fictícia e foi criada para fins educacionais.
 
 O ChromaDB foi escolhido por oferecer uma instalação simples e persistente. A comparação com PostgreSQL/pgvector permanece como avaliação futura; a migração ainda não foi decidida.
 
-## 7. Ambientes de execução
+## 7. Ambientes de execução [📖](#índice)
 
 A aplicação utiliza três cenários operacionais, mas não exige uma variável específica para identificar o Streamlit Community Cloud. A seleção do backend é feita pelas configurações disponíveis: `APP_RUNTIME`, quando declarada, tem prioridade; na ausência dela, o código verifica as credenciais Supabase.
 
-### 7.1. Demonstração local (`local_demo`)
+### 7.1. Demonstração local (`local_demo`) [📖](#índice)
 
 Para executar uma demonstração independente do Supabase, deve ser definida a variável `APP_RUNTIME=local_demo` no arquivo `.env`, localizado na raiz da pasta `Assistente-Corporativo`, junto de `app.py`. Essa declaração explícita força o modo de demonstração mesmo que existam credenciais Supabase disponíveis no ambiente.
 
@@ -315,7 +313,7 @@ Neste modo:
 - o painel agregado do Supabase não é utilizado;
 - o RAG continua utilizando ChromaDB e Gemini.
 
-### 7.2. Execução local integrada ao Supabase (`local_supabase`)
+### 7.2. Execução local integrada ao Supabase (`local_supabase`) [📖](#índice)
 
 Para executar localmente com autenticação e persistência remota, devem ser disponibilizadas no `.env` a chave Gemini e as três configurações Supabase. A variável `APP_RUNTIME=local_demo` deve estar ausente ou comentada. Não é necessário declarar `APP_RUNTIME=local_supabase`: sem uma seleção explícita, a presença do conjunto completo de credenciais faz a aplicação identificar `local_supabase` automaticamente.
 
@@ -326,7 +324,7 @@ Neste modo:
 - as métricas ficam nas tabelas de execução e etapas;
 - os perfis `admin` e `support` podem acessar o painel técnico.
 
-### 7.3. Streamlit Community Cloud
+### 7.3. Streamlit Community Cloud [📖](#índice)
 
 No Streamlit Community Cloud, os valores necessários devem ser cadastrados
 diretamente em **Settings → Secrets**. Para identificar explicitamente o
@@ -357,7 +355,7 @@ presentes. No ambiente hospedado, entretanto, a declaração explícita
 `APP_RUNTIME = "cloud"` evita que o runtime seja registrado com o
 identificador `local_supabase`.
 
-### 7.4. Visão dos ambientes e da persistência
+### 7.4. Visão dos ambientes e da persistência [📖](#índice)
 
 ```mermaid
 flowchart LR
@@ -370,7 +368,7 @@ flowchart LR
     end
 ```
 
-## 8. Configuração
+## 8. Configuração [📖](#índice)
 
 Recomenda-se criar um ambiente virtual Python, instalar as dependências e configurar as variáveis de ambiente de acordo com o cenário de execução. O ambiente virtual (`.venv`) guarda as bibliotecas Python; o arquivo `.env` guarda as configurações e credenciais locais. São recursos diferentes.
 
@@ -407,13 +405,13 @@ controle de versão, protegido pelo `.gitignore`. Cada pessoa que executar
 o projeto localmente deve criar seu próprio `.env` e fornecer suas próprias
 credenciais.
 
-### 8.1. Como obter e configurar a chave da API do Gemini
+### 8.1. Como obter e configurar a chave da API do Gemini [📖](#índice)
 
 O Assistente Corporativo utiliza os modelos Gemini, do Google, para realizar a etapa de geração das respostas. Para executar o projeto, é necessário possuir uma chave de API (`GEMINI_API_KEY`).
 
 Caso ainda não tenha uma chave, siga o procedimento abaixo.
 
-#### 8.1.1. Acessar o Google AI Studio
+#### 8.1.1. Acessar o Google AI Studio [📖](#índice)
 
 Acesse o portal oficial do Google AI Studio:
 
@@ -421,7 +419,7 @@ Acesse o portal oficial do Google AI Studio:
 
 Entre com sua conta Google.
 
-#### 8.1.2. Criar uma chave de API
+#### 8.1.2. Criar uma chave de API [📖](#índice)
 
 Após acessar a plataforma:
 
@@ -435,7 +433,7 @@ A documentação oficial do Google também apresenta esse procedimento:
 
 [Gemini API — Guia de início](https://ai.google.dev/gemini-api/docs/get-started?hl=pt-br).
 
-#### 8.1.3. Configurar a chave no projeto
+#### 8.1.3. Configurar a chave no projeto [📖](#índice)
 
 Para executar o projeto localmente, abra o arquivo `.env` na raiz do repositório e informe a chave obtida:
 
@@ -449,7 +447,7 @@ Caso o arquivo `.env` ainda não exista, crie uma cópia do arquivo `.env.exampl
 
 Após salvar a configuração, reinicie a aplicação para que a variável seja carregada.
 
-#### 8.1.4. Cuidados com a chave de API
+#### 8.1.4. Cuidados com a chave de API [📖](#índice)
 
 - **Não compartilhe sua chave:** ela permite utilizar a API vinculada à sua conta Google.
 - **Não publique a chave no GitHub:** o arquivo `.env` deve permanecer protegido pelo `.gitignore`.
@@ -461,7 +459,7 @@ Documentação sobre utilização e faturamento:
 
 [Gemini API — Preços e faturamento](https://ai.google.dev/gemini-api/docs/billing?hl=pt-br).
 
-## 9. Segurança e privacidade
+## 9. Segurança e privacidade [📖](#índice)
 
 No escopo da aplicação, foram adotadas as seguintes proteções:
 
@@ -477,7 +475,7 @@ No escopo da aplicação, foram adotadas as seguintes proteções:
 
 Apenas perfis `admin` e `support` podem visualizar o painel agregado nos ambientes Supabase. No piloto, esses dois papéis possuem as mesmas permissões funcionais: utilizam o assistente, consultam somente o próprio histórico e visualizam o painel e as métricas. O papel `admin` ainda não possui funcionalidades administrativas exclusivas nem gerenciamento de usuários; essa diferenciação está planejada para uma evolução futura. O perfil `collaborator` não acessa o painel agregado. No modo local de demonstração, as métricas individuais podem ser vistas junto às respostas.
 
-## 10. Interface
+## 10. Interface [📖](#índice)
 
 A interface disponibiliza:
 
@@ -493,7 +491,7 @@ A interface disponibiliza:
 - série temporal dos últimos 30 dias;
 - verificação de execução em segundo plano.
 
-## 11. Painel estatístico
+## 11. Painel estatístico [📖](#índice)
 
 O painel agregado apresenta:
 
@@ -512,7 +510,7 @@ Os timestamps são gravados em UTC. Na interface, os horários são convertidos 
 
 A consulta agregada considera até 500 execuções dentro da janela de 30 dias. Os indicadores representam esse conjunto retornado e não necessariamente o histórico integral caso o volume exceda o limite.
 
-## 12. Tratamento de erros
+## 12. Tratamento de erros [📖](#índice)
 
 São consideradas três situações principais:
 
@@ -524,7 +522,7 @@ Quando o pipeline encontra uma falha, as métricas das etapas anteriores são pr
 
 A telemetria não pode impedir a entrega da resposta. Falhas ao gravar métricas são registradas em aviso no log.
 
-## 13. Testes
+## 13. Testes [📖](#índice)
 
 Os testes estão organizados por área:
 
@@ -544,7 +542,7 @@ Os detalhes, casos de teste e formas de validação estão em `DOCUMENTACAO_TEST
 
 Um item do checklist não deve ser considerado validado apenas porque existe uma regra correspondente no código; a conferência deve ocorrer nos ambientes local e Cloud.
 
-## 14. Exemplos cobertos pelo desafio
+## 14. Exemplos cobertos pelo desafio [📖](#️-sobre-o-ambiente-de-demonstração)
 
 Os casos centrais são:
 
@@ -560,7 +558,7 @@ Os casos centrais são:
 
 Os resultados esperados devem ser comparados com os 15 chunks originais. Nenhum exemplo pode introduzir uma regra que não esteja documentada.
 
-## 15. Limitações
+## 15. Limitações [📖](#índice)
 
 O projeto possui as seguintes limitações:
 
@@ -575,7 +573,7 @@ O projeto possui as seguintes limitações:
 - a autenticação depende da configuração correta do Supabase;
 - o Cloud pode demandar reinicialização para aquecer dependências.
 
-## 16. Evolução planejada
+## 16. Evolução planejada [📖](#índice)
 
 A evolução do projeto está planejada de forma incremental:
 
