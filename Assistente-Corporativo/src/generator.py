@@ -11,8 +11,9 @@ from google import genai
 
 # Importa a função que monta o prompt centralizado do projeto.
 from src.prompts import (build_answer_prompt, build_multi_query_prompt)
-# Importa a configuração do modelo Gemini definida no arquivo config.py.
-from src.config import GEMINI_MODEL
+# Importa as configurações do projeto, incluindo o modelo Gemini e o número
+# de consultas a serem geradas pelo MultiQuery.
+from src.config import GEMINI_MODEL,MULTI_QUERY_COUNT
 
 # ============================================================
 # 1. CONFIGURAÇÃO DO GEMINI
