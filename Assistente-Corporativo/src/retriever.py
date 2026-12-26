@@ -7,7 +7,13 @@ import time
 from chromadb import PersistentClient
 
 # Importa as configurações do projeto.
-from src.config import DATABASE_DIR, COLLECTION_NAME, CHROMA_DISTANCE_METRIC
+from src.config import (
+DATABASE_DIR, 
+COLLECTION_NAME, 
+CHROMA_DISTANCE_METRIC,
+RETRIEVER_TOP_K,
+RERANKER_TOP_K
+)
 
 # Importa a função de geração de embeddings.
 from src.embeddings import generate_embeddings
@@ -94,7 +100,7 @@ def get_collection():
 # Transforma a pergunta em embedding e consulta o ChromaDB. top_k controla
 # quantos candidatos iniciais são recuperados; distâncias menores indicam
 # maior proximidade vetorial.
-def search_documents(query, top_k=3):
+def search_documents(query, RETRIEVER_TOP_K):
     # Mede o tempo total da operação de recuperação vetorial.
     inicio_total = time.perf_counter()
 
@@ -109,7 +115,7 @@ def search_documents(query, top_k=3):
     inicio_busca = time.perf_counter()
 
     # Recupera os top_k documentos mais próximos do embedding da pergunta.
-    results = collection.query(query_embeddings=query_embedding, n_results=top_k)
+    results = collection.query(query_embeddings=query_embedding, n_results=RETRIEVER_TOP_K)
 
     # Exibe o tempo gasto exclusivamente na consulta vetorial.
     print(f"[TEMPO] Consulta vetorial no ChromaDB: {time.perf_counter() - inicio_busca:.2f} s")
@@ -130,9 +136,9 @@ def search_documents(query, top_k=3):
 # Executa a recuperação inicial e entrega os candidatos ao Cross-Encoder.
 # Os parâmetros permitem ajustar separadamente o volume recuperado e a
 # quantidade final selecionada.
-def search_and_rerank(query, retriever_top_k=10, reranker_top_k=5):
+def search_and_rerank(query, RETRIEVER_TOP_K, RERANKER_TOP_K):
     # 1. Recupera os documentos pelo Retriever.
-    results = search_documents(query, top_k=retriever_top_k)
+    results = search_documents(query, top_k=RETRIEVER_TOP_K)
 
     # Separa textos, metadados e distâncias retornados pelo ChromaDB.
     documents = results["documents"][0]
@@ -140,7 +146,7 @@ def search_and_rerank(query, retriever_top_k=10, reranker_top_k=5):
     distances = results["distances"][0]
 
     # 2. Reordena os documentos pelo Reranker.
-    ranked = rerank_documents(query=query, documents=documents, top_k=reranker_top_k)
+    ranked = rerank_documents(query=query, documents=documents, top_k=RERANKER_TOP_K)
 
     # 3. Recupera os metadados e as distâncias dos documentos originais.
     # O índice devolvido pelo Reranker aponta para a posição original no Retriever.
@@ -161,7 +167,7 @@ if __name__ == "__main__":
     pergunta = "Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?"
 
     # Mantém a configuração atual: Retriever Top 10 e Reranker Top 5.
-    resultados = search_and_rerank(pergunta, 10, 5)
+    resultados = search_and_rerank(pergunta)
 
     # Exibe os documentos, distâncias, scores e metadados para inspeção.
     for i, resultado in enumerate(resultados, start=1):
