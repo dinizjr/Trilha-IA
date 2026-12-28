@@ -1,353 +1,204 @@
 # Documentação Detalhada - Assistente Corporativo RAG
-Este documento reúne a documentação técnica completa do Assistente Corporativo RAG, apresentando em detalhes sua arquitetura, implementação, componentes, decisões técnicas, configurações, integrações e evolução do desenvolvimento. Seu objetivo é registrar o funcionamento da solução e fornecer uma referência técnica para compreender, manter e dar continuidade ao projeto.
+
+Este documento reúne a documentação técnica completa do Assistente
+Corporativo RAG, apresentando em detalhes sua arquitetura,
+implementação, componentes, decisões técnicas, configurações,
+integrações e evolução do desenvolvimento. Seu objetivo é registrar o
+funcionamento da solução e fornecer uma referência técnica para
+compreender, manter e dar continuidade ao projeto.
 
 ## Navegação pela documentação
 
-> **Visão geral:** [README.md](README.md) — resumo do projeto para leitura rápida.  
-> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
-> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.    
-
----
-## Índice hierárquico dos capítulos e subseções, com acesso direto aos títulos correspondentes.
-
-- [1. Sobre o projeto](#1-sobre-o-projeto-)
-- [2. Tecnologias utilizadas](#2-tecnologias-utilizadas-)
-- [3. Desenvolvimento](#3-desenvolvimento-)
-  - [3.1. Etapa 1 - Entendimento do problema e definição da solução](#31-etapa-1---entendimento-do-problema-e-definição-da-solução-)
-  - [3.2. Etapa 2 - Indexação dos documentos (`embeddings.py`)](#32-etapa-2---indexação-dos-documentos-)
-    - [3.2.1. Modelo de embeddings](#321-modelo-de-embeddings-)
-    - [3.2.2. Banco de dados vetorial](#322-banco-de-dados-vetorial-)
-    - [3.2.3. Processo de ingestão (`ingest.py`)](#323-processo-de-ingestão-)
-    - [3.2.4. Organização das configurações](#324-organização-das-configurações-)
-  - [3.3. Etapa 3 - Recuperação semântica (`retriever.py`)](#33-etapa-3---recuperação-semântica-retriever-)
-    - [3.3.1. Conexão com o banco vetorial](#331-conexão-com-o-banco-vetorial-)
-    - [3.3.2. Busca semântica](#332-busca-semântica-)
-    - [3.3.3. Primeiro teste de recuperação](#333-primeiro-teste-de-recuperação-)
-  - [3.4. Etapa 4 - Reranking dos documentos (`reranker.py`)](#34-etapa-4---reranking-dos-documentos-)
-    - [3.4.1. Modelo Cross-Encoder](#341-modelo-cross-encoder-)
-    - [3.4.2. Implementação](#342-implementação-)
-    - [3.4.3. Integração com o Retriever](#343-integração-com-o-retriever-)
-    - [3.4.4. Testes realizados](#344-testes-realizados-)
-    - [3.4.5. Conclusão dos testes](#345-conclusão-dos-testes-)
-  - [3.5. Etapa 5 - Geração de respostas com LLM (`generator.py`)](#35-etapa-5---geração-de-respostas-com-llm-)
-  - [3.6. Etapa 6 - Orquestração do fluxo com LangGraph (`graph.py`)](#36-etapa-6---orquestração-do-fluxo-com-langgraph-)
-    - [3.6.1. Estado compartilhado (GraphState)](#361-estado-compartilhado-graphstate-)
-    - [3.6.2. Nós do grafo](#362-nós-do-grafo-)
-    - [3.6.3. Roteamento condicional baseado no score do Reranker](#363-roteamento-condicional-baseado-no-score-do-reranker-)
-    - [3.6.4. Testes do roteamento condicional](#364-testes-do-roteamento-condicional-)
-    - [3.6.5. Conclusão e pontos de atenção](#365-conclusão-e-pontos-de-atenção-)
-- [4. Etapa 7 - Testes avançados e avaliação do RAG](#4-etapa-7---testes-avançados-e-avaliação-do-rag-)
-  - [4.1. Resumo dos testes realizados](#41-resumo-dos-testes-realizados-)
-  - [4.2. Conclusão da avaliação e configuração escolhida](#42-conclusão-da-avaliação-e-configuração-escolhida-)
-- [5. Interface web com Streamlit (`app.py`)](#5-interface-web-com-streamlit-)
-  - [5.1. Organização visual](#51-organização-visual-)
-  - [5.2. Gerenciamento de conversas na sessão](#52-gerenciamento-de-conversas-na-sessão-)
-  - [5.3. Integração com o LangGraph](#53-integração-com-o-langgraph-)
-  - [5.4. Indicador visual de processamento](#54-indicador-visual-de-processamento-)
-  - [5.5. Estado atual e próximos ajustes](#55-estado-atual-e-próximos-ajustes-)
-- [6. Arquitetura atual do LangGraph](#6-arquitetura-atual-do-langgraph-)
-- [7. Estrutura atual do projeto](#7-estrutura-atual-do-projeto-)
-  - [7.1. Diretório de testes](#71-diretório-de-testes-)
-- [8. Como executar](#8-como-executar-)
-  - [8.1. Executar a ingestão dos documentos](#81-executar-a-ingestão-dos-documentos-)
-  - [8.2. Executar o teste de recuperação e reranking](#82-executar-o-teste-de-recuperação-e-reranking-)
-  - [8.3. Executar o fluxo completo com LangGraph](#83-executar-o-fluxo-completo-com-langgraph-)
-  - [8.4. Executar a interface web](#84-executar-a-interface-web-)
-- [9. Etapa 9 - Cadastro de usuários, administração e hospedagem](#9-etapa-9---cadastro-de-usuários-administração-e-hospedagem-)
-  - [9.1. Decisões de escopo](#91-decisões-de-escopo-)
-  - [9.2. Arquitetura-alvo em avaliação](#92-arquitetura-alvo-em-avaliação-)
-  - [9.3. Fluxo de acesso previsto](#93-fluxo-de-acesso-previsto-)
-  - [9.4. Modelo de dados inicial](#94-modelo-de-dados-inicial-)
-  - [9.5. Segurança e configuração](#95-segurança-e-configuração-)
-  - [9.6. Persistência e hospedagem do ChromaDB](#96-persistência-e-hospedagem-do-chromadb-)
-  - [9.7. Estrutura de código planejada](#97-estrutura-de-código-planejada-)
-  - [9.8. Plano de implementação](#98-plano-de-implementação-)
-  - [9.9. Decisões sobre propriedade da plataforma e papéis da aplicação](#99-decisões-sobre-propriedade-da-plataforma-e-papéis-da-aplicação-)
-  - [9.10. Estrutura relacional criada no Supabase](#910-estrutura-relacional-criada-no-supabase-)
-  - [9.11. Row Level Security (RLS) e privilégios SQL](#911-row-level-security-rls-e-privilégios-sql-)
-  - [9.12. Modelagem das métricas técnicas do RAG](#912-modelagem-das-métricas-técnicas-do-rag-)
-  - [9.13. Políticas e privilégios das tabelas de métricas](#913-políticas-e-privilégios-das-tabelas-de-métricas-)
-  - [9.14. Decisões de arquitetura e pontos de validação](#914-decisões-de-arquitetura-e-pontos-de-validação)
-  - [9.15. Implementação dos módulos de banco e métricas (`database.py`)](#915-implementação-dos-módulos-de-banco-e-métricas-)
-    - [9.15.1 Persistência de métricas (`metrics.py`)](#9151-persistência-de-métricas-srcmetricspy-)
-  - [9.16. Estado da Etapa 9](#916-estado-da-etapa-9-)
-  - [9.17. Integração da autenticação e controle de sessão (`auth.py`)](#917-integração-da-autenticação-e-controle-de-sessão)
-    - [9.17.1. Separação entre cliente de autenticação e cliente administrativo](#9171-separação-entre-cliente-de-autenticação-e-cliente-administrativo-)
-    - [9.17.2. Duração máxima da sessão](#9172-duração-máxima-da-sessão-)
-    - [9.17.3. Integração com app.py](#9173-integração-com-apppy-)
-    - [9.17.4. Validação funcional realizada](#9174-validação-funcional-realizada-)
-    - [9.17.5. Estado atual e próximas atividades](#9175-estado-atual-e-próximas-atividades-)
-- [10. Padronização do código, interface e operação da aplicação](#10-padronização-do-código-interface-e-operação-da-aplicação-)
-  - [10.1. Nomenclatura dos painéis](#101-nomenclatura-dos-painéis-)
-  - [10.2. Escopo de acesso definido para o piloto](#102-escopo-de-acesso-definido-para-o-piloto-)
-  - [10.3. Persistência e isolamento do histórico](#103-persistência-e-isolamento-do-histórico-)
-  - [10.4. Associação das métricas às mensagens e recuperação no histórico (`history.py`)](#104-associação-das-métricas-às-mensagens-e-recuperação-no-histórico-)
-    - [10.4.1. Associação entre mensagens e execuções](#1041-associação-entre-mensagens-e-execuções-)
-    - [10.4.2. Persistência e recuperação (`background_jobs.py`)](#1042-persistência-e-recuperação-)
-    - [10.4.3. Sincronização da interface](#1043-sincronização-da-interface-)
-    - [10.4.4. Validação e resultado](#1044-validação-e-resultado-)
-    - [10.4.5. Regras de acesso](#1045-regras-de-acesso-)
-    - [10.4.6. Estado atual](#1046-estado-atual-)
-- [11. Consolidação da V1 e evolução do produto](#11-consolidação-da-v1-e-evolução-do-produto-)
-  - [11.1. Encerramento da implantação](#111-encerramento-da-implantação-)
-  - [11.2. Ocorrência operacional no Streamlit Community Cloud](#112-ocorrência-operacional-no-streamlit-community-cloud-)
-  - [11.3. Instrumentação diagnóstica preparada](#113-instrumentação-diagnóstica-preparada-)
-  - [11.4. Reorganização do Painel Estatístico](#114-reorganização-do-painel-estatístico-)
-  - [11.5. Distinção entre os painéis](#115-distinção-entre-os-painéis-)
-  - [11.6. Próxima fase de evolução](#116-próxima-fase-de-evolução-)
-  - [11.7. Princípio de manutenção](#117-princípio-de-manutenção-)
-  - [11.8. Configuração e identificação dos ambientes de execução](#118-configuração-e-identificação-dos-ambientes-de-execução-)
-  - [11.8.1. Configuração em cada ambiente](#1181-configuração-em-cada-ambiente-)
-  - [11.8.2. Diagnóstico](#1182-diagnóstico-)
-- [12. Registro da integração MultiQuery e observabilidade da recuperação](#12-registro-da-integração-multiquery-e-observabilidade-da-recuperação-)
-  - [12.1. Comportamento de contingência quando o serviço Gemini está indisponível](#121-comportamento-de-contingência-quando-o-serviço-gemini-está-indisponível-)
-  - [12.2. Ajuste final do indicador e da rolagem da conversa](#122-ajuste-final-do-indicador-e-da-rolagem-da-conversa-)
-
-
-## 1. Sobre o projeto [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+> **Visão geral:** [README.md](README.md) --- resumo do projeto para
+> leitura rápida.\
+> **Documentação de testes:**
+> [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) --- metodologia,
+> experimentos, métricas, diagnósticos e resultados de validação.\
+> **Documentação original do desafio:**
+> [README_DESAFIO.md](README_DESAFIO.md) --- enunciado, requisitos e
+> exemplos fornecidos para o desafio.
 
-Este projeto consiste no desenvolvimento de um assistente corporativo
-baseado em **RAG (Retrieval-Augmented Generation)**, com o objetivo de
-responder a dúvidas de colaboradores sobre a política de viagens e
-despesas corporativas de uma empresa fictícia.
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Índice hierárquico dos capítulos e                                                                  subseções, com acesso direto aos títulos correspondentes.
+  --------------------------------------------------------------------------------------------------- ---------------------------------------------------------------------------------------------------
+  Python                                                                                              Linguagem principal do projeto
 
-A solução utiliza os documentos disponibilizados como fonte de
-conhecimento. A proposta é recuperar os documentos mais relevantes para
-cada pergunta e, posteriormente, utilizar essas informações como
-contexto para gerar respostas fundamentadas na documentação.
+  Sentence Transformers                                                                               Geração de embeddings e reranking
 
-O desenvolvimento foi conduzido em etapas, abrangendo a preparação e
-indexação dos documentos, a recuperação semântica, o reranking, a geração
-de respostas e a orquestração do fluxo com LangGraph.
+  `intfloat/multilingual-e5-small`                                                                    Modelo de embeddings semânticos
 
-> **Status do projeto:** a V1 contempla o pipeline RAG integrado à interface
-> Streamlit, a autenticação com Supabase Auth, a persistência de conversas e
-> mensagens, a associação das respostas às métricas de execução e a publicação
-> no Streamlit Community Cloud. A implantação inicial foi concluída como
-> marco de entrega, e a fase atual está direcionada à evolução incremental
-> da aplicação. Permanecem como pontos de validação contínua os testes de
-> autorização dos três papéis, o isolamento multiusuário e a revisão das
-> políticas de segurança.
+  ChromaDB                                                                                            Banco de dados vetorial com armazenamento persistente
 
-## 2. Tecnologias utilizadas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
-  Tecnologia                         Aplicação
-  ---------------------------------- ----------------------------------
-  Python                             Linguagem principal do projeto
+  `BAAI/bge-reranker-v2-m3`                                                                           Modelo Cross-Encoder para reranking
 
-  Sentence Transformers              Geração de embeddings e reranking
+  Google Gemini                                                                                       Modelo de linguagem para geração das respostas
 
-  `intfloat/multilingual-e5-small`   Modelo de embeddings semânticos
+  LangGraph                                                                                           Orquestração do fluxo de recuperação, reranking e geração
 
-  ChromaDB                           Banco de dados vetorial com
-                                     armazenamento persistente
+  Streamlit                                                                                           Interface web da aplicação
 
-  `BAAI/bge-reranker-v2-m3`          Modelo Cross-Encoder para
-                                     reranking
+  Git e GitHub                                                                                        Controle de versão e disponibilização do projeto
+                                                                                                      erárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  Google Gemini                      Modelo de linguagem para geração
-                                     das respostas
+  id="etapa-1-definicao-da-solucao"\> \# 3.1. Etapa 1 - Entendimento do pr                            `</a>`{=html} oblema e definição da solução
+                                                                                                      [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  LangGraph                          Orquestração do fluxo de
-                                     recuperação, reranking e geração
+  primeiro passo foi compreender o ob quitetura RAG poderia ser aplicada                              jetivo do desafio e definir como a ao cenário proposto.
 
-  Streamlit                          Interface web da aplicação
+  assistente deverá responder às perg informações presentes na política                               untas dos colaboradores utilizando de viagens corporativas.
 
-  Git e GitHub                       Controle de versão e
-                                     disponibilização do projeto
-## 3. Desenvolvimento [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes) 
+  arquitetura RAG foi escolhida porqu cumental externa ao modelo de lingu dem ser construídas a       e permite consultar uma base agem. Dessa forma, as respostas ormações recuperadas dos ostas
+  partir de inf cumentos, reduzindo o risco de resp ndamentação.                                      inventadas ou sem
 
-<a id="etapa-1-definicao-da-solucao"></a> 
-### 3.1. Etapa 1 - Entendimento do problema e definição da solução [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  fluxo geral planejado contempla:                                                                    
 
-O primeiro passo foi compreender o objetivo do desafio e definir como a
-arquitetura RAG poderia ser aplicada ao cenário proposto.
+  . O usuário envia uma pergunta.                                                                     
 
-O assistente deverá responder às perguntas dos colaboradores utilizando
-as informações presentes na política de viagens corporativas.
+  . A pergunta é transformada em um e                                                                 mbedding.
 
-A arquitetura RAG foi escolhida porque permite consultar uma base
-documental externa ao modelo de linguagem. Dessa forma, as respostas
-podem ser construídas a partir de informações recuperadas dos
-documentos, reduzindo o risco de respostas inventadas ou sem
-fundamentação.
+  . O banco vetorial recupera documen                                                                 tos semanticamente relacionados.
 
-O fluxo geral planejado contempla:
+  . Os documentos recuperados passam                                                                  por uma etapa de reranking.
 
-1\. O usuário envia uma pergunta.
+  . Os documentos mais relevantes são delo de linguagem.                                              utilizados como contexto para o
 
-2\. A pergunta é transformada em um embedding.
+  . O modelo gera uma resposta fundam                                                                 entada na documentação.
 
-3\. O banco vetorial recupera documentos semanticamente relacionados.
+  Decisão importante:\*\* os arquivos d safio. Portanto, não foi necessário s documentos              e chunks foram fornecidos pelo implementar uma etapa de divisão vos disponibilizados são utilizados
+  (*chunking*). Os arqui retamente.                                                                   
 
-4\. Os documentos recuperados passam por uma etapa de reranking.
+  id="etapa-2-indexacao-dos-document \# 3.2. Etapa 2 - Indexação dos docu                             os"\>`</a>`{=html} mentos
+                                                                                                      [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-5\. Os documentos mais relevantes são utilizados como contexto para o
-modelo de linguagem.
+  sta etapa foi implementado o proces sponsável por preparar os textos e nco de dados vetorial.       so de ingestão dos documentos, armazenar seus embeddings em um
 
-6\. O modelo gera uma resposta fundamentada na documentação.
+  \## 3.2.1. Modelo de embeddings \[📖\]                                                              (#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-**Decisão importante:** os arquivos de chunks foram fornecidos pelo
-desafio. Portanto, não foi necessário implementar uma etapa de divisão
-dos documentos (*chunking*). Os arquivos disponibilizados são utilizados
-diretamente.
+  i escolhido o modelo \`intfloat/mult                                                                ilingual-e5-small\`.
 
-<a id="etapa-2-indexacao-dos-documentos"></a> 
-### 3.2. Etapa 2 - Indexação dos documentos [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  escolha considera a necessidade de cumentos em português, utilizando r entificar semelhanças        trabalhar com perguntas e epresentações vetoriais para tre os textos.
+  semânticas en                                                                                       
 
-Nesta etapa foi implementado o processo de ingestão dos documentos,
-responsável por preparar os textos e armazenar seus embeddings em um
-banco de dados vetorial.
+  embeddings são gerados por meio da arquivo `src/embeddings.py`, foi c                               biblioteca Sentence Transformers. riada a função por transformar os textos em da a opção aliza os
+  enerate_embeddings()`, responsável tores numéricos. Também foi utiliza ormalize_embeddings=True`,   vetores gerados.
+  que norm                                                                                            
 
-#### 3.2.1. Modelo de embeddings [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  modelo utiliza prefixos específicos xto:                                                            para diferenciar os tipos de
 
-Foi escolhido o modelo `intfloat/multilingual-e5-small`.
+  `passage:` para os documentos que s                                                                 erão indexados.
 
-A escolha considera a necessidade de trabalhar com perguntas e
-documentos em português, utilizando representações vetoriais para
-identificar semelhanças semânticas entre os textos.
+  `query:` para as perguntas realizad                                                                 as pelo usuário.
 
-Os embeddings são gerados por meio da biblioteca Sentence Transformers.
-No arquivo `src/embeddings.py`, foi criada a função
-`generate_embeddings()`, responsável por transformar os textos em
-vetores numéricos. Também foi utilizada a opção
-`normalize_embeddings=True`, que normaliza os vetores gerados.
+  \## 3.2.2. Banco de dados vetorial \[                                                               📖\](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O modelo utiliza prefixos específicos para diferenciar os tipos de
-texto:
+  i escolhido o **ChromaDB**, utiliza sco. Essa escolha permite manter os mazenados localmente, sem   ndo armazenamento persistente em documentos e seus embeddings de um serviço externo para
+  depender nsultar a base vetorial.                                                                   
 
-- `passage:` para os documentos que serão indexados.
+  Diretório do banco: \`database/chrom                                                                a_db\`
 
-- `query:` para as perguntas realizadas pelo usuário.
+  Nome da coleção: \`assistente_corpor                                                                ativo\`
 
-#### 3.2.2. Banco de dados vetorial [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  Métrica de comparação: distância po                                                                 r cosseno (`cosine`)
 
-Foi escolhido o **ChromaDB**, utilizando armazenamento persistente em
-disco. Essa escolha permite manter os documentos e seus embeddings
-armazenados localmente, sem depender de um serviço externo para
-consultar a base vetorial.
+  \## 3.2.3. Processo de ingestão \[📖\]                                                              (#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-- Diretório do banco: `database/chroma_db`
+  i criado o arquivo `src/ingest.py`, dexação dos documentos.                                         responsável por executar a
 
-- Nome da coleção: `assistente_corporativo`
+  processo realiza as seguintes opera                                                                 ções:
 
-- Métrica de comparação: distância por cosseno (`cosine`)
+  . Localiza os arquivos `.txt` dispo                                                                 níveis na pasta `chunks`.
 
-#### 3.2.3. Processo de ingestão [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  . Lê o conteúdo de cada arquivo.                                                                    
 
-Foi criado o arquivo `src/ingest.py`, responsável por executar a
-indexação dos documentos.
+  . Ignora arquivos vazios.                                                                           
 
-O processo realiza as seguintes operações:
+  . Extrai identificadores e metadado                                                                 s a partir dos nomes dos arquivos.
 
-1\. Localiza os arquivos `.txt` disponíveis na pasta `chunks`.
+  . Adiciona o prefixo `passage:` aos beddings.                                                       textos utilizados na geração dos
 
-2\. Lê o conteúdo de cada arquivo.
+  . Gera os embeddings utilizando o m                                                                 odelo escolhido.
 
-3\. Ignora arquivos vazios.
+  . Conecta ao ChromaDB.                                                                              
 
-4\. Extrai identificadores e metadados a partir dos nomes dos arquivos.
+  . Cria ou recupera a coleção.                                                                       
 
-5\. Adiciona o prefixo `passage:` aos textos utilizados na geração dos
-embeddings.
+  . Armazena os documentos, vetores e                                                                 metadados utilizando `upsert()`.
 
-6\. Gera os embeddings utilizando o modelo escolhido.
+  metadados armazenados incluem:                                                                      
 
-7\. Conecta ao ChromaDB.
+  `source`: nome do arquivo original.                                                                 
 
-8\. Cria ou recupera a coleção.
+  `title`: identificador e título ext                                                                 raídos do nome do arquivo.
 
-9\. Armazena os documentos, vetores e metadados utilizando `upsert()`.
+  identificador do documento também é ssa forma, cada vetor permanece ass spectivos metadados.        utilizado como ID no ChromaDB. ociado ao seu texto original e aos
 
-Os metadados armazenados incluem:
+  Comportamento do `upsert()`:\*\* quan s são inseridos e registros com IDs ecução não é automática   do a ingestão é executada, novos já existentes são atualizados. A a a pasta continuamente; é sso de
+  nem monitor cessário executar novamente o proce terações. A exclusão de um arquivo tomaticamente    ingestão para incorporar da pasta também não remove aDB. Uma rotina de sincronização ra.
+  seu registro do Chrom rá considerada em uma evolução futu                                           
 
-- `source`: nome do arquivo original.
+  \## 3.2.4. Organização das configura                                                                ções
+                                                                                                      [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-- `title`: identificador e título extraídos do nome do arquivo.
+  configuração dos diretórios e model rc/config.py\`.                                                 os foi centralizada no arquivo
 
-O identificador do documento também é utilizado como ID no ChromaDB.
-Dessa forma, cada vetor permanece associado ao seu texto original e aos
-respectivos metadados.
+  tre as configurações definidas estã retório dos chunks, o diretório do ChromaDB e o modelo de       o o diretório raiz do projeto, o banco vetorial, o nome da coleção
+  embeddings.                                                                                         
 
-**Comportamento do `upsert()`:** quando a ingestão é executada, novos
-IDs são inseridos e registros com IDs já existentes são atualizados. A
-execução não é automática nem monitora a pasta continuamente; é
-necessário executar novamente o processo de ingestão para incorporar
-alterações. A exclusão de um arquivo da pasta também não remove
-automaticamente seu registro do ChromaDB. Uma rotina de sincronização
-será considerada em uma evolução futura.
+  caminhos são definidos utilizando próprio arquivo de configuração. I solutos específicos da máquina `pathlib`, com base na localização sso evita depender de caminhos izada para executar o projeto.
+  util                                                                                                
 
-#### 3.2.4. Organização das configurações [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  id="etapa-3-recuperacao-semantica- \# 3.3. Etapa 3 - Recuperação semânt                             retriever"\>`</a>`{=html} ica (Retriever)
+                                                                                                      [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A configuração dos diretórios e modelos foi centralizada no arquivo
-`src/config.py`.
+  ós a indexação, foi implementado o documentos mais relevantes para ca i desenvolvida no arquivo     mecanismo responsável por localizar da pergunta. Essa funcionalidade iever.py\`.
+  \`src/retr                                                                                          
 
-Entre as configurações definidas estão o diretório raiz do projeto, o
-diretório dos chunks, o diretório do banco vetorial, o nome da coleção
-do ChromaDB e o modelo de embeddings.
+  \## 3.3.1. Conexão com o banco vetor                                                                ial
+                                                                                                      [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Os caminhos são definidos utilizando `pathlib`, com base na localização
-do próprio arquivo de configuração. Isso evita depender de caminhos
-absolutos específicos da máquina utilizada para executar o projeto.
+  i criada a função \`get_collection() nco persistente do ChromaDB e recup                            \`, responsável por conectar ao erar a coleção já existente.
 
-<a id="etapa-3-recuperacao-semantica-retriever"></a>
-### 3.3. Etapa 3 - Recuperação semântica (Retriever) [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  \## 3.3.2. Busca semântica \[📖\](#índ                                                              ice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Após a indexação, foi implementado o mecanismo responsável por localizar
-os documentos mais relevantes para cada pergunta. Essa funcionalidade
-foi desenvolvida no arquivo `src/retriever.py`.
+  função `search_documents()` recebe guintes operações:                                               a pergunta do usuário e executa as
 
-#### 3.3.1. Conexão com o banco vetorial [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  . Conecta à coleção do ChromaDB.                                                                    
 
-Foi criada a função `get_collection()`, responsável por conectar ao
-banco persistente do ChromaDB e recuperar a coleção já existente.
+  . Adiciona o prefixo `query:` à per                                                                 gunta.
 
-#### 3.3.2. Busca semântica [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  . Gera o embedding da pergunta util dexação.                                                        izando o mesmo modelo empregado na
 
-A função `search_documents()` recebe a pergunta do usuário e executa as
-seguintes operações:
+  . Executa a busca vetorial no Chrom                                                                 aDB.
 
-1\. Conecta à coleção do ChromaDB.
+  . Retorna os documentos encontrados stâncias.                                                       , seus identificadores, metadados e
 
-2\. Adiciona o prefixo `query:` à pergunta.
+  quantidade de documentos retornados râmetro `top_k`. Na implementação i nfigurado para buscar       pode ser configurada pelo ntegrada ao fluxo, o Retriever é até 10 documentos.
+  inicialmente                                                                                        
 
-3\. Gera o embedding da pergunta utilizando o mesmo modelo empregado na
-indexação.
+  distância retornada pelo ChromaDB r vetores. Na busca por distância, v oximidade semântica.         epresenta o grau de diferença entre alores menores indicam maior
 
-4\. Executa a busca vetorial no ChromaDB.
+  \## 3.3.3. Primeiro teste de recuper                                                                ação
+                                                                                                      [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-5\. Retorna os documentos encontrados, seus identificadores, metadados e
-distâncias.
+  i utilizada uma pergunta que exige cumentos diferentes:                                             informações presentes em dois
 
-A quantidade de documentos retornados pode ser configurada pelo
-parâmetro `top_k`. Na implementação integrada ao fluxo, o Retriever é
-configurado para buscar inicialmente até 10 documentos.
+  Pergunta:\*\* "Quais são os limites f imentação durante uma viagem corpor                           inanceiros para hospedagem e ativa?"
 
-A distância retornada pelo ChromaDB representa o grau de diferença entre
-os vetores. Na busca por distância, valores menores indicam maior
-proximidade semântica.
+  resultado da busca semântica aprese                                                                 ntou:
 
-#### 3.3.3. Primeiro teste de recuperação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+  Posição Documento recuperado                                                                        Distância
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-Foi utilizada uma pergunta que exige informações presentes em dois
-documentos diferentes:
-
-**Pergunta:** "Quais são os limites financeiros para hospedagem e
-alimentação durante uma viagem corporativa?"
-
-O resultado da busca semântica apresentou:
-
-  Posição   Documento recuperado                 Distância
-  --------- ---------------------------------- -----------
-  1         `006_alimentacao.txt`                   0,1019
-  2         `005_hospedagem.txt`                    0,1063
-  3         `002_solicitacao_de_viagens.txt`        0,1082
+1 `006_alimentacao.txt` 0,1019 2 `005_hospedagem.txt` 0,1063 3
+`002_solicitacao_de_viagens.txt` 0,1082
 
 O teste demonstrou que a busca semântica conseguiu recuperar os dois
 documentos necessários para responder à pergunta, mesmo estando
 separados em arquivos diferentes.
 
-<a id="etapa-4-reranking-dos-documentos"></a>
-### 3.4. Etapa 4 - Reranking dos documentos [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+`<a id="etapa-4-reranking-dos-documentos">`{=html}`</a>`{=html} \###
+3.4. Etapa 4 - Reranking dos documentos
+[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Após implementar a recuperação semântica, foi adicionada uma etapa de
 **reranking**, com o objetivo de melhorar a ordenação dos documentos
@@ -400,27 +251,22 @@ O processamento ocorre da seguinte maneira:
 A função `search_and_rerank()` foi adicionada ao arquivo
 `src/retriever.py`. Ela integra as duas etapas:
 
-- **Retriever:** realiza a busca semântica no ChromaDB.
+-   **Retriever:** realiza a busca semântica no ChromaDB.
 
-- **Reranker:** reavalia e reordena os documentos encontrados.
+-   **Reranker:** reavalia e reordena os documentos encontrados.
 
-Foram definidos dois parâmetros:
-  Parâmetro                        Valor utilizado Finalidade
-  -------------------- --------------------------- --------------------
-  `retriever_top_k`                             10 Quantidade inicial
-                                                   de documentos
-                                                   recuperados pelo
-                                                   ChromaDB
+Foram definidos dois parâmetros: Parâmetro Valor utilizado Finalidade
+-------------------- --------------------------- --------------------
+`retriever_top_k` 10 Quantidade inicial de documentos recuperados pelo
+ChromaDB
 
-  `reranker_top_k`     3 (configuração inicial dos Quantidade final de
-                                           testes) documentos após o
-                                                   reranking
-Assim, primeiro são recuperados até 10 documentos pela busca vetorial.
-Em seguida, o Cross-Encoder reordena os resultados. A avaliação comparou
-a seleção final de 3 e 5 documentos; após os testes, foi escolhida a
-configuração Retriever Top 10 + Reranker Top 5 como candidata para a
-versão V1. A sincronização desse valor no fluxo integrado do LangGraph
-ainda deve ser conferida no código.
+`reranker_top_k` 3 (configuração inicial dos Quantidade final de testes)
+documentos após o reranking Assim, primeiro são recuperados até 10
+documentos pela busca vetorial. Em seguida, o Cross-Encoder reordena os
+resultados. A avaliação comparou a seleção final de 3 e 5 documentos;
+após os testes, foi escolhida a configuração Retriever Top 10 + Reranker
+Top 5 como candidata para a versão V1. A sincronização desse valor no
+fluxo integrado do LangGraph ainda deve ser conferida no código.
 
 A função também preserva os metadados e as distâncias originais do
 ChromaDB, permitindo comparar os resultados das duas etapas.
@@ -503,8 +349,9 @@ foram recuperados inicialmente pelo Retriever. Portanto, se um documento
 importante não estiver entre os resultados da busca vetorial, o
 Cross-Encoder não conseguirá recuperá-lo por conta própria.
 
-<a id="etapa-5-geracao-de-respostas-com-llm"></a> 
-### 3.5. Etapa 5 - Geração de respostas com LLM [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+`<a id="etapa-5-geracao-de-respostas-com-llm">`{=html}`</a>`{=html} \###
+3.5. Etapa 5 - Geração de respostas com LLM
+[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Nesta etapa foi implementada a geração de respostas utilizando um modelo
 de linguagem, com os documentos recuperados e reordenados pelo RAG como
@@ -545,8 +392,9 @@ Fonte indicada na resposta: `004_passagens_aereas.txt`.
 O teste demonstrou a integração entre recuperação, reranking e geração
 de resposta fundamentada em um documento da base.
 
-<a id="etapa-6-orquestracao-do-fluxo-com-langgraph"></a>
-### 3.6. Etapa 6 - Orquestração do fluxo com LangGraph [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+`<a id="etapa-6-orquestracao-do-fluxo-com-langgraph">`{=html}`</a>`{=html}
+\### 3.6. Etapa 6 - Orquestração do fluxo com LangGraph
+[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Após implementar separadamente a recuperação, o reranking e a geração de
 respostas, foi criado o arquivo `src/graph.py` para orquestrar essas
@@ -559,13 +407,13 @@ Foi definido um estado compartilhado chamado `GraphState`, utilizando
 `TypedDict`. Ele organiza as informações que circulam entre os nós do
 grafo, incluindo:
 
-- `query`: pergunta enviada pelo usuário.
+-   `query`: pergunta enviada pelo usuário.
 
-- `retrieved_documents`: documentos recuperados pelo Retriever.
+-   `retrieved_documents`: documentos recuperados pelo Retriever.
 
-- `documents`: documentos após o reranking.
+-   `documents`: documentos após o reranking.
 
-- `answer`: resposta produzida pelo Generator ou pelo nó de
+-   `answer`: resposta produzida pelo Generator ou pelo nó de
     tratamento.
 
 Cada nó recebe o estado atual e retorna um dicionário com os campos que
@@ -574,21 +422,17 @@ disponíveis para as etapas seguintes.
 
 #### 3.6.2. Nós do grafo [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A implementação inicial foi organizada em três nós principais:
-  Nó                                 Responsabilidade
-  ---------------------------------- ----------------------------------
-  `retrieve`                         Recupera documentos no ChromaDB
-                                     por busca semântica.
+A implementação inicial foi organizada em três nós principais: Nó
+Responsabilidade ----------------------------------
+---------------------------------- `retrieve` Recupera documentos no
+ChromaDB por busca semântica.
 
-  `rerank`                           Reordena os documentos recuperados
-                                     utilizando o Cross-Encoder e
-                                     seleciona os mais relevantes.
+`rerank` Reordena os documentos recuperados utilizando o Cross-Encoder e
+seleciona os mais relevantes.
 
-  `generate`                         Envia a pergunta e os documentos
-                                     selecionados ao Gemini para gerar
-                                     a resposta.
-A separação em três nós mantém cada responsabilidade independente,
-facilitando a leitura, os testes e a evolução do fluxo.
+`generate` Envia a pergunta e os documentos selecionados ao Gemini para
+gerar a resposta. A separação em três nós mantém cada responsabilidade
+independente, facilitando a leitura, os testes e a evolução do fluxo.
 
 #### 3.6.3. Roteamento condicional baseado no score do Reranker [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -616,10 +460,10 @@ RERANKER_THRESHOLD = 0.10
 
 A regra implementada é:
 
-- Se pelo menos um dos documentos selecionados tiver score maior ou
+-   Se pelo menos um dos documentos selecionados tiver score maior ou
     igual a `0.10`, o fluxo segue para `generate`.
 
-- Se não houver documentos após o reranking ou se o maior score ficar
+-   Se não houver documentos após o reranking ou se o maior score ficar
     abaixo de `0.10`, o fluxo segue para `no_documents`.
 
 O nó `no_documents_node()` retorna uma mensagem informando que não foram
@@ -722,18 +566,68 @@ experimentos estão sendo conduzidos de forma incremental, sem alterar
 prematuramente os componentes principais.
 
 ### 4.1. Resumo dos testes realizados [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
-| Avaliação | Objetivo | Resultado / situação |
-|---|---|---|
-| Retriever - perguntas diretas | Verificar se o documento esperado aparece entre os 10 primeiros | Recall@10 de 100% em 15 perguntas |
-| Reranker - perguntas diretas | Avaliar a posição do documento esperado após a reordenação | Hit Rate@3 de 93,33% e MRR@3 de 0,9000 |
-| Avaliação semântica multidocumento | Medir a cobertura de documentos essenciais e complementares | Foram identificadas perdas de cobertura no Top 3 e melhora com Top 5 |
-| Diagnóstico de formulações | Comparar perguntas abrangentes e consultas específicas | Documentos ausentes em consultas amplas puderam ser recuperados por consultas específicas |
-| Multi-Query | Avaliar a união de resultados de diferentes consultas | Aumentou a quantidade de candidatos e melhorou a recuperação em cenários avaliados |
-| Multi-Query com Reranker | Comparar a ordenação pela pergunta original e por subconsultas | A agregação do maior score por documento melhorou os resultados de Top 3 e Top 5 em um dos experimentos |
-| Variações de formulação | Verificar o efeito do vocabulário da pergunta sobre o Reranker | Termos como "notas fiscais", "recibos" e "solicitar reembolso" melhoraram a posição do documento de comprovação |
-| Comparação de embeddings | Comparar E5-small, E5-base e BGE-M3 | Recall@5 e Recall@10 de 100% nos três modelos; E5-small apresentou menor latência média (0,0581 s) |
-| Avaliação do Generator - Top 3 x Top 5 | Avaliar respostas, cobertura, tokens e tempos em 15 perguntas | Top 5 consumiu 38,2% mais tokens na avaliação completa e melhorou algumas respostas compostas |
-| Reavaliação seletiva com Top 5 | Reexecutar os casos compostos 4, 5, 6 e 9 | O caso 4 apresentou melhora; os casos 5 e 9 tiveram ampliação de cobertura; o caso 6 continuou sem recuperar o documento de transporte |
+
+  -----------------------------------------------------------------------
+  Avaliação               Objetivo                Resultado / situação
+  ----------------------- ----------------------- -----------------------
+  Retriever - perguntas   Verificar se o          Recall@10 de 100% em 15
+  diretas                 documento esperado      perguntas
+                          aparece entre os 10     
+                          primeiros               
+
+  Reranker - perguntas    Avaliar a posição do    Hit Rate@3 de 93,33% e
+  diretas                 documento esperado após MRR@3 de 0,9000
+                          a reordenação           
+
+  Avaliação semântica     Medir a cobertura de    Foram identificadas
+  multidocumento          documentos essenciais e perdas de cobertura no
+                          complementares          Top 3 e melhora com Top
+                                                  5
+
+  Diagnóstico de          Comparar perguntas      Documentos ausentes em
+  formulações             abrangentes e consultas consultas amplas
+                          específicas             puderam ser recuperados
+                                                  por consultas
+                                                  específicas
+
+  Multi-Query             Avaliar a união de      Aumentou a quantidade
+                          resultados de           de candidatos e
+                          diferentes consultas    melhorou a recuperação
+                                                  em cenários avaliados
+
+  Multi-Query com         Comparar a ordenação    A agregação do maior
+  Reranker                pela pergunta original  score por documento
+                          e por subconsultas      melhorou os resultados
+                                                  de Top 3 e Top 5 em um
+                                                  dos experimentos
+
+  Variações de formulação Verificar o efeito do   Termos como "notas
+                          vocabulário da pergunta fiscais", "recibos" e
+                          sobre o Reranker        "solicitar reembolso"
+                                                  melhoraram a posição do
+                                                  documento de
+                                                  comprovação
+
+  Comparação de           Comparar E5-small,      Recall@5 e Recall@10 de
+  embeddings              E5-base e BGE-M3        100% nos três modelos;
+                                                  E5-small apresentou
+                                                  menor latência média
+                                                  (0,0581 s)
+
+  Avaliação do            Avaliar respostas,      Top 5 consumiu 38,2%
+  Generator - Top 3 x Top cobertura, tokens e     mais tokens na
+  5                       tempos em 15 perguntas  avaliação completa e
+                                                  melhorou algumas
+                                                  respostas compostas
+
+  Reavaliação seletiva    Reexecutar os casos     O caso 4 apresentou
+  com Top 5               compostos 4, 5, 6 e 9   melhora; os casos 5 e 9
+                                                  tiveram ampliação de
+                                                  cobertura; o caso 6
+                                                  continuou sem recuperar
+                                                  o documento de
+                                                  transporte
+  -----------------------------------------------------------------------
 
 No Teste 08, a formulação com termos específicos sobre notas fiscais,
 recibos e solicitação de reembolso colocou o documento de comprovação em
@@ -760,12 +654,12 @@ A avaliação inicial do Retriever, Reranker e Generator foi concluída
 para o escopo da versão V1. A configuração escolhida para seguir com o
 desenvolvimento é:
 
-- **Retriever:** até 10 documentos (`retriever_top_k=10`);
-- **Reranker:** selecionar os 5 documentos mais relevantes
+-   **Retriever:** até 10 documentos (`retriever_top_k=10`);
+-   **Reranker:** selecionar os 5 documentos mais relevantes
     (`reranker_top_k=5`);
-- **Embeddings:** `intfloat/multilingual-e5-small`;
-- **Reranker:** `BAAI/bge-reranker-v2-m3`;
-- **Threshold:** `0.10`, mantido como valor experimental já utilizado
+-   **Embeddings:** `intfloat/multilingual-e5-small`;
+-   **Reranker:** `BAAI/bge-reranker-v2-m3`;
+-   **Threshold:** `0.10`, mantido como valor experimental já utilizado
     no roteamento do LangGraph.
 
 A escolha do Top 5 considera a melhora observada em perguntas compostas,
@@ -808,11 +702,11 @@ sendo executados pelos módulos do RAG.
 A página utiliza o layout amplo do Streamlit e foi organizada em duas
 áreas principais:
 
-- **Área de conversa:** apresenta o título "Assistente Corporativo", a
+-   **Área de conversa:** apresenta o título "Assistente Corporativo", a
     mensagem inicial, o histórico de mensagens da conversa ativa, o
     campo para enviar perguntas e o botão para iniciar uma nova
     conversa.
-- **Painel lateral:** apresenta as perguntas recentes da conversa
+-   **Painel lateral:** apresenta as perguntas recentes da conversa
     atual e a relação de conversas anteriores, permitindo recuperar uma
     conversa já iniciada.
 
@@ -833,7 +727,9 @@ duplicatas e limitadas às cinco mais recentes. Ao selecionar uma
 pergunta, ela é enviada novamente ao fluxo do assistente. A seleção de
 uma conversa anterior recupera suas mensagens na área principal.
 
-Os rótulos dos botões laterais utilizam os textos das perguntas e conversas sem a função auxiliar `escapar_markdown()`, que não faz parte da implementação atual.
+Os rótulos dos botões laterais utilizam os textos das perguntas e
+conversas sem a função auxiliar `escapar_markdown()`, que não faz parte
+da implementação atual.
 
 ### 5.3. Integração com o LangGraph [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -855,22 +751,24 @@ para diagnóstico.
 ### 5.4. Indicador visual de processamento [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 A função `mostrar_processamento()` apresenta um indicador personalizado
-por meio de `st.iframe()`. O iframe contém HTML, CSS e JavaScript isolados,
-responsáveis pela animação do avião e pela solicitação de rolagem automática
-da página durante o processamento. A implementação atual utiliza `st.iframe()`;
-a chamada antiga `streamlit.components.v1.html()` foi substituída.
+por meio de `st.iframe()`. O iframe contém HTML, CSS e JavaScript
+isolados, responsáveis pela animação do avião e pela solicitação de
+rolagem automática da página durante o processamento. A implementação
+atual utiliza `st.iframe()`; a chamada antiga
+`streamlit.components.v1.html()` foi substituída.
 
 O avião permanece posicionado à esquerda e gira sobre o próprio eixo,
-acompanhado do texto "Analisando documentos e preparando resposta...".
-A animação respeita a preferência de acessibilidade
+acompanhado do texto "Analisando documentos e preparando resposta...". A
+animação respeita a preferência de acessibilidade
 `prefers-reduced-motion`.
 
 ### 5.5. Estado atual e próximos ajustes [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 A estrutura visual, a interação com o assistente e a recuperação do
 histórico entre sessões estão integradas à aplicação. O comportamento da
-interface continua sujeito a validações funcionais em diferentes perguntas,
-na navegação entre conversas e no tratamento de caracteres especiais.
+interface continua sujeito a validações funcionais em diferentes
+perguntas, na navegação entre conversas e no tratamento de caracteres
+especiais.
 
 A abertura inicial pode apresentar maior latência devido à inicialização
 dos componentes e ao carregamento dos modelos de embeddings e reranking.
@@ -903,16 +801,16 @@ atualiza `documents` com os scores e metadados, e o nó escolhido pelo
 roteamento atualiza `answer`.
 
 > **Observação:** o threshold de `0.10` é experimental. Os resultados
-> dos testes de roteamento e a justificativa para manter esse valor estão
-> registrados na seção 3.6.4 e na documentação complementar de testes.
-> A distância do Retriever permanece disponível para análise, mas não é
-> utilizada atualmente como critério adicional de roteamento.
+> dos testes de roteamento e a justificativa para manter esse valor
+> estão registrados na seção 3.6.4 e na documentação complementar de
+> testes. A distância do Retriever permanece disponível para análise,
+> mas não é utilizada atualmente como critério adicional de roteamento.
 
 ## 7. Estrutura atual do projeto [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A estrutura abaixo resume os principais diretórios e módulos da aplicação.
-Os arquivos de configuração local e os diretórios gerados em execução podem
-variar conforme o ambiente:
+A estrutura abaixo resume os principais diretórios e módulos da
+aplicação. Os arquivos de configuração local e os diretórios gerados em
+execução podem variar conforme o ambiente:
 
 ``` text
 
@@ -1011,8 +909,8 @@ tests/
 └── teste_auth.py
 ```
 
-Além dos testes numerados, a pasta contém um benchmark específico para
-o Reranker, testes de integração do pipeline e do Reranker e um teste
+Além dos testes numerados, a pasta contém um benchmark específico para o
+Reranker, testes de integração do pipeline e do Reranker e um teste
 relacionado à autenticação. Os diretórios `__pycache__/` e `resultados/`
 também fazem parte da estrutura apresentada; o primeiro é utilizado pelo
 Python para arquivos compilados e o segundo reúne resultados dos testes.
@@ -1064,23 +962,23 @@ grafo e o carregamento dos modelos E5/CrossEncoder ocorrem sob demanda,
 quando a primeira pergunta é enviada. Nas execuções seguintes, os
 módulos permanecem no cache de importação do Python.
 
-
 ## 9. Etapa 9 - Cadastro de usuários, administração e hospedagem [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-As subseções deste capítulo preservam o registro cronológico das decisões,
-da modelagem e das etapas de implementação. Algumas descrições iniciais
-foram mantidas como memória técnica do estágio em que foram escritas;
-quando mencionam autenticação, persistência ou métricas como pendentes,
-devem ser lidas como registros históricos, não como o estado atual.
+As subseções deste capítulo preservam o registro cronológico das
+decisões, da modelagem e das etapas de implementação. Algumas descrições
+iniciais foram mantidas como memória técnica do estágio em que foram
+escritas; quando mencionam autenticação, persistência ou métricas como
+pendentes, devem ser lidas como registros históricos, não como o estado
+atual.
 
-**Estado consolidado:** a aplicação possui autenticação Supabase integrada,
-persistência de conversas e mensagens no PostgreSQL, associação das
-execuções às mensagens por `execution_id`, vínculo de propriedade em
-`rag_execution_owners`, métricas por etapa e três runtimes
-(`cloud`, `local_supabase` e `local_demo`). O pipeline atual inclui
-MultiQuery, Retriever, deduplicação, Reranker e Gemini. A descrição
-consolidada está nas subseções 9.17, 10 e 11, complementadas pelo registro
-de MultiQuery no capítulo 12.
+**Estado consolidado:** a aplicação possui autenticação Supabase
+integrada, persistência de conversas e mensagens no PostgreSQL,
+associação das execuções às mensagens por `execution_id`, vínculo de
+propriedade em `rag_execution_owners`, métricas por etapa e três
+runtimes (`cloud`, `local_supabase` e `local_demo`). O pipeline atual
+inclui MultiQuery, Retriever, deduplicação, Reranker e Gemini. A
+descrição consolidada está nas subseções 9.17, 10 e 11, complementadas
+pelo registro de MultiQuery no capítulo 12.
 
 A implementação desses recursos não significa que todos os cenários de
 segurança e operação estejam integralmente validados. As pendências de
@@ -1090,14 +988,14 @@ teste permanecem explicitadas na documentação de testes.
 
 Foram definidos os seguintes requisitos funcionais para esta etapa:
 
-- **Cadastro de usuários:** somente o administrador poderá criar e
+-   **Cadastro de usuários:** somente o administrador poderá criar e
     gerenciar contas. Não haverá formulário de cadastro público.
-- **Acesso à demonstração:** a aplicação terá um endereço público na
+-   **Acesso à demonstração:** a aplicação terá um endereço público na
     internet, mas o uso do assistente exigirá autenticação.
-- **Separação de dados:** cada usuário deverá acessar somente suas
+-   **Separação de dados:** cada usuário deverá acessar somente suas
     próprias conversas e mensagens. O histórico não poderá ser
     compartilhado entre contas por simples manipulação da interface.
-- **Administração:** o administrador deverá poder provisionar contas,
+-   **Administração:** o administrador deverá poder provisionar contas,
     consultar usuários e alterar seu estado de acesso (por exemplo,
     bloquear ou reativar uma conta).
 
@@ -1106,8 +1004,8 @@ entregues.
 
 ### 9.2. Arquitetura inicial considerada [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-**Registro histórico — proposta inicial.** Esta subseção documenta
-o desenho considerado antes da conclusão da integração. Os itens abaixo
+**Registro histórico --- proposta inicial.** Esta subseção documenta o
+desenho considerado antes da conclusão da integração. Os itens abaixo
 não representam a configuração vigente; consulte as subseções 9.17, 10,
 11 e 12 para o estado implementado.
 
@@ -1120,22 +1018,22 @@ subseções seguintes.
 
 ### 9.3. Fluxo de acesso previsto [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-**Registro histórico — fluxo pretendido antes da integração.** O fluxo
+**Registro histórico --- fluxo pretendido antes da integração.** O fluxo
 previa login, consulta ao perfil, validação do papel e autorização no
-backend. A implementação posterior está descrita em 9.17 e 10.2.
-A existência deste plano não deve ser confundida com a validação de
-todos os cenários de autorização, que continuam registrados como
-pendências na documentação de testes.
+backend. A implementação posterior está descrita em 9.17 e 10.2. A
+existência deste plano não deve ser confundida com a validação de todos
+os cenários de autorização, que continuam registrados como pendências na
+documentação de testes.
 
 ### 9.4. Modelo de dados inicial [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-**Registro histórico — modelagem inicial.** O primeiro desenho relacional
-incluiu `profiles`, `conversations`, `messages` e `activity_logs`.
-A estrutura evoluiu com as tabelas de execução e métricas
-(`rag_executions`, `rag_stage_metrics` e `rag_execution_owners`).
-A associação entre mensagens e execuções é feita por `execution_id`.
-A estrutura vigente e suas regras são descritas nas subseções 9.10 a
-9.13 e 10.4.
+**Registro histórico --- modelagem inicial.** O primeiro desenho
+relacional incluiu `profiles`, `conversations`, `messages` e
+`activity_logs`. A estrutura evoluiu com as tabelas de execução e
+métricas (`rag_executions`, `rag_stage_metrics` e
+`rag_execution_owners`). A associação entre mensagens e execuções é
+feita por `execution_id`. A estrutura vigente e suas regras são
+descritas nas subseções 9.10 a 9.13 e 10.4.
 
 ### 9.5. Segurança e configuração [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -1145,87 +1043,132 @@ ao backend, autorização no servidor e associação do histórico à
 identidade autenticada. A implementação posterior utiliza cliente de
 autenticação individual e operações administrativas no backend. Como
 `service_role` ignora RLS, operações administrativas sobre conversas
-exigem verificações explícitas de identidade, papel e propriedade.
-A confirmação de todos os cenários de segurança depende dos testes
+exigem verificações explícitas de identidade, papel e propriedade. A
+confirmação de todos os cenários de segurança depende dos testes
 descritos em `DOCUMENTACAO_TESTES.md`.
 
 ### 9.6. Persistência e hospedagem do ChromaDB [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-**Registro histórico — preocupação anterior à publicação.** Na fase
+**Registro histórico --- preocupação anterior à publicação.** Na fase
 inicial, a durabilidade do diretório local do ChromaDB em hospedagem
 gerenciada ainda precisava ser decidida. A V1 publicada mantém a base
 vetorial do projeto separada da persistência transacional dos usuários:
-ChromaDB atende à recuperação documental; Supabase/PostgreSQL atende
-a perfis, conversas, mensagens e métricas. A migração para pgvector
+ChromaDB atende à recuperação documental; Supabase/PostgreSQL atende a
+perfis, conversas, mensagens e métricas. A migração para pgvector
 permanece uma avaliação futura, não uma decisão implementada. A
 documentação atual não afirma que a persistência local do ChromaDB seja
 um serviço gerenciado durável.
 
 ### 9.7. Estrutura de código planejada [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-**Registro histórico — estrutura proposta.** O desenho abaixo foi
-utilizado como referência antes da consolidação dos módulos. A
-estrutura efetivamente adotada está listada no README e na seção 7
-desta documentação. Esta representação é mantida apenas para registrar
-a intenção original.
+**Registro histórico --- estrutura proposta.** O desenho abaixo foi
+utilizado como referência antes da consolidação dos módulos. A estrutura
+efetivamente adotada está listada no README e na seção 7 desta
+documentação. Esta representação é mantida apenas para registrar a
+intenção original.
 
 ### 9.8. Plano de implementação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O plano de implementação foi organizado para acompanhar a evolução da infraestrutura de autenticação, persistência, segurança e observabilidade do Assistente Corporativo. Os itens abaixo registram o estado das atividades após a evolução da aplicação e sua publicação no Streamlit Community Cloud.
+O plano de implementação foi organizado para acompanhar a evolução da
+infraestrutura de autenticação, persistência, segurança e
+observabilidade do Assistente Corporativo. Os itens abaixo registram o
+estado das atividades após a evolução da aplicação e sua publicação no
+Streamlit Community Cloud.
 
-- [x] Criar o projeto PostgreSQL/Supabase na região de São Paulo.
-- [x] Criar as tabelas iniciais de perfis, conversas, mensagens e logs.
-- [x] Definir os papéis `admin`, `support` e `collaborator` no banco.
-- [x] Criar políticas RLS e ajustar os privilégios SQL das tabelas.
-- [x] Criar as tabelas de métricas técnicas do RAG e suas políticas RLS.
-- [x] Criar e configurar as funções auxiliares de autorização e identificação de papéis.
-- [x] Configurar o Supabase Auth e integrar os mecanismos de autenticação à aplicação Streamlit.
-- [x] Implementar a validação do perfil do usuário e o controle de sessão.
-- [x] Adaptar o `app.py` para exigir autenticação nos ambientes integrados ao Supabase.
-- [x] Implementar a associação das execuções do RAG aos usuários autenticados.
-- [x] Implementar a gravação de métricas técnicas das etapas de execução do RAG.
-- [x] Implementar o painel administrativo de métricas e acompanhamento das execuções.
-- [x] Preparar a aplicação para execução em diferentes ambientes, com os modos `cloud`, `local_supabase` e `local_demo`.
-- [x] Configurar as variáveis secretas necessárias à execução no Streamlit Community Cloud.
-- [x] Publicar a V1 no Streamlit Community Cloud e integrar o repositório GitHub.
-- [x] Validar a identificação explícita do ambiente `cloud` por meio da variável `APP_RUNTIME`.
-- [ ] Concluir e validar os testes funcionais de autorização dos papéis `admin`, `support` e `collaborator` com sessões reais.
-- [ ] Implementar o painel administrativo exclusivo do papel `admin`, incluindo gerenciamento de usuários e acessos.
-- [ ] Completar os testes dos fluxos de criação, bloqueio e reativação com contas e sessões independentes.
-- [x] Implementar a persistência relacional de conversas e mensagens nos runtimes `cloud` e `local_supabase`, com histórico individualizado por usuário.
-- [ ] Concluir a validação ponta a ponta do isolamento do histórico entre contas independentes.
-- [ ] Ampliar os testes de segurança, incluindo acesso anônimo, usuário bloqueado, sessão expirada e tentativas de acesso a dados de outros usuários.
-- [ ] Validar a persistência e a disponibilidade dos documentos e da base vetorial no ambiente hospedado.
-- [ ] Consolidar os testes de funcionamento e desempenho entre os ambientes local e Cloud.
+-   [x] Criar o projeto PostgreSQL/Supabase na região de São Paulo.
+-   [x] Criar as tabelas iniciais de perfis, conversas, mensagens e
+    logs.
+-   [x] Definir os papéis `admin`, `support` e `collaborator` no banco.
+-   [x] Criar políticas RLS e ajustar os privilégios SQL das tabelas.
+-   [x] Criar as tabelas de métricas técnicas do RAG e suas políticas
+    RLS.
+-   [x] Criar e configurar as funções auxiliares de autorização e
+    identificação de papéis.
+-   [x] Configurar o Supabase Auth e integrar os mecanismos de
+    autenticação à aplicação Streamlit.
+-   [x] Implementar a validação do perfil do usuário e o controle de
+    sessão.
+-   [x] Adaptar o `app.py` para exigir autenticação nos ambientes
+    integrados ao Supabase.
+-   [x] Implementar a associação das execuções do RAG aos usuários
+    autenticados.
+-   [x] Implementar a gravação de métricas técnicas das etapas de
+    execução do RAG.
+-   [x] Implementar o painel administrativo de métricas e acompanhamento
+    das execuções.
+-   [x] Preparar a aplicação para execução em diferentes ambientes, com
+    os modos `cloud`, `local_supabase` e `local_demo`.
+-   [x] Configurar as variáveis secretas necessárias à execução no
+    Streamlit Community Cloud.
+-   [x] Publicar a V1 no Streamlit Community Cloud e integrar o
+    repositório GitHub.
+-   [x] Validar a identificação explícita do ambiente `cloud` por meio
+    da variável `APP_RUNTIME`.
+-   [ ] Concluir e validar os testes funcionais de autorização dos
+    papéis `admin`, `support` e `collaborator` com sessões reais.
+-   [ ] Implementar o painel administrativo exclusivo do papel `admin`,
+    incluindo gerenciamento de usuários e acessos.
+-   [ ] Completar os testes dos fluxos de criação, bloqueio e reativação
+    com contas e sessões independentes.
+-   [x] Implementar a persistência relacional de conversas e mensagens
+    nos runtimes `cloud` e `local_supabase`, com histórico
+    individualizado por usuário.
+-   [ ] Concluir a validação ponta a ponta do isolamento do histórico
+    entre contas independentes.
+-   [ ] Ampliar os testes de segurança, incluindo acesso anônimo,
+    usuário bloqueado, sessão expirada e tentativas de acesso a dados de
+    outros usuários.
+-   [ ] Validar a persistência e a disponibilidade dos documentos e da
+    base vetorial no ambiente hospedado.
+-   [ ] Consolidar os testes de funcionamento e desempenho entre os
+    ambientes local e Cloud.
 
-**Status da Etapa 9:** a infraestrutura inicial do Supabase foi criada na região de São Paulo, incluindo as tabelas relacionais, os papéis de acesso, as políticas RLS, os privilégios SQL e as funções auxiliares de autorização. A autenticação foi integrada à aplicação Streamlit, com validação de perfil e controle de sessão. Também foram desenvolvidas a associação das execuções do RAG aos usuários autenticados, a gravação de métricas técnicas e a estrutura do painel administrativo.
+**Status da Etapa 9:** a infraestrutura inicial do Supabase foi criada
+na região de São Paulo, incluindo as tabelas relacionais, os papéis de
+acesso, as políticas RLS, os privilégios SQL e as funções auxiliares de
+autorização. A autenticação foi integrada à aplicação Streamlit, com
+validação de perfil e controle de sessão. Também foram desenvolvidas a
+associação das execuções do RAG aos usuários autenticados, a gravação de
+métricas técnicas e a estrutura do painel administrativo.
 
-Posteriormente, a aplicação evoluiu para suportar diferentes ambientes de execução, com os modos `cloud`, `local_supabase` e `local_demo`. A V1 foi publicada no Streamlit Community Cloud, com configuração das variáveis secretas e identificação explícita do ambiente por meio de `APP_RUNTIME`.
+Posteriormente, a aplicação evoluiu para suportar diferentes ambientes
+de execução, com os modos `cloud`, `local_supabase` e `local_demo`. A V1
+foi publicada no Streamlit Community Cloud, com configuração das
+variáveis secretas e identificação explícita do ambiente por meio de
+`APP_RUNTIME`.
 
-A implementação estrutural da autenticação, das políticas de segurança e da observabilidade representa uma etapa importante da evolução do projeto. Entretanto, a existência das políticas RLS e das funções auxiliares não substitui a validação funcional de todos os cenários de autorização. Permanecem como atividades de consolidação os testes dos três papéis com sessões reais, a validação completa do isolamento do histórico, a implementação futura das funcionalidades administrativas exclusivas do papel `admin` e os testes de segurança e persistência no ambiente hospedado.
+A implementação estrutural da autenticação, das políticas de segurança e
+da observabilidade representa uma etapa importante da evolução do
+projeto. Entretanto, a existência das políticas RLS e das funções
+auxiliares não substitui a validação funcional de todos os cenários de
+autorização. Permanecem como atividades de consolidação os testes dos
+três papéis com sessões reais, a validação completa do isolamento do
+histórico, a implementação futura das funcionalidades administrativas
+exclusivas do papel `admin` e os testes de segurança e persistência no
+ambiente hospedado.
 
 ### 9.9. Decisões sobre propriedade da plataforma e papéis da aplicação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Foi definida uma separação explícita entre a administração da plataforma
 Supabase e a administração funcional do Assistente Corporativo:
 
-- **Proprietário da plataforma Supabase:** somente o responsável pelo
+-   **Proprietário da plataforma Supabase:** somente o responsável pelo
     projeto terá acesso ao painel Supabase, às configurações do projeto,
     ao banco, à autenticação e às credenciais administrativas. Essa
     conta não é um papel da aplicação.
-- **`admin` (papel da aplicação):** papel reservado ao administrador
-    funcional do Assistente. No piloto atual, possui as mesmas permissões
-    funcionais de `support`: utiliza o assistente, consulta somente as
-    próprias conversas e mensagens e visualiza o Painel Estatístico e as
-    métricas técnicas. As permissões administrativas exclusivas, como
-    gerenciamento de usuários e configurações da aplicação, ainda não
-    foram implementadas e fazem parte da evolução futura. O papel não
-    concede acesso ao painel Supabase.
-- **`support`:** no piloto, possui as mesmas permissões funcionais de
-    `admin`: utiliza o assistente, consulta somente o próprio histórico e
-    visualiza o Painel Estatístico e as métricas técnicas. Não administra
-    usuários nem acessa o conteúdo de conversas de terceiros.
-- **`collaborator`:** utiliza o chat e consulta somente suas próprias
+-   **`admin` (papel da aplicação):** papel reservado ao administrador
+    funcional do Assistente. No piloto atual, possui as mesmas
+    permissões funcionais de `support`: utiliza o assistente, consulta
+    somente as próprias conversas e mensagens e visualiza o Painel
+    Estatístico e as métricas técnicas. As permissões administrativas
+    exclusivas, como gerenciamento de usuários e configurações da
+    aplicação, ainda não foram implementadas e fazem parte da evolução
+    futura. O papel não concede acesso ao painel Supabase.
+-   **`support`:** no piloto, possui as mesmas permissões funcionais de
+    `admin`: utiliza o assistente, consulta somente o próprio histórico
+    e visualiza o Painel Estatístico e as métricas técnicas. Não
+    administra usuários nem acessa o conteúdo de conversas de terceiros.
+-   **`collaborator`:** utiliza o chat e consulta somente suas próprias
     conversas e mensagens. Não tem acesso ao Painel Estatístico nem às
     métricas técnicas ou às funções administrativas.
 
@@ -1234,10 +1177,10 @@ controlada pelo responsável/administração da aplicação. O fluxo de
 criação de usuários pelo painel administrativo ainda será implementado.
 
 A estrutura de perfis reconhece os papéis `admin`, `support` e
-`collaborator`, e a coluna `profiles.status` aceita `active` e `blocked`.
-O provisionamento das contas permanece controlado, sem cadastro público.
-O painel administrativo para gerenciamento de usuários ainda não foi
-implementado.
+`collaborator`, e a coluna `profiles.status` aceita `active` e
+`blocked`. O provisionamento das contas permanece controlado, sem
+cadastro público. O painel administrativo para gerenciamento de usuários
+ainda não foi implementado.
 
 ### 9.10. Estrutura relacional criada no Supabase [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -1246,28 +1189,21 @@ O banco PostgreSQL gerenciado pelo Supabase foi criado no projeto
 escolhido para os dados transacionais e de controle de acesso. Ele não
 substitui o ChromaDB, que continua sendo a base vetorial do RAG.
 
-As tabelas iniciais criadas no schema `public` são:
-  Tabela                             Finalidade
-  ---------------------------------- ----------------------------------
-  `profiles`                         Perfil complementar do usuário,
-                                     papel (`role`), estado (`status`)
-                                     e vínculo com `auth.users`
+As tabelas iniciais criadas no schema `public` são: Tabela Finalidade
+---------------------------------- ----------------------------------
+`profiles` Perfil complementar do usuário, papel (`role`), estado
+(`status`) e vínculo com `auth.users`
 
-  `conversations`                    Conversas pertencentes a um
-                                     usuário (`user_id`)
+`conversations` Conversas pertencentes a um usuário (`user_id`)
 
-  `messages`                         Mensagens de usuário/assistente
-                                     vinculadas a uma conversa, com
-                                     fontes em JSONB
+`messages` Mensagens de usuário/assistente vinculadas a uma conversa,
+com fontes em JSONB
 
-  `activity_logs`                    Registro de eventos
-                                     administrativos e de auditoria,
-                                     com ator, alvo, ação, detalhes e
-                                     data
-Foram criados índices para localizar conversas por usuário, mensagens
-por conversa e eventos de auditoria por data. A exclusão de um perfil
-está relacionada às regras de integridade referencial definidas nas
-chaves estrangeiras.
+`activity_logs` Registro de eventos administrativos e de auditoria, com
+ator, alvo, ação, detalhes e data Foram criados índices para localizar
+conversas por usuário, mensagens por conversa e eventos de auditoria por
+data. A exclusão de um perfil está relacionada às regras de integridade
+referencial definidas nas chaves estrangeiras.
 
 ### 9.11. Row Level Security (RLS) e privilégios SQL [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -1275,27 +1211,20 @@ A RLS foi habilitada nas quatro tabelas iniciais. As políticas foram
 criadas para que o banco aplique as regras de acesso por registro, além
 dos controles que futuramente serão feitos no backend.
 
-Resumo das políticas criadas:
-  Tabela                             Regra de acesso configurada
-  ---------------------------------- ----------------------------------
-  `profiles`                         Usuário consulta o próprio perfil;
-                                     administrador pode consultar
-                                     perfis e atualizar perfis
+Resumo das políticas criadas: Tabela Regra de acesso configurada
+---------------------------------- ----------------------------------
+`profiles` Usuário consulta o próprio perfil; administrador pode
+consultar perfis e atualizar perfis
 
-  `conversations`                    Administrador consulta/gerencia
-                                     todas; colaborador consulta e
-                                     gerencia somente as próprias;
-                                     suporte não recebe acesso
+`conversations` Administrador consulta/gerencia todas; colaborador
+consulta e gerencia somente as próprias; suporte não recebe acesso
 
-  `messages`                         Administrador consulta mensagens;
-                                     colaborador consulta e insere
-                                     mensagens apenas em suas próprias
-                                     conversas; suporte não recebe
-                                     acesso
+`messages` Administrador consulta mensagens; colaborador consulta e
+insere mensagens apenas em suas próprias conversas; suporte não recebe
+acesso
 
-  `activity_logs`                    Consulta permitida somente ao
-                                     administrador
-As funções auxiliares `is_active_user()`, `is_admin()`, `is_support()` e
+`activity_logs` Consulta permitida somente ao administrador As funções
+auxiliares `is_active_user()`, `is_admin()`, `is_support()` e
 `is_collaborator()` foram criadas para centralizar as verificações de
 papel e estado. Elas utilizam `SECURITY DEFINER` e `search_path` fixado,
 com referências explícitas aos objetos do schema.
@@ -1337,29 +1266,23 @@ pelo mesmo colaborador geram execuções independentes e medições
 próprias.
 
 Para separar desempenho técnico de identidade e conteúdo das conversas,
-foram criadas três tabelas:
-  Tabela                             Finalidade e decisão
-  ---------------------------------- ----------------------------------
-  `rag_executions`                   Uma linha por execução:
-                                     identificador, início/fim, tempo
-                                     total, estado e etapa de erro
+foram criadas três tabelas: Tabela Finalidade e decisão
+---------------------------------- ----------------------------------
+`rag_executions` Uma linha por execução: identificador, início/fim,
+tempo total, estado e etapa de erro
 
-  `rag_stage_metrics`                Uma linha por etapa da execução:
-                                     Retriever, Reranker ou Gemini,
-                                     duração, quantidades de
-                                     entrada/saída, melhor score,
-                                     tokens, modelo e estado
+`rag_stage_metrics` Uma linha por etapa da execução: Retriever, Reranker
+ou Gemini, duração, quantidades de entrada/saída, melhor score, tokens,
+modelo e estado
 
-  `rag_execution_owners`             Associação separada entre
-                                     execução, `user_id` e
-                                     `conversation_id`; acesso
-                                     reservado ao administrador
-A tabela de etapas possui restrição para os nomes `retriever`,
-`reranker` e `gemini`, além de estados `success`, `error` e `skipped`. A
-execução possui estados `running`, `success`, `error` e `no_documents`.
-Os campos de duração são armazenados em milissegundos. Os campos de
-tokens poderão ser preenchidos quando os metadados de uso forem
-disponibilizados pela resposta da API do Gemini.
+`rag_execution_owners` Associação separada entre execução, `user_id` e
+`conversation_id`; acesso reservado ao administrador A tabela de etapas
+possui restrição para os nomes `retriever`, `reranker` e `gemini`, além
+de estados `success`, `error` e `skipped`. A execução possui estados
+`running`, `success`, `error` e `no_documents`. Os campos de duração são
+armazenados em milissegundos. Os campos de tokens poderão ser
+preenchidos quando os metadados de uso forem disponibilizados pela
+resposta da API do Gemini.
 
 **Decisão de privacidade:** as tabelas técnicas não armazenam o texto da
 pergunta, a resposta gerada nem o conteúdo dos documentos. O vínculo com
@@ -1385,10 +1308,10 @@ execução e usuário.
 
 Os privilégios SQL foram definidos separadamente das políticas RLS:
 
-- `anon`: nenhum privilégio nas três tabelas.
-- `authenticated`: `SELECT` nas três tabelas; a RLS limita as linhas
+-   `anon`: nenhum privilégio nas três tabelas.
+-   `authenticated`: `SELECT` nas três tabelas; a RLS limita as linhas
     visíveis conforme o papel.
-- `service_role`: privilégios completos nas três tabelas para permitir
+-   `service_role`: privilégios completos nas três tabelas para permitir
     que o backend registre as execuções e etapas.
 
 A chave `service_role` ignora a RLS e, por isso, deverá ser utilizada
@@ -1403,22 +1326,22 @@ métricas no servidor.
 
 As decisões de arquitetura consolidadas são:
 
-1. Manter Supabase/PostgreSQL para identidade, perfis, conversas,
-   mensagens, auditoria e métricas operacionais.
-2. Manter ChromaDB como banco vetorial nesta versão; a migração para
-   pgvector não foi decidida.
-3. Utilizar `execution_id` para identificar cada execução técnica e
-   relacionar a resposta do assistente à execução correspondente.
-4. Manter `rag_execution_owners` para associar execução, usuário e,
-   quando aplicável, conversa.
-5. Separar os papéis `admin`, `support` e `collaborator` do acesso de
-   proprietário ao projeto Supabase.
-6. Aplicar defesa em profundidade. Como `service_role` ignora RLS, o
-   backend deve validar identidade, papel e propriedade antes de
-   operações sobre dados de usuário.
-7. Manter o conteúdo de perguntas, respostas e chunks fora das tabelas
-   de telemetria técnica.
-8. Manter a chave `service_role` exclusivamente no backend.
+1.  Manter Supabase/PostgreSQL para identidade, perfis, conversas,
+    mensagens, auditoria e métricas operacionais.
+2.  Manter ChromaDB como banco vetorial nesta versão; a migração para
+    pgvector não foi decidida.
+3.  Utilizar `execution_id` para identificar cada execução técnica e
+    relacionar a resposta do assistente à execução correspondente.
+4.  Manter `rag_execution_owners` para associar execução, usuário e,
+    quando aplicável, conversa.
+5.  Separar os papéis `admin`, `support` e `collaborator` do acesso de
+    proprietário ao projeto Supabase.
+6.  Aplicar defesa em profundidade. Como `service_role` ignora RLS, o
+    backend deve validar identidade, papel e propriedade antes de
+    operações sobre dados de usuário.
+7.  Manter o conteúdo de perguntas, respostas e chunks fora das tabelas
+    de telemetria técnica.
+8.  Manter a chave `service_role` exclusivamente no backend.
 
 As principais atividades restantes são de validação: ampliar os testes
 com contas independentes para os três papéis, verificar tentativas de
@@ -1430,20 +1353,20 @@ marcados como concluídos sem evidência de execução.
 ### 9.15. Implementação dos módulos de banco e métricas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 O módulo `src/database.py` centraliza o cliente administrativo Supabase,
-carregado a partir de `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`.
-A credencial permanece no backend. O cliente é compartilhado e pode ser
+carregado a partir de `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`. A
+credencial permanece no backend. O cliente é compartilhado e pode ser
 renovado quando necessário. Esse cliente não representa a sessão
 individual do colaborador; a autenticação utiliza o cliente próprio
 associado à identidade do usuário.
 
 O módulo `src/metrics.py` concentra as operações de observabilidade:
 
-- `start_execution()` cria o registro em `rag_executions`;
-- `record_stage()` registra as métricas de uma etapa em
-  `rag_stage_metrics`;
-- `finish_execution()` finaliza a execução com estado e duração;
-- `save_execution_owner()` associa a execução ao usuário e à conversa;
-- `get_dashboard_data()` consulta os dados agregados para o painel.
+-   `start_execution()` cria o registro em `rag_executions`;
+-   `record_stage()` registra as métricas de uma etapa em
+    `rag_stage_metrics`;
+-   `finish_execution()` finaliza a execução com estado e duração;
+-   `save_execution_owner()` associa a execução ao usuário e à conversa;
+-   `get_dashboard_data()` consulta os dados agregados para o painel.
 
 As etapas registradas no pipeline integrado são `multi_query`,
 `retriever`, `reranker` e `gemini`. A constraint do banco foi ajustada
@@ -1455,35 +1378,35 @@ entre ambientes.
 
 A associação entre execução e usuário/conversa é mantida em
 `rag_execution_owners`. O identificador `execution_id` também é
-associado à mensagem do assistente, permitindo recuperar no histórico
-as métricas correspondentes à resposta. A persistência de conversas e
+associado à mensagem do assistente, permitindo recuperar no histórico as
+métricas correspondentes à resposta. A persistência de conversas e
 mensagens é realizada no Supabase nos runtimes `cloud` e
 `local_supabase`; no modo `local_demo`, o histórico utiliza SQLite.
 
 As tabelas de métricas armazenam dados técnicos da execução, como
-duração, contagens, score, tokens, modelo, estado e código de erro.
-Não são destinadas a armazenar o texto integral das perguntas,
-respostas ou conteúdo dos chunks.
+duração, contagens, score, tokens, modelo, estado e código de erro. Não
+são destinadas a armazenar o texto integral das perguntas, respostas ou
+conteúdo dos chunks.
 
 ### 9.16. Estado consolidado da Etapa 9 [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A Etapa 9 evoluiu da modelagem inicial para uma integração funcional
-com Supabase Auth e PostgreSQL. A aplicação possui autenticação,
-validação de perfil, controle de sessão, histórico persistente nos
-ambientes integrados ao Supabase e associação das métricas às execuções
-e mensagens. Também possui três runtimes: `cloud`, `local_supabase` e
+A Etapa 9 evoluiu da modelagem inicial para uma integração funcional com
+Supabase Auth e PostgreSQL. A aplicação possui autenticação, validação
+de perfil, controle de sessão, histórico persistente nos ambientes
+integrados ao Supabase e associação das métricas às execuções e
+mensagens. Também possui três runtimes: `cloud`, `local_supabase` e
 `local_demo`.
 
 O painel técnico está disponível para `admin` e `support`, que possuem
 as mesmas permissões funcionais no piloto. Ambos utilizam o assistente,
 consultam somente o próprio histórico e visualizam o Painel Estatístico
 e as métricas técnicas. O papel `collaborator` utiliza o assistente e
-consulta somente o próprio histórico, sem acesso ao painel ou às métricas.
-Embora `admin` já exista como papel e seja reconhecido pela aplicação,
-ainda não possui funcionalidades administrativas exclusivas: não há
-painel para gerenciar usuários, bloquear ou reativar contas. Essas
-funcionalidades permanecem planejadas para uma etapa futura. O histórico
-de conversas é individualizado por usuário.
+consulta somente o próprio histórico, sem acesso ao painel ou às
+métricas. Embora `admin` já exista como papel e seja reconhecido pela
+aplicação, ainda não possui funcionalidades administrativas exclusivas:
+não há painel para gerenciar usuários, bloquear ou reativar contas.
+Essas funcionalidades permanecem planejadas para uma etapa futura. O
+histórico de conversas é individualizado por usuário.
 
 O estado implementado não significa que todos os cenários de
 autorização, isolamento e falha estejam integralmente validados. As
@@ -1505,18 +1428,18 @@ que as consultas realizadas com a identidade do usuário sejam submetidas
 
 O processo de entrada ficou organizado nas seguintes operações:
 
-1. O e-mail e a senha informados na interface são recebidos.
-2. As credenciais são enviadas ao Supabase Auth por meio de
-   `sign_in_with_password()`.
-3. A identidade e a sessão retornadas pelo serviço são recuperadas.
-4. O registro correspondente é consultado em `public.profiles`.
-5. É verificado se a conta está ativa e se o papel pertence ao conjunto
-   permitido pela aplicação: `admin`, `support` ou `collaborator`.
-6. O cliente autenticado, os dados básicos do usuário, o perfil
-   validado e os tokens necessários à sessão no estado do Streamlit.
+1.  O e-mail e a senha informados na interface são recebidos.
+2.  As credenciais são enviadas ao Supabase Auth por meio de
+    `sign_in_with_password()`.
+3.  A identidade e a sessão retornadas pelo serviço são recuperadas.
+4.  O registro correspondente é consultado em `public.profiles`.
+5.  É verificado se a conta está ativa e se o papel pertence ao conjunto
+    permitido pela aplicação: `admin`, `support` ou `collaborator`.
+6.  O cliente autenticado, os dados básicos do usuário, o perfil
+    validado e os tokens necessários à sessão no estado do Streamlit.
 
-A aplicação não considera o usuário autorizado apenas porque o
-Supabase Auth aceitou a senha. A validação do perfil também precisa ser
+A aplicação não considera o usuário autorizado apenas porque o Supabase
+Auth aceitou a senha. A validação do perfil também precisa ser
 concluída. Contas inativas, bloqueadas, sem perfil ou com papel não
 reconhecido não devem prosseguir para o assistente.
 
@@ -1524,23 +1447,23 @@ reconhecido não devem prosseguir para o assistente.
 
 Foram mantidos dois usos distintos do SDK:
 
-- O cliente de autenticação utiliza a chave pública e a sessão individual
-  do usuário. É a identidade utilizada nas operações que devem respeitar
-  as políticas RLS.
-- O cliente administrativo de `src/database.py` utiliza a chave
-  `service_role` e permanece restrito às operações internas do backend,
-  como a persistência da telemetria técnica.
+-   O cliente de autenticação utiliza a chave pública e a sessão
+    individual do usuário. É a identidade utilizada nas operações que
+    devem respeitar as políticas RLS.
+-   O cliente administrativo de `src/database.py` utiliza a chave
+    `service_role` e permanece restrito às operações internas do
+    backend, como a persistência da telemetria técnica.
 
 O cliente administrativo não representa a identidade do colaborador e
-não deve ser utilizado para consultar ou alterar conversas em nome de
-um usuário. A chave `service_role` não deve ser enviada ao navegador,
+não deve ser utilizado para consultar ou alterar conversas em nome de um
+usuário. A chave `service_role` não deve ser enviada ao navegador,
 incluída em componentes visuais ou versionada no repositório.
 
 #### 9.17.2. Duração máxima da sessão [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Foi definida uma duração máxima de dez minutos a partir do login. O controle
-utiliza `time.monotonic()` e não é renovado por atividade do usuário nem
-pela renovação dos tokens do Supabase.
+Foi definida uma duração máxima de dez minutos a partir do login. O
+controle utiliza `time.monotonic()` e não é renovado por atividade do
+usuário nem pela renovação dos tokens do Supabase.
 
 O módulo mantém o instante inicial do login e verifica o tempo decorrido
 antes de liberar o cliente autenticado. Ao atingir o limite, a aplicação
@@ -1554,18 +1477,19 @@ não um temporizador de inatividade.
 
 #### 9.17.3. Integração com app.py [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O `app.py` foi adaptado para apresentar a tela de login antes de inicializar
-e disponibilizar a interface de conversação. Depois da autenticação e
-da validação do perfil, a aplicação libera o fluxo que já existia.
+O `app.py` foi adaptado para apresentar a tela de login antes de
+inicializar e disponibilizar a interface de conversação. Depois da
+autenticação e da validação do perfil, a aplicação libera o fluxo que já
+existia.
 
-Também foram incluídas a identificação da conta autenticada e a ação de logout.
-Ao sair, a sessão do Supabase é encerrada quando possível e os dados
-locais de autenticação e de conversação mantidos na sessão do Streamlit
-são limpos, evitando que o próximo usuário da mesma sessão do navegador
-herde o estado visual anterior.
+Também foram incluídas a identificação da conta autenticada e a ação de
+logout. Ao sair, a sessão do Supabase é encerrada quando possível e os
+dados locais de autenticação e de conversação mantidos na sessão do
+Streamlit são limpos, evitando que o próximo usuário da mesma sessão do
+navegador herde o estado visual anterior.
 
-A integração preservou os recursos existentes: criação e alternância
-de conversas em sessão, perguntas recentes, apresentação imediata da
+A integração preservou os recursos existentes: criação e alternância de
+conversas em sessão, perguntas recentes, apresentação imediata da
 pergunta enviada, respostas em Markdown, fontes em expander, downloads
 dos documentos disponíveis, indicador de processamento, rolagem
 automática e execução do LangGraph com registro das métricas técnicas.
@@ -1575,16 +1499,16 @@ automática e execução do LangGraph com registro das métricas técnicas.
 O fluxo foi validado manualmente pela interface, utilizando a conta
 administrativa inicial. Os testes realizados confirmaram:
 
-- apresentação da tela de login para uma sessão sem autenticação;
-- entrada com credenciais válidas e exibição do perfil;
-- envio de perguntas e apresentação das respostas do RAG;
-- criação e alternância de conversas mantidas na sessão;
-- seleção de perguntas recentes;
-- funcionamento da rolagem automática;
-- logout manual e retorno à tela de login;
-- expiração automática após o limite de dez minutos;
-- retorno à tela de login após a expiração e possibilidade de autenticar
-  novamente.
+-   apresentação da tela de login para uma sessão sem autenticação;
+-   entrada com credenciais válidas e exibição do perfil;
+-   envio de perguntas e apresentação das respostas do RAG;
+-   criação e alternância de conversas mantidas na sessão;
+-   seleção de perguntas recentes;
+-   funcionamento da rolagem automática;
+-   logout manual e retorno à tela de login;
+-   expiração automática após o limite de dez minutos;
+-   retorno à tela de login após a expiração e possibilidade de
+    autenticar novamente.
 
 Durante a validação, também foram enviadas perguntas e realizadas
 navegações pela interface para verificar se a integração de autenticação
@@ -1598,88 +1522,91 @@ diretamente no banco.
 
 #### 9.17.5. Estado atual e próximas atividades [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A autenticação básica e o controle de duração da sessão estão integrados,
-e o fluxo principal foi validado manualmente. A aplicação também conta com
-persistência relacional de conversas e mensagens no Supabase, permitindo a
-recuperação do histórico entre sessões. As execuções são associadas às
-mensagens por `execution_id`, e o vínculo de propriedade é mantido em
-`rag_execution_owners`.
+A autenticação básica e o controle de duração da sessão estão
+integrados, e o fluxo principal foi validado manualmente. A aplicação
+também conta com persistência relacional de conversas e mensagens no
+Supabase, permitindo a recuperação do histórico entre sessões. As
+execuções são associadas às mensagens por `execution_id`, e o vínculo de
+propriedade é mantido em `rag_execution_owners`.
 
 No piloto atual, `admin` e `support` possuem as mesmas permissões
 funcionais: podem utilizar o assistente, consultar somente o próprio
 histórico e acessar o Painel Estatístico e as métricas técnicas. O papel
-`collaborator` utiliza o chat e consulta somente o próprio histórico, sem
-acesso ao painel ou às métricas. O papel `admin` é reconhecido, mas ainda
-não dispõe de painel administrativo nem de operações exclusivas para
-criar, bloquear, reativar ou gerenciar usuários. Essas capacidades são
-uma evolução planejada, não uma funcionalidade implementada. A validação
-funcional abrangente com contas independentes, incluindo tentativas de
-acesso cruzado, continua necessária. Também permanece a revisão dos
-controles do backend que utiliza `service_role`, pois essa credencial
-ignora RLS.
+`collaborator` utiliza o chat e consulta somente o próprio histórico,
+sem acesso ao painel ou às métricas. O papel `admin` é reconhecido, mas
+ainda não dispõe de painel administrativo nem de operações exclusivas
+para criar, bloquear, reativar ou gerenciar usuários. Essas capacidades
+são uma evolução planejada, não uma funcionalidade implementada. A
+validação funcional abrangente com contas independentes, incluindo
+tentativas de acesso cruzado, continua necessária. Também permanece a
+revisão dos controles do backend que utiliza `service_role`, pois essa
+credencial ignora RLS.
 
 O provisionamento e o gerenciamento administrativo de contas integram a
-evolução funcional da aplicação. Os ajustes visuais adicionais permanecem
-como refinamentos posteriores, sem substituir a prioridade das validações
-de autorização, isolamento e segurança.
-
-
+evolução funcional da aplicação. Os ajustes visuais adicionais
+permanecem como refinamentos posteriores, sem substituir a prioridade
+das validações de autorização, isolamento e segurança.
 
 ## 10. Padronização do código, interface e operação da aplicação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O código-fonte mantém os comentários explicativos já existentes. As novas
-implementações devem complementar essas explicações, sem apagar ou resumir
-comentários anteriores. A documentação deve priorizar blocos funcionais,
-funções, decisões técnicas, entradas e saídas e pontos seguros de manutenção,
-sem inserir comentários redundantes em todas as linhas.
+O código-fonte mantém os comentários explicativos já existentes. As
+novas implementações devem complementar essas explicações, sem apagar ou
+resumir comentários anteriores. A documentação deve priorizar blocos
+funcionais, funções, decisões técnicas, entradas e saídas e pontos
+seguros de manutenção, sem inserir comentários redundantes em todas as
+linhas.
 
-No `app.py`, os blocos de navegação, painel estatístico, estado das conversas,
-renderização das mensagens e execução do RAG devem possuir comentários que
-permitam localizar rapidamente cada responsabilidade pelo recurso de busca
-do VS Code (`Ctrl+Shift+F`). Nos módulos menores, os comentários existentes
-permanecem e são complementados quando necessário. Todo novo arquivo também
-deve nascer com documentação didática em português.
+No `app.py`, os blocos de navegação, painel estatístico, estado das
+conversas, renderização das mensagens e execução do RAG devem possuir
+comentários que permitam localizar rapidamente cada responsabilidade
+pelo recurso de busca do VS Code (`Ctrl+Shift+F`). Nos módulos menores,
+os comentários existentes permanecem e são complementados quando
+necessário. Todo novo arquivo também deve nascer com documentação
+didática em português.
 
 ### 10.1. Nomenclatura dos painéis [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-- **Painel de métricas:** expander exibido junto à resposta do assistente,
-  contendo os detalhes da execução específica (Retriever, Reranker, Gemini,
-  tokens e tempos).
-- **Painel estatístico:** página independente para indicadores agregados,
-  gráficos e tabelas sobre a operação da plataforma.
+-   **Painel de métricas:** expander exibido junto à resposta do
+    assistente, contendo os detalhes da execução específica (Retriever,
+    Reranker, Gemini, tokens e tempos).
+-   **Painel estatístico:** página independente para indicadores
+    agregados, gráficos e tabelas sobre a operação da plataforma.
 
-A nomenclatura visual do menu do Streamlit foi alinhada para “Painel
-estatístico”.
+A nomenclatura visual do menu do Streamlit foi alinhada para "Painel
+estatístico".
 
 ### 10.2. Escopo de acesso definido para o piloto [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-- `admin`: utiliza o assistente, consulta exclusivamente as próprias conversas
-  e visualiza o Painel Estatístico e as métricas técnicas. No piloto, não
-  possui funcionalidades administrativas exclusivas nem gerencia usuários.
-- `support`: possui as mesmas permissões funcionais de `admin` no piloto:
-  utiliza o assistente, consulta exclusivamente as próprias conversas e
-  visualiza o Painel Estatístico e as métricas técnicas.
-- `collaborator`: utiliza o assistente e consulta exclusivamente as próprias
-  conversas e mensagens; não acessa métricas nem o painel estatístico.
+-   `admin`: utiliza o assistente, consulta exclusivamente as próprias
+    conversas e visualiza o Painel Estatístico e as métricas técnicas.
+    No piloto, não possui funcionalidades administrativas exclusivas nem
+    gerencia usuários.
+-   `support`: possui as mesmas permissões funcionais de `admin` no
+    piloto: utiliza o assistente, consulta exclusivamente as próprias
+    conversas e visualiza o Painel Estatístico e as métricas técnicas.
+-   `collaborator`: utiliza o assistente e consulta exclusivamente as
+    próprias conversas e mensagens; não acessa métricas nem o painel
+    estatístico.
 
-O histórico normal da aplicação não concede acesso global às conversas de
-terceiros a nenhum dos três papéis. Uma eventual funcionalidade futura de
-auditoria ou consulta de conversas de terceiros deverá ser separada e possuir
-regras próprias de autorização.
+O histórico normal da aplicação não concede acesso global às conversas
+de terceiros a nenhum dos três papéis. Uma eventual funcionalidade
+futura de auditoria ou consulta de conversas de terceiros deverá ser
+separada e possuir regras próprias de autorização.
 
-O acesso ao painel Supabase é independente da conta do Assistente Corporativo.
-Uma conta de suporte ou colaborador no aplicativo não recebe, por isso,
-permissão de acesso ao projeto Supabase. Como o backend utiliza `service_role`,
-a autorização precisa ser aplicada explicitamente no servidor antes de cada
-consulta ou operação protegida.
+O acesso ao painel Supabase é independente da conta do Assistente
+Corporativo. Uma conta de suporte ou colaborador no aplicativo não
+recebe, por isso, permissão de acesso ao projeto Supabase. Como o
+backend utiliza `service_role`, a autorização precisa ser aplicada
+explicitamente no servidor antes de cada consulta ou operação protegida.
 
 ### 10.3. Persistência e isolamento do histórico [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 As tabelas `conversations` e `messages` são utilizadas para persistir o
-histórico relacional. As operações de listagem, leitura, renomeação e gravação
-devem restringir os registros ao `user_id` autenticado, independentemente do
-papel. A utilização de `service_role` no backend exige filtros e verificações
-explícitas, pois essa credencial ignora RLS.
+histórico relacional. As operações de listagem, leitura, renomeação e
+gravação devem restringir os registros ao `user_id` autenticado,
+independentemente do papel. A utilização de `service_role` no backend
+exige filtros e verificações explícitas, pois essa credencial ignora
+RLS.
 
 A associação entre uma mensagem e sua execução RAG é realizada por
 `execution_id` quando disponível. A implementação deve preservar as
@@ -1687,36 +1614,40 @@ funcionalidades existentes da interface, incluindo fontes e recursos de
 apresentação das métricas conforme o papel autorizado.
 
 A persistência relacional do histórico e a associação das mensagens às
-execuções RAG já estão implementadas. Permanecem como atividades de validação
-os testes de isolamento e permissões dos três perfis e a revisão das políticas
-de segurança. A avaliação de ChromaDB versus PostgreSQL com pgvector continua
-como possibilidade futura, sem decisão de migração. A implantação da V1 e a
-publicação no Streamlit Community Cloud foram concluídas.
+execuções RAG já estão implementadas. Permanecem como atividades de
+validação os testes de isolamento e permissões dos três perfis e a
+revisão das políticas de segurança. A avaliação de ChromaDB versus
+PostgreSQL com pgvector continua como possibilidade futura, sem decisão
+de migração. A implantação da V1 e a publicação no Streamlit Community
+Cloud foram concluídas.
 
 ### 10.4. Associação das métricas às mensagens e recuperação no histórico [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Após a integração da persistência das métricas do RAG, foi iniciada a validação da
-apresentação dessas informações junto às respostas do assistente. Durante os
-testes, foi identificado que as métricas eram gravadas no banco de dados, mas nem
-sempre eram exibidas corretamente na interface, principalmente ao navegar
-entre o chat e o painel estatístico ou ao recuperar conversas anteriores.
+Após a integração da persistência das métricas do RAG, foi iniciada a
+validação da apresentação dessas informações junto às respostas do
+assistente. Durante os testes, foi identificado que as métricas eram
+gravadas no banco de dados, mas nem sempre eram exibidas corretamente na
+interface, principalmente ao navegar entre o chat e o painel estatístico
+ou ao recuperar conversas anteriores.
 
 A investigação identificou três pontos principais:
 
-- O módulo `history.py` recuperava as mensagens sem consultar as tabelas
-  `rag_stage_metrics` e `rag_executions` para reconstruir as métricas.
-- A mensagem do assistente não recebia diretamente o `execution_id` da
-  execução que produziu a resposta.
-- A sincronização do `app.py`, ao retornar do painel estatístico, podia
-  substituir métricas recuperadas do banco por valores vazios ou nulos
-  mantidos no estado da sessão.
+-   O módulo `history.py` recuperava as mensagens sem consultar as
+    tabelas `rag_stage_metrics` e `rag_executions` para reconstruir as
+    métricas.
+-   A mensagem do assistente não recebia diretamente o `execution_id` da
+    execução que produziu a resposta.
+-   A sincronização do `app.py`, ao retornar do painel estatístico,
+    podia substituir métricas recuperadas do banco por valores vazios ou
+    nulos mantidos no estado da sessão.
 
 #### 10.4.1. Associação entre mensagens e execuções [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A coluna `execution_id` foi adicionada à tabela `public.messages`, e um índice
-parcial foi criado para facilitar a consulta das mensagens associadas a execuções:
+A coluna `execution_id` foi adicionada à tabela `public.messages`, e um
+índice parcial foi criado para facilitar a consulta das mensagens
+associadas a execuções:
 
-```sql
+``` sql
 ALTER TABLE public.messages
     ADD COLUMN IF NOT EXISTS execution_id uuid;
 
@@ -1726,147 +1657,162 @@ CREATE INDEX IF NOT EXISTS idx_messages_execution_id
 ```
 
 A alteração permite relacionar diretamente uma mensagem de resposta à
-execução registrada em `rag_executions`, que possui as métricas individuais
-armazenadas em `rag_stage_metrics`.
+execução registrada em `rag_executions`, que possui as métricas
+individuais armazenadas em `rag_stage_metrics`.
 
 #### 10.4.2. Persistência e recuperação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-No `background_jobs.py`, o processo de persistência foi ajustado para encaminhar
-o `execution_id` ao salvamento da resposta do assistente. Assim, novas
-mensagens podem manter a referência direta à execução correspondente.
+No `background_jobs.py`, o processo de persistência foi ajustado para
+encaminhar o `execution_id` ao salvamento da resposta do assistente.
+Assim, novas mensagens podem manter a referência direta à execução
+correspondente.
 
-No `history.py`, a recuperação foi ampliada para consultar o identificador da
-execução, buscar as métricas das etapas e recuperar a duração total e o estado
-em `rag_executions`. Os dados são organizados para utilização pelo componente
-de apresentação de métricas. O parâmetro `execution_id` foi mantido opcional
-na gravação de mensagens, preservando a compatibilidade com registros sem
-execução associada.
+No `history.py`, a recuperação foi ampliada para consultar o
+identificador da execução, buscar as métricas das etapas e recuperar a
+duração total e o estado em `rag_executions`. Os dados são organizados
+para utilização pelo componente de apresentação de métricas. O parâmetro
+`execution_id` foi mantido opcional na gravação de mensagens,
+preservando a compatibilidade com registros sem execução associada.
 
 #### 10.4.3. Sincronização da interface [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-No `app.py`, a sincronização executada ao retornar do painel estatístico foi
-corrigida. As métricas recuperadas do histórico passaram a ser preservadas,
-e os dados mantidos em memória são utilizados como alternativa quando o
-histórico não fornece informações de execução.
+No `app.py`, a sincronização executada ao retornar do painel estatístico
+foi corrigida. As métricas recuperadas do histórico passaram a ser
+preservadas, e os dados mantidos em memória são utilizados como
+alternativa quando o histórico não fornece informações de execução.
 
 #### 10.4.4. Validação e resultado [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Após a substituição dos módulos corrigidos, foram realizados testes manuais
-pela interface, incluindo envio de novas perguntas, apresentação das métricas,
-navegação para o painel estatístico durante o processamento, retorno ao chat
-e recuperação das informações no histórico.
+Após a substituição dos módulos corrigidos, foram realizados testes
+manuais pela interface, incluindo envio de novas perguntas, apresentação
+das métricas, navegação para o painel estatístico durante o
+processamento, retorno ao chat e recuperação das informações no
+histórico.
 
 A compilação sintática dos três módulos alterados (`history.py`,
-`background_jobs.py` e `app.py`) foi validada sem erros. Essa verificação não
-substitui uma bateria automatizada de integração com o Supabase.
+`background_jobs.py` e `app.py`) foi validada sem erros. Essa
+verificação não substitui uma bateria automatizada de integração com o
+Supabase.
 
 O comportamento observado passou a corresponder ao esperado nos cenários
-exercitados. Algumas mensagens antigas continuam sem métricas porque foram
-gravadas antes da implementação da associação direta por `execution_id`.
-Não foi realizado preenchimento artificial desses identificadores, pois isso
-poderia associar uma resposta a uma execução incorreta.
+exercitados. Algumas mensagens antigas continuam sem métricas porque
+foram gravadas antes da implementação da associação direta por
+`execution_id`. Não foi realizado preenchimento artificial desses
+identificadores, pois isso poderia associar uma resposta a uma execução
+incorreta.
 
 #### 10.4.5. Regras de acesso [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 A apresentação das métricas individuais permanece subordinada aos papéis
 definidos para a aplicação:
 
-- `admin`: pode utilizar o assistente, consultar suas próprias conversas e
-  visualizar o Painel Estatístico e as métricas técnicas. No piloto, ainda
-  não possui funcionalidades administrativas exclusivas nem administra usuários.
-- `support`: possui as mesmas permissões funcionais de `admin` no piloto:
-  utiliza o assistente, consulta suas próprias conversas e visualiza o Painel
-  Estatístico e as métricas técnicas.
-- `collaborator`: pode utilizar o assistente e consultar exclusivamente
-  suas próprias conversas, sem acesso às métricas.
+-   `admin`: pode utilizar o assistente, consultar suas próprias
+    conversas e visualizar o Painel Estatístico e as métricas técnicas.
+    No piloto, ainda não possui funcionalidades administrativas
+    exclusivas nem administra usuários.
+-   `support`: possui as mesmas permissões funcionais de `admin` no
+    piloto: utiliza o assistente, consulta suas próprias conversas e
+    visualiza o Painel Estatístico e as métricas técnicas.
+-   `collaborator`: pode utilizar o assistente e consultar
+    exclusivamente suas próprias conversas, sem acesso às métricas.
 
-O painel estatístico apresenta indicadores agregados da operação; o painel
-de métricas apresenta detalhes técnicos de uma execução específica. O
-histórico normal não concede acesso global às conversas de terceiros.
+O painel estatístico apresenta indicadores agregados da operação; o
+painel de métricas apresenta detalhes técnicos de uma execução
+específica. O histórico normal não concede acesso global às conversas de
+terceiros.
 
 #### 10.4.6. Estado atual [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A persistência e a recuperação das métricas foram ajustadas para manter a
-associação entre a mensagem de resposta e sua execução RAG. Os testes
+A persistência e a recuperação das métricas foram ajustadas para manter
+a associação entre a mensagem de resposta e sua execução RAG. Os testes
 funcionais realizados indicaram comportamento adequado nas situações
 verificadas.
 
 Permanecem como atividades de validação a conferência sistemática dos
 identificadores nas três tabelas, os testes de falha de persistência e a
-validação de autorização com contas distintas para os três papéis.
-## 11. Consolidação da V1 e evolução do produto [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+validação de autorização com contas distintas para os três papéis. \##
+11. Consolidação da V1 e evolução do produto
+[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 ### 11.1. Encerramento da implantação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A implantação inicial da V1 no Streamlit Community Cloud foi concluída. A
-aplicação está publicada e reúne a interface Streamlit, o pipeline RAG
-orquestrado pelo LangGraph, a autenticação pelo Supabase Auth, a persistência
-relacional de conversas e mensagens e a telemetria técnica das execuções.
+A implantação inicial da V1 no Streamlit Community Cloud foi concluída.
+A aplicação está publicada e reúne a interface Streamlit, o pipeline RAG
+orquestrado pelo LangGraph, a autenticação pelo Supabase Auth, a
+persistência relacional de conversas e mensagens e a telemetria técnica
+das execuções.
 
-A publicação permitiu utilizar a aplicação fora do ambiente local, observar
-o comportamento real do processamento e persistir dados de execução no
-Supabase. A etapa de implantação foi encerrada, dando início à
-evolução funcional, sem interpretar esse marco como certificação definitiva
-de estabilidade ou encerramento de todas as validações de segurança.
+A publicação permitiu utilizar a aplicação fora do ambiente local,
+observar o comportamento real do processamento e persistir dados de
+execução no Supabase. A etapa de implantação foi encerrada, dando início
+à evolução funcional, sem interpretar esse marco como certificação
+definitiva de estabilidade ou encerramento de todas as validações de
+segurança.
 
 ### 11.2. Ocorrência operacional no Streamlit Community Cloud [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Durante a operação, houve uma ocorrência pontual em que os logs
-esperados do processamento RAG deixaram de aparecer. A aplicação continuava
-publicada, mas não apresentava os registros de execução esperados. Após a reinicialização da aplicação pelo Streamlit Community Cloud, os logs
-voltaram a aparecer e o processamento foi retomado.
+esperados do processamento RAG deixaram de aparecer. A aplicação
+continuava publicada, mas não apresentava os registros de execução
+esperados. Após a reinicialização da aplicação pelo Streamlit Community
+Cloud, os logs voltaram a aparecer e o processamento foi retomado.
 
 O arquivo de logs posterior à reinicialização registrou duas execuções
 completas. A primeira levou aproximadamente 54,65 segundos e a segunda
 aproximadamente 5,41 segundos. Nas duas execuções foram registrados o
-encerramento do grafo, a persistência das métricas, a gravação da resposta no
-Supabase e a finalização do worker com status `success`. Na segunda execução,
-o resultado registrou cinco documentos processados.
+encerramento do grafo, a persistência das métricas, a gravação da
+resposta no Supabase e a finalização do worker com status `success`. Na
+segunda execução, o resultado registrou cinco documentos processados.
 
 A diferença de duração pode estar relacionada à inicialização ou ao
-aquecimento dos componentes, mas essa hipótese não foi comprovada. A causa
-raiz da ausência anterior de logs também não foi identificada. Portanto,
-o reboot foi registrado como procedimento que restabeleceu o funcionamento
-observado, e não como correção definitiva. Como a reinicialização pode reprocessar dependências e inicializar novamente
-os modelos, é esperado que a recuperação possa levar mais tempo.
+aquecimento dos componentes, mas essa hipótese não foi comprovada. A
+causa raiz da ausência anterior de logs também não foi identificada.
+Portanto, o reboot foi registrado como procedimento que restabeleceu o
+funcionamento observado, e não como correção definitiva. Como a
+reinicialização pode reprocessar dependências e inicializar novamente os
+modelos, é esperado que a recuperação possa levar mais tempo.
 
 ### 11.3. Instrumentação diagnóstica preparada [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Para permitir uma investigação mais precisa caso a ocorrência se repita,
-foi preparada uma versão diagnóstica de `src/background_jobs.py`, baseada no
-arquivo vigente obtido do repositório GitHub no momento da preparação. A
-instrumentação acrescenta eventos com timestamp UTC e `flush=True` em etapas
-como início do worker, gravação inicial em `rag_executions`, associação de
-propriedade, importação do grafo, chamada a `rag_graph.invoke()`, persistência
-das métricas, atualização da execução e gravação da resposta.
+foi preparada uma versão diagnóstica de `src/background_jobs.py`,
+baseada no arquivo vigente obtido do repositório GitHub no momento da
+preparação. A instrumentação acrescenta eventos com timestamp UTC e
+`flush=True` em etapas como início do worker, gravação inicial em
+`rag_executions`, associação de propriedade, importação do grafo,
+chamada a `rag_graph.invoke()`, persistência das métricas, atualização
+da execução e gravação da resposta.
 
 A versão diagnóstica foi compilada sintaticamente. Ela foi entregue como
-arquivo separado para eventual substituição controlada, mas sua preparação
-não significa que tenha sido implantada no Streamlit Cloud ou incorporada ao
-repositório. Não houve commit nem push dessa instrumentação. A versão publicada permaneceu
-sem alterações preventivas enquanto não havia evidência que justificasse uma correção.
+arquivo separado para eventual substituição controlada, mas sua
+preparação não significa que tenha sido implantada no Streamlit Cloud ou
+incorporada ao repositório. Não houve commit nem push dessa
+instrumentação. A versão publicada permaneceu sem alterações preventivas
+enquanto não havia evidência que justificasse uma correção.
 
 ### 11.4. Reorganização do Painel Estatístico [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A apresentação dos indicadores operacionais foi reorganizada. A distribuição
-dos estados passou a ser apresentada na tabela **Execuções e resultados**,
-na coluna esquerda, contemplando total de execuções consultadas,
-concluídas (`success`), com erro (`error`), sem documentos
-(`no_documents`) e em andamento (`running`). Na coluna direita permanece a
-tabela **Desempenho por etapa**, com quantidade de registros, tempo médio,
-entradas e saídas de cada etapa do pipeline.
+A apresentação dos indicadores operacionais foi reorganizada. A
+distribuição dos estados passou a ser apresentada na tabela **Execuções
+e resultados**, na coluna esquerda, contemplando total de execuções
+consultadas, concluídas (`success`), com erro (`error`), sem documentos
+(`no_documents`) e em andamento (`running`). Na coluna direita permanece
+a tabela **Desempenho por etapa**, com quantidade de registros, tempo
+médio, entradas e saídas de cada etapa do pipeline.
 
-O gráfico de barras de distribuição de status foi substituído por um gráfico de
-linha **Quantidade de execuções por dia**, com janela de 30 dias. A série
-agrega pela data local de Brasília e inclui dias sem registros com valor
-zero. A consulta permanece limitada às últimas 500 execuções dentro da
-janela; os totais e a série representam os registros retornados por esse
-limite, não necessariamente todo o histórico em cenários de volume superior.
+O gráfico de barras de distribuição de status foi substituído por um
+gráfico de linha **Quantidade de execuções por dia**, com janela de 30
+dias. A série agrega pela data local de Brasília e inclui dias sem
+registros com valor zero. A consulta permanece limitada às últimas 500
+execuções dentro da janela; os totais e a série representam os registros
+retornados por esse limite, não necessariamente todo o histórico em
+cenários de volume superior.
 
-Os timestamps permanecem armazenados em UTC. A conversão para UTC-3 ocorre exclusivamente na camada de apresentação do `app.py`. Valores com
+Os timestamps permanecem armazenados em UTC. A conversão para UTC-3
+ocorre exclusivamente na camada de apresentação do `app.py`. Valores com
 fuso explícito são convertidos a partir do offset informado; valores sem
-fuso são interpretados como UTC, conforme o padrão de gravação adotado. O
-histórico apresenta o campo **Início (UTC-3)** no formato
+fuso são interpretados como UTC, conforme o padrão de gravação adotado.
+O histórico apresenta o campo **Início (UTC-3)** no formato
 `dd/mm/aaaa hh:mm:ss`. A conversão não altera os valores persistidos.
 
 A telemetria agregada permanece separada do conteúdo das conversas. O
@@ -1877,158 +1823,355 @@ identificadores de usuários.
 
 A aplicação utiliza nomenclatura distinta para duas áreas:
 
-- **Painel Estatístico:** página de indicadores agregados, gráficos e
-  tabelas sobre a operação da plataforma.
-- **Painel de métricas:** expander associado a uma resposta específica, com
-  detalhes técnicos daquela execução, incluindo etapas do Retriever,
-  Reranker e Gemini, documentos, scores, tempos e tokens quando disponíveis.
+-   **Painel Estatístico:** página de indicadores agregados, gráficos e
+    tabelas sobre a operação da plataforma.
+-   **Painel de métricas:** expander associado a uma resposta
+    específica, com detalhes técnicos daquela execução, incluindo etapas
+    do Retriever, Reranker e Gemini, documentos, scores, tempos e tokens
+    quando disponíveis.
 
 Essa separação evita confundir indicadores operacionais globais com os
 detalhes de uma execução individual.
 
 ### 11.6. Próxima fase de evolução [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A evolução do produto está organizada em entregas incrementais. No piloto,
-`admin` e `support` possuem as mesmas permissões funcionais; `collaborator`
-utiliza o assistente e consulta somente o próprio histórico, sem acesso às
-métricas.
+A evolução do produto está organizada em entregas incrementais. No
+piloto, `admin` e `support` possuem as mesmas permissões funcionais;
+`collaborator` utiliza o assistente e consulta somente o próprio
+histórico, sem acesso às métricas.
 
 A sequência planejada é:
 
-1. **Validação de autorização e isolamento:** exercitar os três papéis com
-   contas distintas, confirmar o acesso ao próprio histórico e verificar
-   que `collaborator` não acessa métricas nem painéis técnicos.
-2. **Painel administrativo exclusivo de `admin`:** implementar futuramente
-   as funcionalidades que diferenciarão o administrador de `support`,
-   incluindo gerenciamento de usuários e acessos. Esse painel ainda não
-   existe; no piloto, `admin` e `support` permanecem equivalentes nas
-   permissões funcionais disponíveis.
-3. **Expansão da base de conhecimento:** evoluir além do cenário inicial de
-   viagens e despesas, incorporando documentos de diferentes áreas,
-   departamentos e assuntos da empresa.
-4. **Controle granular de acesso ao conhecimento:** definir permissões por
-   usuário, perfil, departamento, categoria documental e nível de
-   confidencialidade. Os filtros deverão ser aplicados antes da recuperação
-   e da geração, impedindo que documentos não autorizados entrem no contexto
-   do modelo. Conteúdos sensíveis, como dados pessoais e salariais, exigirão
-   regras específicas e testes de acesso direto e indireto.
-5. **Revisão de segurança:** revisar políticas RLS, filtros nas operações
-   com `service_role`, autenticação, autorização, persistência e auditoria.
-6. **Observabilidade e desempenho:** acompanhar os modos `local_demo`,
-   `local_supabase` e `cloud`, observando inicialização, carregamento dos
-   modelos, latência e comportamento após reinicializações.
-7. **Avaliação futura do ChromaDB versus PostgreSQL com pgvector:** comparar
-   desempenho, qualidade da busca, persistência, manutenção, custos e
-   integração com Supabase antes de decidir por eventual migração.
+1.  **Validação de autorização e isolamento:** exercitar os três papéis
+    com contas distintas, confirmar o acesso ao próprio histórico e
+    verificar que `collaborator` não acessa métricas nem painéis
+    técnicos.
+2.  **Painel administrativo exclusivo de `admin`:** implementar
+    futuramente as funcionalidades que diferenciarão o administrador de
+    `support`, incluindo gerenciamento de usuários e acessos. Esse
+    painel ainda não existe; no piloto, `admin` e `support` permanecem
+    equivalentes nas permissões funcionais disponíveis.
+3.  **Expansão da base de conhecimento:** evoluir além do cenário
+    inicial de viagens e despesas, incorporando documentos de diferentes
+    áreas, departamentos e assuntos da empresa.
+4.  **Controle granular de acesso ao conhecimento:** definir permissões
+    por usuário, perfil, departamento, categoria documental e nível de
+    confidencialidade. Os filtros deverão ser aplicados antes da
+    recuperação e da geração, impedindo que documentos não autorizados
+    entrem no contexto do modelo. Conteúdos sensíveis, como dados
+    pessoais e salariais, exigirão regras específicas e testes de acesso
+    direto e indireto.
+5.  **Revisão de segurança:** revisar políticas RLS, filtros nas
+    operações com `service_role`, autenticação, autorização,
+    persistência e auditoria.
+6.  **Observabilidade e desempenho:** acompanhar os modos `local_demo`,
+    `local_supabase` e `cloud`, observando inicialização, carregamento
+    dos modelos, latência e comportamento após reinicializações.
+7.  **Avaliação futura do ChromaDB versus PostgreSQL com pgvector:**
+    comparar desempenho, qualidade da busca, persistência, manutenção,
+    custos e integração com Supabase antes de decidir por eventual
+    migração.
 
-A migração para pgvector permanece como hipótese técnica, não como decisão
-assumida. O ChromaDB atual será utilizado como referência, e os resultados
-dos experimentos de MultiQuery serão considerados antes de qualquer proposta
-de mudança. A migração somente será realizada se houver benefício técnico
-demonstrável e um plano de migração e retorno controlados.
+A migração para pgvector permanece como hipótese técnica, não como
+decisão assumida. O ChromaDB atual será utilizado como referência, e os
+resultados dos experimentos de MultiQuery serão considerados antes de
+qualquer proposta de mudança. A migração somente será realizada se
+houver benefício técnico demonstrável e um plano de migração e retorno
+controlados.
 
 Também permanecem pendentes a revisão da auditoria de autenticação, o
-tratamento de erros, a validação das políticas de segurança e os testes de
-isolamento multiusuário.
+tratamento de erros, a validação das políticas de segurança e os testes
+de isolamento multiusuário.
 
 ### 11.7. Princípio de manutenção [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 A manutenção segue uma abordagem incremental: preservar o comportamento
-validado, obter evidências antes de alterar o código, testar cada mudança
-e atualizar a documentação conforme o comportamento efetivamente observado.
-O registro distingue funcionalidades implementadas, testes executados,
-hipóteses e atividades planejadas.
+validado, obter evidências antes de alterar o código, testar cada
+mudança e atualizar a documentação conforme o comportamento efetivamente
+observado. O registro distingue funcionalidades implementadas, testes
+executados, hipóteses e atividades planejadas.
 
 ## 11.8. Configuração e identificação dos ambientes de execução [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A identificação do ambiente foi centralizada em `src/runtime_config.py`. O módulo
-consulta as configurações disponíveis e define o modo de execução antes da
-inicialização dos componentes da aplicação. São aceitos três valores para
-`APP_RUNTIME`:
+A identificação do ambiente foi centralizada em `src/runtime_config.py`.
+O módulo consulta as configurações disponíveis e define o modo de
+execução antes da inicialização dos componentes da aplicação. São
+aceitos três valores para `APP_RUNTIME`:
 
-| Valor | Finalidade |
-|---|---|
-| `local_demo` | Demonstração local sem autenticação nem persistência Supabase. |
-| `local_supabase` | Execução local integrada à autenticação e à persistência Supabase. |
-| `cloud` | Execução hospedada no Streamlit Community Cloud, integrada ao Supabase. |
+  -----------------------------------------------------------------------
+  Valor                               Finalidade
+  ----------------------------------- -----------------------------------
+  `local_demo`                        Demonstração local sem autenticação
+                                      nem persistência Supabase.
 
-A função `read_setting()` procura cada configuração nesta ordem: variáveis de
-ambiente do sistema operacional, arquivo `.env` carregado pelo `python-dotenv`
-e Secrets do Streamlit. Quando `APP_RUNTIME` está definido, seu valor tem
-prioridade sobre a detecção automática. Um valor fora da lista permitida
-interrompe a inicialização com `ValueError`.
+  `local_supabase`                    Execução local integrada à
+                                      autenticação e à persistência
+                                      Supabase.
 
-Quando `APP_RUNTIME` não está definido, o módulo verifica as três configurações
-necessárias ao Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e
-`SUPABASE_SERVICE_ROLE_KEY`). Se todas estiverem presentes, o modo retornado é
-`local_supabase`. Se nenhuma estiver presente, o modo retornado é `local_demo`.
-Uma configuração Supabase parcial é tratada como erro de configuração, em vez
-de ser silenciosamente interpretada como demonstração.
+  `cloud`                             Execução hospedada no Streamlit
+                                      Community Cloud, integrada ao
+                                      Supabase.
+  -----------------------------------------------------------------------
+
+A função `read_setting()` procura cada configuração nesta ordem:
+variáveis de ambiente do sistema operacional, arquivo `.env` carregado
+pelo `python-dotenv` e Secrets do Streamlit. Quando `APP_RUNTIME` está
+definido, seu valor tem prioridade sobre a detecção automática. Um valor
+fora da lista permitida interrompe a inicialização com `ValueError`.
+
+Quando `APP_RUNTIME` não está definido, o módulo verifica as três
+configurações necessárias ao Supabase (`SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SERVICE_ROLE_KEY`). Se todas
+estiverem presentes, o modo retornado é `local_supabase`. Se nenhuma
+estiver presente, o modo retornado é `local_demo`. Uma configuração
+Supabase parcial é tratada como erro de configuração, em vez de ser
+silenciosamente interpretada como demonstração.
 
 ### 11.8.1. Configuração em cada ambiente [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 **Demonstração local (`local_demo`).** O arquivo `.env` deve conter
-`APP_RUNTIME=local_demo` e `GEMINI_API_KEY`. Nesse modo, a aplicação não exige
-login e utiliza o armazenamento local previsto para a demonstração. Mesmo que
-existam credenciais Supabase no ambiente, a seleção explícita de
-`local_demo` tem prioridade.
+`APP_RUNTIME=local_demo` e `GEMINI_API_KEY`. Nesse modo, a aplicação não
+exige login e utiliza o armazenamento local previsto para a
+demonstração. Mesmo que existam credenciais Supabase no ambiente, a
+seleção explícita de `local_demo` tem prioridade.
 
-**Desenvolvimento local integrado (`local_supabase`).** O arquivo `.env` deve
-conter `GEMINI_API_KEY` e as três configurações Supabase. A linha
-`APP_RUNTIME=local_demo` deve ser removida ou comentada. Não é obrigatório
-declarar `APP_RUNTIME=local_supabase`, pois a presença do conjunto completo
-de credenciais identifica esse modo automaticamente quando não há seleção
-explícita.
+**Desenvolvimento local integrado (`local_supabase`).** O arquivo `.env`
+deve conter `GEMINI_API_KEY` e as três configurações Supabase. A linha
+`APP_RUNTIME=local_demo` deve ser removida ou comentada. Não é
+obrigatório declarar `APP_RUNTIME=local_supabase`, pois a presença do
+conjunto completo de credenciais identifica esse modo automaticamente
+quando não há seleção explícita.
 
-**Streamlit Community Cloud (`cloud`).** As configurações devem ser cadastradas
-em **Settings → Secrets**. Para que o log e a variável interna indiquem
-explicitamente o ambiente hospedado, deve ser definido `APP_RUNTIME = "cloud"`
-junto das credenciais Gemini e Supabase. Não é necessário criar ou enviar um
-arquivo `.env` para o Cloud. A seleção explícita `cloud` prevalece sobre a
-detecção automática das credenciais.
+**Streamlit Community Cloud (`cloud`).** As configurações devem ser
+cadastradas em **Settings → Secrets**. Para que o log e a variável
+interna indiquem explicitamente o ambiente hospedado, deve ser definido
+`APP_RUNTIME = "cloud"` junto das credenciais Gemini e Supabase. Não é
+necessário criar ou enviar um arquivo `.env` para o Cloud. A seleção
+explícita `cloud` prevalece sobre a detecção automática das credenciais.
 
-O nome `cloud` identifica o contexto de execução configurado pela aplicação;
-não altera o provedor de autenticação nem substitui o Supabase. Como
-`AUTH_ENABLED` e `SUPABASE_ENABLED` são definidos como `not IS_LOCAL_DEMO`,
-ambos permanecem ativos nos modos `local_supabase` e `cloud`. Somente
-`local_demo` desativa autenticação e integração Supabase.
+O nome `cloud` identifica o contexto de execução configurado pela
+aplicação; não altera o provedor de autenticação nem substitui o
+Supabase. Como `AUTH_ENABLED` e `SUPABASE_ENABLED` são definidos como
+`not IS_LOCAL_DEMO`, ambos permanecem ativos nos modos `local_supabase`
+e `cloud`. Somente `local_demo` desativa autenticação e integração
+Supabase.
 
 ### 11.8.2. Diagnóstico [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Ao carregar o módulo, a aplicação registra somente o modo identificado, por
-meio da mensagem `[RUNTIME] Ambiente identificado: <modo>`. Esse registro
-permite conferir se a configuração foi interpretada como esperado sem expor
-chaves ou credenciais. A mensagem é emitida na inicialização do módulo e
-pode reaparecer após reinicialização ou novo processo; não representa, por si
-só, uma execução do pipeline RAG.
+Ao carregar o módulo, a aplicação registra somente o modo identificado,
+por meio da mensagem `[RUNTIME] Ambiente identificado: <modo>`. Esse
+registro permite conferir se a configuração foi interpretada como
+esperado sem expor chaves ou credenciais. A mensagem é emitida na
+inicialização do módulo e pode reaparecer após reinicialização ou novo
+processo; não representa, por si só, uma execução do pipeline RAG.
 
-A identificação do runtime deve ser analisada separadamente das métricas de
-inicialização da interface, autenticação, carregamento do histórico e execução
-RAG. O valor do runtime descreve a configuração selecionada, não o tempo de
-processamento nem o estado de uma pergunta específica.
+A identificação do runtime deve ser analisada separadamente das métricas
+de inicialização da interface, autenticação, carregamento do histórico e
+execução RAG. O valor do runtime descreve a configuração selecionada,
+não o tempo de processamento nem o estado de uma pergunta específica.
 
 ## 12. Registro da integração MultiQuery e observabilidade da recuperação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A expansão MultiQuery foi integrada ao fluxo principal do LangGraph. Para cada pergunta, o Gemini produz até três reformulações. O Retriever executa uma busca independente para cada consulta: a pergunta original e cada uma das três reformulações. O parâmetro `top_k=10` é aplicado separadamente em cada busca, e não ao conjunto consolidado. Assim, quatro consultas podem gerar até 40 ocorrências brutas (4 × 10), antes da consolidação. Em seguida, os resultados são reunidos, as duplicatas são removidas e, para cada documento repetido, é preservada a menor distância cosseno encontrada. Portanto, o número de documentos únicos pode ser superior a dez. O limite efetivo dessa união é a quantidade de documentos distintos disponíveis no corpus; com os 15 arquivos atuais, o conjunto consolidado pode conter até 15 documentos únicos. O total consolidado é encaminhado ao Reranker, que seleciona até cinco documentos.
+A expansão MultiQuery foi integrada ao fluxo principal do LangGraph.
+Para cada pergunta, o Gemini produz até três reformulações. O Retriever
+executa uma busca independente para cada consulta: a pergunta original e
+cada uma das três reformulações. O parâmetro `top_k=10` é aplicado
+separadamente em cada busca, e não ao conjunto consolidado. Assim,
+quatro consultas podem gerar até 40 ocorrências brutas (4 × 10), antes
+da consolidação. Em seguida, os resultados são reunidos, as duplicatas
+são removidas e, para cada documento repetido, é preservada a menor
+distância cosseno encontrada. Portanto, o número de documentos únicos
+pode ser superior a dez. O limite efetivo dessa união é a quantidade de
+documentos distintos disponíveis no corpus; com os 15 arquivos atuais, o
+conjunto consolidado pode conter até 15 documentos únicos. O total
+consolidado é encaminhado ao Reranker, que seleciona até cinco
+documentos.
 
-O Reranker recebe os candidatos consolidados, mas continua comparando cada documento com a pergunta original. São selecionados os cinco primeiros documentos e permanece o threshold `RERANKER_THRESHOLD = 0.10` no roteamento condicional. Não foi introduzido um corte adicional pela distância do Retriever: primeiro a observabilidade é ampliada e são acumuladas evidências reais para avaliar se essa regra é necessária.
+Na implementação inicial da integração, o Reranker comparava todos os
+documentos consolidados exclusivamente com a pergunta original. Essa
+estratégia foi posteriormente revista após a validação descrita na seção
+12.3. Na versão final da V1, cada documento é comparado com a consulta
+que efetivamente o recuperou (`matched_query`). O limite permanece em
+até cinco documentos (`top_n=5`) e o threshold
+`RERANKER_THRESHOLD = 0.10` continua sendo aplicado no roteamento
+condicional. Não foi introduzido um corte adicional pela distância do
+Retriever.
 
-Para permitir esse diagnóstico, cada candidato passou a preservar a consulta que efetivamente o recuperou, seu índice na lista de consultas e a distância vetorial. Esses dados acompanham o documento até o Reranker e são apresentados no painel individual da resposta. Assim, a tabela do Retriever mostra a consulta responsável pela recuperação e a distância; a tabela do Reranker mostra a mesma origem, a distância herdada e o score produzido pelo CrossEncoder. Os logs do nó Rerank também exibem essas informações.
+Para permitir esse diagnóstico, cada candidato passou a preservar a
+consulta que efetivamente o recuperou, seu índice na lista de consultas
+e a distância vetorial. Esses dados acompanham o documento até o
+Reranker e são apresentados no painel individual da resposta. Assim, a
+tabela do Retriever mostra a consulta responsável pela recuperação e a
+distância; a tabela do Reranker mostra a mesma origem, a distância
+herdada e o score produzido pelo CrossEncoder. Os logs do nó Rerank
+também exibem essas informações.
 
-Nos oito testes completos realizados após a integração, cada execução utilizou a pergunta original e três reformulações. A consolidação retornou entre 12 e 14 documentos únicos. Seis execuções seguiram para geração e duas foram encerradas pelo roteamento `no_documents`, pois o melhor score do Reranker ficou abaixo do threshold. Foram observados, nesses dois casos, scores máximos de 0,0290 e 0,0839. Esses resultados não justificam, isoladamente, alterar o threshold.
+Nos oito testes completos realizados após a integração, cada execução
+utilizou a pergunta original e três reformulações. A consolidação
+retornou entre 12 e 14 documentos únicos. Seis execuções seguiram para
+geração e duas foram encerradas pelo roteamento `no_documents`, pois o
+melhor score do Reranker ficou abaixo do threshold. Foram observados,
+nesses dois casos, scores máximos de 0,0290 e 0,0839. Esses resultados
+não justificam, isoladamente, alterar o threshold.
 
-A expansão MultiQuery apresentou latência entre 0,91 e 8,87 segundos; as quatro buscas vetoriais, entre 0,33 e 1,70 segundo; o Reranker, entre 0,60 e 2,36 segundos; e a geração Gemini, entre 1,25 e 9,00 segundos. A primeira execução também sofreu o custo de carregamento inicial dos modelos, portanto, ela não é utilizada como referência direta de desempenho em regime estável.
+A expansão MultiQuery apresentou latência entre 0,91 e 8,87 segundos; as
+quatro buscas vetoriais, entre 0,33 e 1,70 segundo; o Reranker, entre
+0,60 e 2,36 segundos; e a geração Gemini, entre 1,25 e 9,00 segundos. A
+primeira execução também sofreu o custo de carregamento inicial dos
+modelos, portanto, ela não é utilizada como referência direta de
+desempenho em regime estável.
 
-Durante a integração, a persistência da métrica `multi_query` foi inicialmente rejeitada pela constraint `rag_stage_metrics_stage_name_check`. A constraint foi corrigida no banco para aceitar essa etapa. A validação local posterior confirmou a gravação das quatro métricas (`multi_query`, `retriever`, `reranker` e `gemini`) em quatro execuções consecutivas, inclusive em uma execução cuja chamada ao Gemini falhou. A consulta direta à tabela `public.rag_stage_metrics` confirmou os registros e suas durações.
+Durante a integração, a persistência da métrica `multi_query` foi
+inicialmente rejeitada pela constraint
+`rag_stage_metrics_stage_name_check`. A constraint foi corrigida no
+banco para aceitar essa etapa. A validação local posterior confirmou a
+gravação das quatro métricas (`multi_query`, `retriever`, `reranker` e
+`gemini`) em quatro execuções consecutivas, inclusive em uma execução
+cuja chamada ao Gemini falhou. A consulta direta à tabela
+`public.rag_stage_metrics` confirmou os registros e suas durações.
 
-A avaliação deve considerar o tamanho e a cobertura da base: o corpus atual contém apenas 15 arquivos TXT relativamente curtos. Quando uma política ou procedimento não contém os detalhes necessários, o sistema não tem como produzir uma resposta completa com fundamentação. Essa limitação é documental, não necessariamente uma falha do algoritmo de recuperação. Por isso, o MultiQuery permanece integrado, sem novas otimizações prematuras; a próxima avaliação deve usar perguntas, documentos esperados e respostas verificáveis.
+A avaliação deve considerar o tamanho e a cobertura da base: o corpus
+atual contém apenas 15 arquivos TXT relativamente curtos. Quando uma
+política ou procedimento não contém os detalhes necessários, o sistema
+não tem como produzir uma resposta completa com fundamentação. Essa
+limitação é documental, não necessariamente uma falha do algoritmo de
+recuperação. Por isso, o MultiQuery permanece integrado, sem novas
+otimizações prematuras; a próxima avaliação deve usar perguntas,
+documentos esperados e respostas verificáveis.
 
 ### 12.1. Comportamento de contingência quando o serviço Gemini está indisponível [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A integração também contempla uma contingência para falhas temporárias na geração das consultas alternativas. Quando a chamada do Gemini utilizada pelo MultiQuery retorna indisponibilidade, o fluxo registra um aviso e prossegue com a pergunta original, sem reformulações. O Retriever executa então uma busca convencional, mantendo o restante do pipeline de recuperação e reranking. Essa alternativa preserva a possibilidade de continuidade da consulta, mas não equivale ao cenário com quatro buscas e não garante a mesma cobertura de documentos.
+A integração também contempla uma contingência para falhas temporárias
+na geração das consultas alternativas. Quando a chamada do Gemini
+utilizada pelo MultiQuery retorna indisponibilidade, o fluxo registra um
+aviso e prossegue com a pergunta original, sem reformulações. O
+Retriever executa então uma busca convencional, mantendo o restante do
+pipeline de recuperação e reranking. Essa alternativa preserva a
+possibilidade de continuidade da consulta, mas não equivale ao cenário
+com quatro buscas e não garante a mesma cobertura de documentos.
 
-Os registros de execução analisados demonstraram respostas de contingência com `consultas=1`, `alternativas=0` e até dez documentos recuperados. Também foram observadas chamadas posteriores ao Gemini para geração que falharam enquanto o serviço permanecia indisponível. Portanto, a contingência do MultiQuery evita que a falha na expansão interrompa automaticamente a recuperação, mas a geração final continua dependendo da disponibilidade do modelo.
+Os registros de execução analisados demonstraram respostas de
+contingência com `consultas=1`, `alternativas=0` e até dez documentos
+recuperados. Também foram observadas chamadas posteriores ao Gemini para
+geração que falharam enquanto o serviço permanecia indisponível.
+Portanto, a contingência do MultiQuery evita que a falha na expansão
+interrompa automaticamente a recuperação, mas a geração final continua
+dependendo da disponibilidade do modelo.
 
 ### 12.2. Ajuste final do indicador e da rolagem da conversa [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A posição do fragmento responsável pelo acompanhamento do processamento foi ajustada para permanecer dentro da coluna principal da conversa, imediatamente antes do campo de entrada. O indicador visual foi mantido em iframe isolado, sem comandos de rolagem global da página. Para a navegação até a mensagem mais recente, foi mantido um direcionamento específico ao último elemento de mensagem, com tentativas adicionais após a atualização do layout. A validação manual confirmou que a navegação alcança a pergunta mais recente; a rolagem até o limite absoluto inferior da página ainda pode apresentar pequena diferença visual. Como o comportamento principal está funcional, não foi introduzida nova alteração.
+A posição do fragmento responsável pelo acompanhamento do processamento
+foi ajustada para permanecer dentro da coluna principal da conversa,
+imediatamente antes do campo de entrada. O indicador visual foi mantido
+em iframe isolado, sem comandos de rolagem global da página. Para a
+navegação até a mensagem mais recente, foi mantido um direcionamento
+específico ao último elemento de mensagem, com tentativas adicionais
+após a atualização do layout. A validação manual confirmou que a
+navegação alcança a pergunta mais recente; a rolagem até o limite
+absoluto inferior da página ainda pode apresentar pequena diferença
+visual. Como o comportamento principal está funcional, não foi
+introduzida nova alteração.
+
+### 12.3. Pareamento do Reranker com a consulta de origem do documento [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+
+Durante a validação integrada do MultiQuery, foi identificado um limite
+na estratégia inicial de reranking. Embora cada documento pudesse ser
+recuperado por uma das quatro consultas --- pergunta original e até três
+reformulações ---, todos os candidatos eram posteriormente comparados
+somente com a pergunta original.
+
+O comportamento se mostrou problemático em perguntas cuja formulação
+utilizava termos diferentes daqueles presentes na política. Um exemplo
+foi a consulta sobre utilizar o próprio carro em uma viagem corporativa.
+A recuperação por uma reformulação do MultiQuery localizava o documento
+pertinente, mas o Reranker, ao comparar esse documento exclusivamente
+com a pergunta original, atribuía uma pontuação muito baixa e podia
+descartá-lo. Em uma formulação como "veículo corporativo", o documento
+era reconhecido com maior facilidade. O problema não estava
+necessariamente na ausência do documento no Retriever, mas na
+incompatibilidade entre a formulação original e o texto recuperado na
+etapa seguinte.
+
+A alteração final preservou, em cada documento, o campo `matched_query`,
+que identifica a consulta responsável por sua recuperação. O `graph.py`
+encaminha essa consulta junto ao respectivo documento, e o `reranker.py`
+monta cada par do Cross-Encoder utilizando a consulta de origem e o
+conteúdo documental correspondente.
+
+O fluxo final passou a ser:
+
+1.  O MultiQuery gera a pergunta original e até três reformulações.
+2.  O Retriever executa uma busca para cada consulta e associa cada
+    resultado à consulta que o recuperou.
+3.  Os resultados são consolidados e duplicatas são removidas,
+    preservando a consulta de origem associada ao documento.
+4.  O Reranker avalia cada par formado pela consulta de origem
+    (`matched_query`) e pelo documento correspondente.
+5.  Os documentos são ordenados pelo score do Cross-Encoder e são
+    mantidos até cinco candidatos.
+6.  O threshold `0.10` continua sendo utilizado pelo roteamento
+    condicional para decidir se há contexto suficiente para chamar o
+    Generator.
+
+A mudança não aumentou a quantidade de pares avaliados pelo
+Cross-Encoder. Se a consolidação entregar 14 documentos únicos, o
+Reranker continua avaliando 14 pares --- um por documento. O que mudou
+foi a pergunta usada em cada par: antes, todos utilizavam a pergunta
+original; agora, cada documento utiliza a consulta que o recuperou.
+Portanto, não foram adicionadas novas rodadas de reranking nem
+multiplicado o número de comparações.
+
+A validação foi realizada em ambiente local e repetida no Streamlit
+Community Cloud. O cenário do próprio veículo, que anteriormente podia
+receber score insuficiente apesar de o documento ter sido localizado por
+uma reformulação, passou a recuperar o contexto pertinente com o novo
+pareamento. Os demais casos avaliados também apresentaram ordenações
+coerentes com as consultas de origem. Os tempos permaneceram próximos
+aos observados anteriormente, sem aumento relevante perceptível nas
+execuções aquecidas.
+
+Os logs locais registraram conjuntos consolidados entre 12 e 14
+documentos únicos nas quatro execuções analisadas. O tempo do Reranker
+variou conforme a execução e o aquecimento do modelo, sem evidência de
+aumento estrutural causado pela alteração. A validação correspondente no
+Cloud apresentou comportamento e tempos próximos aos já observados
+naquele ambiente.
+
+**Decisão técnica:** manter o pareamento por `matched_query` na V1. A
+alteração melhora a coerência entre a etapa de recuperação e a avaliação
+do Cross-Encoder, sem aumentar o número de pares processados. Os scores
+do Cross-Encoder continuam sendo valores de relevância, não
+probabilidades; sua interpretação deve considerar a consulta
+efetivamente utilizada em cada par.
+
+### 12.4. Encerramento da V1 e evolução do diagnóstico de erros [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+
+Com a validação do pareamento por `matched_query` em ambiente local e no
+Streamlit Community Cloud, a V1 foi considerada encerrada. A
+implementação atual mantém o fluxo MultiQuery, a consolidação dos
+documentos, o reranking por consulta de origem, o threshold configurado
+e a geração fundamentada no contexto selecionado.
+
+A melhoria de diagnóstico dos erros foi registrada como evolução futura,
+não como pendência para a entrega da V1. Atualmente, o registro de
+falhas identifica a etapa, o status e o tipo da exceção, preservando as
+métricas das etapas anteriores. Entretanto, em alguns cenários, essa
+informação não é suficiente para explicar a causa operacional nem
+indicar com clareza o que deve ser investigado. Um registro como
+`TypeError`, por exemplo, identifica a categoria da falha, mas não
+revela sozinho a operação ou o argumento que a provocou.
+
+Em uma próxima evolução, será avaliada uma melhoria centralizada da
+observabilidade de exceções, contemplando as diferentes etapas do
+pipeline --- MultiQuery, Retriever, Reranker, Generator e persistência.
+O objetivo será preservar a mensagem técnica original da exceção,
+identificar a etapa e o contexto operacional relevante e, quando houver
+informação suficiente, apresentar uma explicação mais legível no painel
+de métricas.
+
+Essa evolução deverá manter a separação entre diagnóstico técnico e
+mensagem apresentada ao usuário final. Também deverá evitar a exposição
+de credenciais, dados pessoais, perguntas, respostas ou outros conteúdos
+sensíveis nos logs. A implementação deverá ser acompanhada de testes
+controlados de falhas por etapa, sem comprometer a entrega de respostas
+nem a persistência das métricas.
