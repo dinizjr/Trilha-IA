@@ -21,7 +21,7 @@ execução do Assistente Corporativo. Sua responsabilidade abrange:
 
 O fluxo lógico é Retrieve -> Rerank -> decisão condicional -> Generate ou
 No Documents. A etapa de recuperação combina a pergunta original com as
-alternativas geradas pelo MultiQuery; o Reranker e a geração continuam
+alternativas geradas pelo MultiQuery; o Reranker usa a pergunta reformulada pelo multiquery quando disponível, para comparar com os documentos, e a geração continua
 orientados pela pergunta original, preservando a intenção expressa pelo usuário.
 
 As métricas são acumuladas no estado do grafo para que a camada responsável
