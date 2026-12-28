@@ -102,7 +102,7 @@ def _document_identity(document: str, metadata: dict) -> tuple:
     return source, normalized_document
 
 
-def _retrieve_with_multi_query(query: str, top_k: int = 10) -> dict:
+def _retrieve_with_multi_query(query: str, top_k: int = RETRIEVER_TOP_K) -> dict:
     """Executa expansão, buscas no ChromaDB e consolidação dos candidatos.
 
     O ChromaDB recebe cada consulta separadamente para manter o comportamento
