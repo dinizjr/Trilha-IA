@@ -100,7 +100,7 @@ def get_collection():
 # Transforma a pergunta em embedding e consulta o ChromaDB. top_k controla
 # quantos candidatos iniciais são recuperados; distâncias menores indicam
 # maior proximidade vetorial.
-def search_documents(query, RETRIEVER_TOP_K):
+def search_documents(query,  top_k=RETRIEVER_TOP_K):
     # Mede o tempo total da operação de recuperação vetorial.
     inicio_total = time.perf_counter()
 
@@ -115,7 +115,7 @@ def search_documents(query, RETRIEVER_TOP_K):
     inicio_busca = time.perf_counter()
 
     # Recupera os top_k documentos mais próximos do embedding da pergunta.
-    results = collection.query(query_embeddings=query_embedding, n_results=RETRIEVER_TOP_K)
+    results = collection.query(query_embeddings=query_embedding, n_results=top_k)
 
     # Exibe o tempo gasto exclusivamente na consulta vetorial.
     print(f"[TEMPO] Consulta vetorial no ChromaDB: {time.perf_counter() - inicio_busca:.2f} s")
