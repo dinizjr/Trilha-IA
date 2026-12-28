@@ -22,7 +22,8 @@ from chromadb import PersistentClient
 from src.config import (
     CHUNKS_DIR,
     DATABASE_DIR,
-    COLLECTION_NAME
+    COLLECTION_NAME,
+    CHROMA_DISTANCE_METRIC
 )
 
 # Reutiliza a função de embeddings do projeto.
@@ -161,7 +162,7 @@ def ingest_documents(client=None):
     # utilizada pelo índice vetorial para comparar os embeddings.
     collection = client.get_or_create_collection(
         name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"}
+        metadata={"hnsw:space": CHROMA_DISTANCE_METRIC}
     )
 
     # ============================================================

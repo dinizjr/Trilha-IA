@@ -181,7 +181,7 @@ Conteúdo:
 # ============================================================
 
 def generate_answer(query, documents):
-    """Gera a resposta final. Mantida funcionalmente igual à versão original."""
+    """Gera a resposta final com base na pergunta e nos documentos selecionados."""
     if not documents:
         return ("Não encontrei informações suficientes "
                 "na documentação disponibilizada para responder "
@@ -254,7 +254,7 @@ def generate_answer(query, documents):
 
 
 # ============================================================
-# 5. TESTE MANUAL DO GENERATOR
+# 5. TESTE MANUAL DO GENERATOR (MULTI-QUERY)
 # ============================================================
 
 if __name__ == "__main__":

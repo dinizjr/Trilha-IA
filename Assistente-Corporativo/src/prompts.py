@@ -1,3 +1,6 @@
+# importações a configuração do projeto
+from src.config import MULTI_QUERY_COUNT
+
 """
 Módulo de construção do prompt do Assistente Corporativo.
 
@@ -138,7 +141,7 @@ JSON:
     return prompt
 
 
-def build_multi_query_prompt(query, num_queries=3):
+def build_multi_query_prompt(query, num_queries=MULTI_QUERY_COUNT):
     """
     Monta o prompt para gerar reformulações semânticas da pergunta original.
 
