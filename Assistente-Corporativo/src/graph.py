@@ -300,9 +300,18 @@ def rerank_node(state: GraphState):
     retrieved_documents = state.get("retrieved_documents", [])
     documents = [item["document"] for item in retrieved_documents]
 
-    # O Reranker continua recebendo a pergunta original. A expansão aumenta
-    # a cobertura da recuperação, mas não altera a intenção usada na ordenação.
-    ranked = rerank_documents(query=query, documents=documents, top_k=RERANKER_TOP_K)
+    # O Reranker recebe a pergunta original e os documentos consolidados. A
+    # lista de consultas que recuperou cada documento é usada apenas para
+    # diagnóstico e não altera a intenção da ordenação.
+    # item.get("matched_query") or query garante que, 
+    # se algum documento não tiver uma consulta associada, 
+    # ele será comparado com a pergunta original.
+    queries = [
+        item.get("matched_query") or query
+        for item in retrieved_documents
+    ]
+
+    ranked = rerank_documents(query=query, documents=documents, queries=queries, top_k=RERANKER_TOP_K)
     final_documents = []
 
     for item in ranked:

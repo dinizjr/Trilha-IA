@@ -65,7 +65,7 @@ print(f"[TEMPO] Carregamento do CrossEncoder: {time.perf_counter() - _inicio:.2f
 # Avalia cada par pergunta-documento, atribui um score de relevância e
 # devolve os candidatos ordenados do maior para o menor score. O score não
 # deve ser interpretado como probabilidade.
-def rerank_documents(query, documents, top_k=None):
+def rerank_documents(query, documents, queries=None, top_k=None):
     """
     Calcula a relevância de cada documento em relação à pergunta.
 
@@ -77,9 +77,20 @@ def rerank_documents(query, documents, top_k=None):
     # Inicia a medição da execução do Reranker para esta pergunta.
     inicio = time.perf_counter()
 
-    # Combina a pergunta com cada documento.
-    # Cada par será avaliado individualmente pelo CrossEncoder.
-    pairs = [[query, document] for document in documents]
+    if not documents:
+        return []
+
+    # Usa a pergunta original como fallback
+    # caso não sejam fornecidas as consultas correspondentes.
+    if queries is None:
+        queries = [query] * len(documents)
+
+    # Cria um par para cada documento,
+    # utilizando a consulta que o recuperou.
+    pairs = [
+        [queries[i], document]
+        for i, document in enumerate(documents)
+    ]
 
     # Calcula a relevância de cada documento.
     # show_progress_bar mantém a indicação de progresso no terminal.
