@@ -175,10 +175,6 @@ def _retrieve_with_multi_query(query: str, top_k: int = RETRIEVER_TOP_K) -> dict
                 # diagnosticar se a recuperação veio da pergunta original ou
                 # de uma das reformulações produzidas pelo MultiQuery.
                 "matched_query": current_query,
-                # Guarda o texto exato que encontrou o documento. Isso permite
-                # diagnosticar se a recuperação veio da pergunta original ou
-                # de uma das reformulações produzidas pelo MultiQuery.
-                "matched_query": current_query,
             }
 
             # Mantém somente a ocorrência com menor distância. A posição da
@@ -263,7 +259,9 @@ def retrieve_node(state: GraphState):
 # A decisão de gerar uma resposta ocorre somente depois da reordenação. A
 # existência de documentos recuperados, por si só, não garante relevância:
 # o melhor score do Reranker precisa atingir o limiar configurado no projeto.
-# Assim, o fluxo evita encaminhar contexto fraco ao modelo gerador.
+# Assim, o fluxo evita encaminhar contexto fraco ao modelo gerador e também
+# impede que o usuário receba uma resposta sem base documental e economiza 
+# tokens do modelo.
 
 def route_after_rerank(state: GraphState):
     documents = state["documents"]
@@ -291,7 +289,8 @@ def no_documents_node(state: GraphState):
 #
 # O CrossEncoder compara a pergunta original com cada candidato recuperado e
 # atribui um score de relevância. O MultiQuery atua somente na ampliação da
-# recuperação; a ordenação continua usando a intenção original do usuário.
+# recuperação; a ordenação é feita com pares das perguntas reformuladas pelo
+# MultiQuery e o documento.
 # Além do top 5, o nó preserva a distância vetorial e os metadados de origem,
 # permitindo analisar conjuntamente a recuperação e a reordenação no painel.
 
@@ -301,9 +300,7 @@ def rerank_node(state: GraphState):
     retrieved_documents = state.get("retrieved_documents", [])
     documents = [item["document"] for item in retrieved_documents]
 
-    # O Reranker recebe a pergunta original e os documentos consolidados. A
-    # lista de consultas que recuperou cada documento é usada apenas para
-    # diagnóstico e não altera a intenção da ordenação.
+    # O Reranker recebe a lista de consultas e os documentos consolidados,
     # item.get("matched_query") or query garante que, 
     # se algum documento não tiver uma consulta associada, 
     # ele será comparado com a pergunta original.
