@@ -8,14 +8,26 @@ logs_execucao/execucao_AAAA-MM-DD_HH-MM-SS.txt
 Não registra variáveis de ambiente automaticamente. Evite imprimir segredos
 ou tokens nos próprios logs da aplicação.
 """
+# permite adiar a avaliação das anotações de tipos.
 from __future__ import annotations
-
+# Trabalhar com data e hora
 from datetime import datetime
+# Manipular caminhos e diretórios.
 from pathlib import Path
+#Acessar recursos do Python, incluindo stdout e stderr.
 import sys
+# Trabalhar com threads para garantir que a escrita em arquivos seja segura.
 import threading
+# Tipagem para indicar que um objeto é um stream de texto.
 from typing import TextIO
 
+"""
+- __file__: caminho do próprio arquivo Python.
+- resolve(): resolve o caminho para sua localização absoluta.
+- parent: sobe um nível na estrutura de diretórios.
+- .parent novamente: sobe mais um nível.
+
+"""
 BASE_DIR = Path(__file__).resolve().parent.parent
 LOG_DIR = BASE_DIR / "logs_execucao"
 _LOG_LOCK = threading.RLock()

@@ -22,10 +22,11 @@ Este módulo não altera nenhuma configuração do RAG.
 Modelos, embeddings, ChromaDB e parâmetros do Reranker
 continuam centralizados em src/config.py.
 """
-
+# permite adiar a avaliação das anotações de tipos.
 import os
+# Trabalhar com caminhos e diretórios.
 from pathlib import Path
-
+# Carrega variáveis de ambiente de um arquivo .env.
 from dotenv import load_dotenv
 
 

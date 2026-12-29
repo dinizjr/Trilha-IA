@@ -68,6 +68,7 @@ considerar alguns pontos:
 
 -   [Visão geral da arquitetura](#-visão-geral-da-arquitetura)
 -   [Acesso à aplicação](#-acesso-à-aplicação)
+-   [Como executar localmente](#8-configuração-)
 
 1.  [Projeto](#1-projeto-)
 2.  [O que o sistema faz](#2-o-que-o-sistema-faz-)
@@ -766,3 +767,5 @@ A expansão da base deverá preservar o isolamento das informações:
 documentos restritos não poderão ser recuperados nem enviados ao modelo
 para usuários sem autorização. Dados pessoais, salariais e demais
 conteúdos sensíveis deverão possuir regras específicas.
+
+

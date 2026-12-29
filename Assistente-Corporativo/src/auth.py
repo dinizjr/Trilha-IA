@@ -51,7 +51,7 @@ continuam sendo responsáveis por proteger os registros no banco.
 
 ===============================================================================
 """
-
+# permite adiar a avaliação das anotações de tipos.
 from __future__ import annotations
 
 # ---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ SESSION_PROFILE = "auth_profile"
 # Esse prazo é fixo: interações, consultas ou movimentações na aplicação
 # NÃO renovam o tempo de duração.
 #
-# Utilizamos time.monotonic() para medir o tempo decorrido, pois esse relógio
+# Foi Utilizado time.monotonic() para medir o tempo decorrido, pois esse relógio
 # não depende de ajustes no horário do sistema operacional.
 #
 # O app.py utiliza st.fragment para verificar periodicamente o timeout

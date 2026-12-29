@@ -46,7 +46,7 @@ class SupabaseConfigurationError(RuntimeError):
 # ---------------------------------------------------------------------------
 # LEITURA DAS CONFIGURAÇÕES
 # ---------------------------------------------------------------------------
-# Centralizamos a leitura das credenciais para que o restante do projeto não
+# A leitura das credenciais foi centralizada para que o restante do projeto não
 # precise saber se está rodando localmente ou no Streamlit Cloud.
 def _read_setting(name: str) -> str | None:
     """Lê uma configuração do ambiente ou dos Secrets do Streamlit."""
