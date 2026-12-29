@@ -1188,163 +1188,84 @@ implementado.
 
 ### 9.10. Estrutura relacional criada no Supabase [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O banco PostgreSQL gerenciado pelo Supabase foi criado no projeto
-`assistente_corporativo_rag`, na região de São Paulo. O PostgreSQL foi
-escolhido para os dados transacionais e de controle de acesso. Ele não
-substitui o ChromaDB, que continua sendo a base vetorial do RAG.
+O banco PostgreSQL gerenciado pelo Supabase foi criado no projeto `assistente_corporativo_rag`, na região de São Paulo. O PostgreSQL foi escolhido para os dados transacionais e de controle de acesso. Ele não substitui o ChromaDB, que continua sendo a base vetorial do RAG.
 
 As tabelas iniciais criadas no schema `public` são:
-  Tabela                             Finalidade
-  ---------------------------------- ----------------------------------
-  `profiles`                         Perfil complementar do usuário,
-                                     papel (`role`), estado (`status`)
-                                     e vínculo com `auth.users`
 
-  `conversations`                    Conversas pertencentes a um
-                                     usuário (`user_id`)
+| Tabela | Finalidade |
+|---|---|
+| `profiles` | Perfil complementar do usuário, papel (`role`), estado (`status`) e vínculo com `auth.users`. |
+| `conversations` | Conversas pertencentes a um usuário (`user_id`). |
+| `messages` | Mensagens de usuário/assistente vinculadas a uma conversa, com fontes em JSONB. |
+| `activity_logs` | Registro de eventos administrativos e de auditoria, com ator, alvo, ação, detalhes e data. |
 
-  `messages`                         Mensagens de usuário/assistente
-                                     vinculadas a uma conversa, com
-                                     fontes em JSONB
-
-  `activity_logs`                    Registro de eventos
-                                     administrativos e de auditoria,
-                                     com ator, alvo, ação, detalhes e
-                                     data
-Foram criados índices para localizar conversas por usuário, mensagens
-por conversa e eventos de auditoria por data. A exclusão de um perfil
-está relacionada às regras de integridade referencial definidas nas
-chaves estrangeiras.
+Foram criados índices para localizar conversas por usuário, mensagens por conversa e eventos de auditoria por data. A exclusão de um perfil está relacionada às regras de integridade referencial definidas nas chaves estrangeiras.
 
 ### 9.11. Row Level Security (RLS) e privilégios SQL [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A RLS foi habilitada nas quatro tabelas iniciais. As políticas foram
-criadas para que o banco aplique as regras de acesso por registro, além
-dos controles que futuramente serão feitos no backend.
+A RLS foi habilitada nas quatro tabelas iniciais. As políticas foram criadas para que o banco aplique as regras de acesso por registro, além dos controles que futuramente serão feitos no backend.
 
 Resumo das políticas criadas:
-  Tabela                             Regra de acesso configurada
-  ---------------------------------- ----------------------------------
-  `profiles`                         Usuário consulta o próprio perfil;
-                                     administrador pode consultar
-                                     perfis e atualizar perfis
 
-  `conversations`                    Administrador consulta/gerencia
-                                     todas; colaborador consulta e
-                                     gerencia somente as próprias;
-                                     suporte não recebe acesso
+| Tabela | Regra de acesso configurada |
+|---|---|
+| `profiles` | Usuário consulta o próprio perfil; administrador pode consultar perfis e atualizar perfis. |
+| `conversations` | Administrador consulta/gerencia todas; colaborador consulta e gerencia somente as próprias; suporte não recebe acesso. |
+| `messages` | Administrador consulta mensagens; colaborador consulta e insere mensagens apenas em suas próprias conversas; suporte não recebe acesso. |
+| `activity_logs` | Consulta permitida somente ao administrador. |
 
-  `messages`                         Administrador consulta mensagens;
-                                     colaborador consulta e insere
-                                     mensagens apenas em suas próprias
-                                     conversas; suporte não recebe
-                                     acesso
+As funções auxiliares `is_active_user()`, `is_admin()`, `is_support()` e `is_collaborator()` foram criadas para centralizar as verificações de papel e estado. Elas utilizam `SECURITY DEFINER` e `search_path` fixado, com referências explícitas aos objetos do schema.
 
-  `activity_logs`                    Consulta permitida somente ao
-                                     administrador
-As funções auxiliares `is_active_user()`, `is_admin()`, `is_support()` e
-`is_collaborator()` foram criadas para centralizar as verificações de
-papel e estado. Elas utilizam `SECURITY DEFINER` e `search_path` fixado,
-com referências explícitas aos objetos do schema.
+Os privilégios SQL das tabelas foram configurados separadamente das políticas RLS. Os privilégios anteriores de `anon` e `authenticated` foram revogados e concedidos novamente de forma explícita:
 
-Os privilégios SQL das tabelas. Os privilégios anteriores de `anon` e
-`authenticated` foram revogados e concedidos novamente de forma
-explícita:
+| Tabela | `authenticated` |
+|---|---|
+| `profiles` | `SELECT`, `UPDATE` |
+| `conversations` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `messages` | `SELECT`, `INSERT` |
+| `activity_logs` | `SELECT` |
 
-  Tabela            `authenticated`
-  ----------------- ----------------------------------------
-  `profiles`        `SELECT`, `UPDATE`
-  `conversations`   `SELECT`, `INSERT`, `UPDATE`, `DELETE`
-  `messages`        `SELECT`, `INSERT`
-  `activity_logs`   `SELECT`
+O papel `anon` não recebeu privilégios nessas tabelas. A RLS continua sendo responsável por filtrar os registros que cada usuário autenticado pode acessar. Portanto, `GRANT SELECT` não significa que todos os usuários possam consultar todas as linhas.
 
-O papel `anon` não recebeu privilégios nessas tabelas. A RLS continua
-sendo responsável por filtrar os registros que cada usuário autenticado
-pode acessar. Portanto, `GRANT SELECT` não significa que todos os
-usuários possam consultar todas as linhas.
+As quatro funções auxiliares utilizam as permissões configuradas. A permissão `EXECUTE` herdada de `PUBLIC` foi revogada e concedida explicitamente a `authenticated`; o proprietário `postgres` manteve seus privilégios. Isso evita que usuários anônimos executem diretamente essas funções.
 
-As quatro funções auxiliares utilizam as permissões configuradas. A
-permissão `EXECUTE` herdada de `PUBLIC` foi revogada e concedida
-explicitamente a `authenticated`; o proprietário `postgres` manteve seus
-privilégios. Isso evita que usuários anônimos executem diretamente essas
-funções.
-
-As consultas ao catálogo do PostgreSQL confirmaram a existência e a
-configuração das políticas e privilégios no catálogo do PostgreSQL.
-**Ainda não foram executados testes de ponta a ponta com sessões
-autenticadas reais** para comprovar cada cenário de acesso, bloqueio e
-isolamento.
+As consultas ao catálogo do PostgreSQL confirmaram a existência e a configuração das políticas e privilégios no catálogo do PostgreSQL. **Ainda não foram executados testes de ponta a ponta com sessões autenticadas reais** para comprovar cada cenário de acesso, bloqueio e isolamento.
 
 ### 9.12. Modelagem das métricas técnicas do RAG [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Foi decidido que as métricas devem ser associadas a cada execução de uma
-pergunta, e não somente ao usuário. Cada envio ao RAG terá um
-identificador único `execution_id` (UUID). Assim, perguntas repetidas
-pelo mesmo colaborador geram execuções independentes e medições
-próprias.
+Foi decidido que as métricas devem ser associadas a cada execução de uma pergunta, e não somente ao usuário. Cada envio ao RAG terá um identificador único `execution_id` (UUID). Assim, perguntas repetidas pelo mesmo colaborador geram execuções independentes e medições próprias.
 
-Para separar desempenho técnico de identidade e conteúdo das conversas,
-foram criadas três tabelas:
-  Tabela                             Finalidade e decisão
-  ---------------------------------- ----------------------------------
-  `rag_executions`                   Uma linha por execução:
-                                     identificador, início/fim, tempo
-                                     total, estado e etapa de erro
+Para separar desempenho técnico de identidade e conteúdo das conversas, foram criadas três tabelas:
 
-  `rag_stage_metrics`                Uma linha por etapa da execução:
-                                     Retriever, Reranker ou Gemini,
-                                     duração, quantidades de
-                                     entrada/saída, melhor score,
-                                     tokens, modelo e estado
+| Tabela | Finalidade e decisão |
+|---|---|
+| `rag_executions` | Uma linha por execução: identificador, início/fim, tempo total, estado e etapa de erro. |
+| `rag_stage_metrics` | Uma linha por etapa da execução: Retriever, Reranker ou Gemini, duração, quantidades de entrada/saída, melhor score, tokens, modelo e estado. |
+| `rag_execution_owners` | Associação separada entre execução, `user_id` e `conversation_id`; acesso reservado ao administrador. |
 
-  `rag_execution_owners`             Associação separada entre
-                                     execução, `user_id` e
-                                     `conversation_id`; acesso
-                                     reservado ao administrador
-A tabela de etapas possui restrição para os nomes `retriever`,
-`reranker` e `gemini`, além de estados `success`, `error` e `skipped`. A
-execução possui estados `running`, `success`, `error` e `no_documents`.
-Os campos de duração são armazenados em milissegundos. Os campos de
-tokens poderão ser preenchidos quando os metadados de uso forem
-disponibilizados pela resposta da API do Gemini.
+A tabela de etapas possui restrição para os nomes `retriever`, `reranker` e `gemini`, além de estados `success`, `error` e `skipped`. A execução possui estados `running`, `success`, `error` e `no_documents`. Os campos de duração são armazenados em milissegundos. Os campos de tokens poderão ser preenchidos quando os metadados de uso forem disponibilizados pela resposta da API do Gemini.
 
-**Decisão de privacidade:** as tabelas técnicas não armazenam o texto da
-pergunta, a resposta gerada nem o conteúdo dos documentos. O vínculo com
-o usuário e a conversa fica em `rag_execution_owners`, separada das
-métricas técnicas. Dessa forma, o perfil `support` pode analisar o
-comportamento do RAG sem consultar diretamente a identidade do
-colaborador ou o conteúdo da conversa.
+**Decisão de privacidade:** as tabelas técnicas não armazenam o texto da pergunta, a resposta gerada nem o conteúdo dos documentos. O vínculo com o usuário e a conversa fica em `rag_execution_owners`, separada das métricas técnicas. Dessa forma, o perfil `support` pode analisar o comportamento do RAG sem consultar diretamente a identidade do colaborador ou o conteúdo da conversa.
 
 ### 9.13. Políticas e privilégios das tabelas de métricas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A RLS foi habilitada nas três tabelas de métricas. As políticas criadas
-são:
+A RLS foi habilitada nas três tabelas de métricas. As políticas criadas são:
 
-  Tabela                   Consulta permitida
-  ------------------------ ---------------------
-  `rag_executions`         `admin` e `support`
-  `rag_stage_metrics`      `admin` e `support`
-  `rag_execution_owners`   Somente `admin`
+| Tabela | Consulta permitida |
+|---|---|
+| `rag_executions` | `admin` e `support` |
+| `rag_stage_metrics` | `admin` e `support` |
+| `rag_execution_owners` | Somente `admin` |
 
-O `collaborator` não possui política de consulta nessas tabelas. O
-`support` não possui política de consulta à tabela de associação entre
-execução e usuário.
+O `collaborator` não possui política de consulta nessas tabelas. O `support` não possui política de consulta à tabela de associação entre execução e usuário.
 
 Os privilégios SQL foram definidos separadamente das políticas RLS:
 
 - `anon`: nenhum privilégio nas três tabelas.
-- `authenticated`: `SELECT` nas três tabelas; a RLS limita as linhas
-    visíveis conforme o papel.
-- `service_role`: privilégios completos nas três tabelas para permitir
-    que o backend registre as execuções e etapas.
+- `authenticated`: `SELECT` nas três tabelas; a RLS limita as linhas visíveis conforme o papel.
+- `service_role`: privilégios completos nas três tabelas para permitir que o backend registre as execuções e etapas.
 
-A chave `service_role` ignora a RLS e, por isso, deverá ser utilizada
-exclusivamente no servidor, por meio de Secrets/variáveis de ambiente.
-Ela nunca poderá ser incluída no código enviado ao navegador, em
-arquivos versionados ou em logs. O módulo `src.database` já lê essa
-chave do ambiente/Secrets e inicializa um cliente Supabase
-compartilhado; o módulo `src.metrics` utiliza esse cliente para gravar
-métricas no servidor.
+A chave `service_role` ignora a RLS e, por isso, deverá ser utilizada exclusivamente no servidor, por meio de Secrets/variáveis de ambiente. Ela nunca poderá ser incluída no código enviado ao navegador, em arquivos versionados ou em logs. O módulo `src.database` já lê essa chave do ambiente/Secrets e inicializa um cliente Supabase compartilhado; o módulo `src.metrics` utiliza esse cliente para gravar métricas no servidor.
 
 ### 9.14. Decisões de arquitetura e pontos de validação [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 

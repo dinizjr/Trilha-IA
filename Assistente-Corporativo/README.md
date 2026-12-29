@@ -323,69 +323,30 @@ fila externa durável.
 
 ## 4. Estrutura do projeto [📖](#índice)
 
-  -----------------------------------------------------------------------
-  Caminho                             Responsabilidade
-  ----------------------------------- -----------------------------------
-  `app.py`                            Interface Streamlit, autenticação,
-                                      conversas, painel e acompanhamento
-                                      do worker
-
-  `src/config.py`                     Caminhos, modelos, coleção e
-                                      parâmetros do RAG
-
-  `src/ingest.py`                     Indexação dos arquivos TXT no
-                                      ChromaDB
-
-  `src/embeddings.py`                 Geração de embeddings com o modelo
-                                      E5
-
-  `src/retriever.py`                  Busca semântica no ChromaDB
-
-  `src/reranker.py`                   Reordenação por Cross-Encoder
-
-  `src/prompts.py`                    Prompt central da geração
-
-  `src/generator.py`                  Integração com Gemini e geração de
-                                      consultas alternativas
-
-  `src/graph.py`                      Workflow LangGraph e roteamento de
-                                      ausência de contexto
-
-  `src/background_jobs.py`            Execução em segundo plano,
-                                      acompanhamento do worker e
-                                      persistência da resposta
-
-  `src/activity_logger.py`            Registro de eventos de atividade e
-                                      auditoria
-
-  `src/execution_logging.py`          Captura de logs de execução para
-                                      diagnóstico
-
-  `src/auth.py`                       Login, sessão, perfil e auditoria
-
-  `src/history.py`                    Histórico de conversas no Supabase
-
-  `src/local_history.py`              Histórico de conversas no SQLite
-
-  `src/database.py`                   Cliente compartilhado do Supabase
-
-  `src/metrics.py`                    Persistência e consulta das
-                                      métricas agregadas
-
-  `src/runtime_config.py`             Identificação dos modos de execução
-
-  `chunks/`                           Base documental da política
-                                      fictícia
-
-  `tests/`                            Testes de recuperação, reranking,
-                                      embeddings e geração
-
-  `database/chroma_db/`               Banco vetorial persistente do
-                                      ChromaDB
-
-  `database/local_demo.sqlite3`       Histórico local do modo
-                                      demonstração
-  -----------------------------------------------------------------------
+| Caminho | Responsabilidade |
+|---|---|
+| `app.py` | Interface Streamlit, autenticação, conversas, painel e acompanhamento do worker |
+| `src/config.py` | Caminhos, modelos, coleção e parâmetros do RAG |
+| `src/ingest.py` | Indexação dos arquivos TXT no ChromaDB |
+| `src/embeddings.py` | Geração de embeddings com o modelo E5 |
+| `src/retriever.py` | Busca semântica no ChromaDB |
+| `src/reranker.py` | Reordenação por Cross-Encoder |
+| `src/prompts.py` | Prompt central da geração |
+| `src/generator.py` | Integração com Gemini e geração de consultas alternativas |
+| `src/graph.py` | Workflow LangGraph e roteamento de ausência de contexto |
+| `src/background_jobs.py` | Execução em segundo plano, acompanhamento do worker e persistência da resposta |
+| `src/activity_logger.py` | Registro de eventos de atividade e auditoria |
+| `src/execution_logging.py` | Captura de logs de execução para diagnóstico |
+| `src/auth.py` | Login, sessão, perfil e auditoria |
+| `src/history.py` | Histórico de conversas no Supabase |
+| `src/local_history.py` | Histórico de conversas no SQLite |
+| `src/database.py` | Cliente compartilhado do Supabase |
+| `src/metrics.py` | Persistência e consulta das métricas agregadas |
+| `src/runtime_config.py` | Identificação dos modos de execução |
+| `chunks/` | Base documental da política fictícia |
+| `tests/` | Testes de recuperação, reranking, embeddings e geração |
+| `database/chroma_db/` | Banco vetorial persistente do ChromaDB |
+| `database/local_demo.sqlite3` | Histórico local do modo demonstração |
 
 ## 5. Base documental [📖](#índice)
 
