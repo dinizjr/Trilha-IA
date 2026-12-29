@@ -7,14 +7,14 @@
 
 ## Navegação pela documentação
 
-> **Visão geral:** [README.md](README.md) --- resumo do projeto para
+> **Visão geral:** [README.md](README.md) — resumo do projeto para
 > leitura rápida.\
 > **Documentação detalhada:**
-> [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) --- histórico
+> [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico
 > técnico completo, decisões de arquitetura e evolução da
 > implementação.\
 > **Documentação original do desafio:**
-> [README_DESAFIO.md](README_DESAFIO.md) --- enunciado, requisitos e
+> [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e
 > exemplos fornecidos para o desafio.
 
 ------------------------------------------------------------------------
@@ -29,7 +29,7 @@
     -   [4.1. Teste 01 - `retriever.py`](#41-teste-01---retriever-)
     -   [4.2. Teste 02 - `reranker.py`](#42-teste-02---reranker-)
     -   [4.3. Teste 03 - Avaliação semântica com múltiplos
-        documentos](#43-teste-03---avaliação-semântica-com-múltiplos-documentos)
+        documentos](#43-teste-03---avaliação-semântica-com-múltiplos-documentos-)
         -   [4.3.1. Matriz de relevância](#431-matriz-de-relevância-)
         -   [4.3.2. Resultados do Retriever - Top
             10](#432-resultados-do-retriever---top-10-)
@@ -192,9 +192,7 @@
     -   [20.3. Interpretação](#203-interpretação-)
     -   [20.4. Resultado e decisão](#204-resultado-e-decisão-)
 -   [21. Validação da identificação do runtime no Streamlit Community
-    Cloud](#21-validação-da-identificação-do-runtime-no-streamlit-community-cloud-)`\n`{=tex}-
-    [22. Validação final do Reranker com a consulta de origem do
-    MultiQuery](#22-validação-final-do-reranker-com-a-consulta-de-origem-do-multiquery-)
+    Cloud](#21-validação-da-identificação-do-runtime-no-streamlit-community-cloud-)
     -   [21.1. Objetivo](#211-objetivo-)
     -   [21.2. Regra implementada](#212-regra-implementada-)
     -   [21.3. Resultado observado no ambiente
@@ -203,6 +201,13 @@
         funcional](#214-interpretação-e-impacto-funcional-)
     -   [21.5. Matriz de configuração a
         manter](#215-matriz-de-configuração-a-manter-)
+-   [22. Validação final do Reranker com a consulta de origem do
+    MultiQuery](#22-validação-final-do-reranker-com-a-consulta-de-origem-do-multiquery-)
+    -   [22.1. Objetivo](#221-objetivo-)
+    -   [22.2. Diferença entre a implementação anterior e a final](#222-diferença-entre-a-implementação-anterior-e-a-final-)
+    -   [22.3. Cenários e resultados observados](#223-cenários-e-resultados-observados-)
+    -   [22.4. Desempenho e validação no Cloud](#224-desempenho-e-validação-no-cloud-)
+    -   [22.5. Conclusão e decisão](#225-conclusão-e-decisão-)
 
 ## 1. Objetivo e escopo [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -287,125 +292,91 @@ ordenação do documento de comprovação
 embeddings; resultados registrados na seção 8
 
 `test_10_generator_evaluation.py` Avaliação do Generator com Top 3 e Top
-5 \## 4. Testes iniciais
-[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
+5 
+## 4. Testes iniciais [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 ### 4.1. Teste 01 - Retriever [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Foi utilizado um conjunto de 15 perguntas, cada uma associada a um
-documento esperado. O Retriever consultou os dez documentos mais
-próximos (`top_k=10`).
+Foi utilizado um conjunto de 15 perguntas, cada uma associada a um documento esperado. O Retriever consultou os dez documentos mais próximos (`top_k=10`).
 
-  Indicador                                                   Resultado
-  --------------------------------------------------------- -----------
-  Total de perguntas                                                 15
-  Documentos esperados encontrados entre os 10 resultados            15
-  Documentos esperados não encontrados                                0
-  Recall@10                                                    **100%**
+| Indicador | Resultado |
+|---|---:|
+| Total de perguntas | 15 |
+| Documentos esperados encontrados entre os 10 resultados | 15 |
+| Documentos esperados não encontrados | 0 |
+| Recall@10 | **100%** |
 
-O resultado mostra que, nesse conjunto inicial, o Retriever incluiu o
-documento esperado entre os dez resultados para todas as perguntas. A
-posição variou; por exemplo, `015_responsabilidades_do_colaborador.txt`
-apareceu na quarta posição.
+O resultado mostra que, nesse conjunto inicial, o Retriever incluiu o documento esperado entre os dez resultados para todas as perguntas. A posição variou; por exemplo, `015_responsabilidades_do_colaborador.txt` apareceu na quarta posição.
 
-**Limitação:** o resultado de 100% vale apenas para as 15 perguntas
-utilizadas.
+**Limitação:** o resultado de 100% vale apenas para as 15 perguntas utilizadas.
 
 ### 4.2. Teste 02 - Reranker [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O mesmo conjunto de 15 perguntas foi utilizado. Para cada pergunta, o
-Retriever retornou até dez candidatos e o Reranker selecionou os três
-primeiros.
+O mesmo conjunto de 15 perguntas foi utilizado. Para cada pergunta, o Retriever retornou até dez candidatos e o Reranker selecionou os três primeiros.
 
-  Indicador                             Resultado
-  ---------------------------------- ------------
-  Total de perguntas                           15
-  Documento esperado no Top 3                  14
-  Documento esperado fora do Top 3              1
-  Hit Rate@3                           **93,33%**
-  MRR@3                                **0,9000**
+| Indicador | Resultado |
+|---|---:|
+| Total de perguntas | 15 |
+| Documento esperado no Top 3 | 14 |
+| Documento esperado fora do Top 3 | 1 |
+| Hit Rate@3 | **93,33%** |
+| MRR@3 | **0,9000** |
 
-Distribuição observada: 13 documentos esperados em primeiro lugar, um em
-segundo e um fora do Top 3.
+Distribuição observada: 13 documentos esperados em primeiro lugar, um em segundo e um fora do Top 3.
 
-A falha ocorreu na pergunta "Quais são as obrigações do colaborador
-durante uma viagem?". O documento
-`015_responsabilidades_do_colaborador.txt` havia aparecido em quarto
-lugar no Retriever, mas não permaneceu no Top 3 após o reranking. Os
-três primeiros foram:
+A falha ocorreu na pergunta "Quais são as obrigações do colaborador durante uma viagem?". O documento `015_responsabilidades_do_colaborador.txt` havia aparecido em quarto lugar no Retriever, mas não permaneceu no Top 3 após o reranking. Os três primeiros foram:
 
-  Documento                                     Score
-  ------------------------------------------ --------
-  `010_prazo_para_prestacao_de_contas.txt`     0,8613
-  `001_objetivo_e_abrangencia.txt`             0,7949
-  `012_adiantamento_de_despesas.txt`           0,7668
+| Documento | Score |
+|---|---:|
+| `010_prazo_para_prestacao_de_contas.txt` | 0,8613 |
+| `001_objetivo_e_abrangencia.txt` | 0,7949 |
+| `012_adiantamento_de_despesas.txt` | 0,7668 |
 
-O caso demonstrou que o Retriever pode recuperar o documento correto,
-mas o Reranker pode deixá-lo fora do contexto final quando há limite de
-seleção.
+O caso demonstrou que o Retriever pode recuperar o documento correto, mas o Reranker pode deixá-lo fora do contexto final quando há limite de seleção.
 
 ### 4.3. Teste 03 - Avaliação semântica com múltiplos documentos [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta,
-foi definida uma lista de documentos essenciais e complementares.
+Foi criado um conjunto de cinco perguntas amplas. Para cada pergunta, foi definida uma lista de documentos essenciais e complementares.
 
 #### 4.3.1. Matriz de relevância [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Pergunta Documentos essenciais Documentos complementares
------------------------ ----------------------- -----------------------
-Como evitar problemas 008, 009, 010, 011 015 para receber meu\
-reembolso?
+| Pergunta | Documentos essenciais | Documentos complementares |
+|---|---|---|
+| Como evitar problemas para receber meu reembolso? | 008, 009, 010, 011 | 015 |
+| Quais regras devo observar antes de viajar? | 002, 003 | 001, 012 |
+| Como funciona uma viagem de emergência? | 002, 003, 014 | Nenhum |
+| Quais cuidados devo ter com as despesas da viagem? | 004, 005, 006, 007, 015 | 008, 009 |
+| O que preciso fazer quando sobra dinheiro do adiantamento? | 012, 013 | Nenhum |
+| **Total de associações** | **17** | **4** |
 
-Quais regras devo 002, 003 001, 012 observar antes de\
-viajar?
+#### 4.3.2. Resultados do Retriever - Top 10 [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Como funciona uma 002, 003, 014 Nenhum viagem de emergência?
+| Categoria | Encontrados | Esperados | Recall global |
+|---|---:|---:|---:|
+| Essenciais | 14 | 17 | 82,35% |
+| Essenciais + complementares | 18 | 21 | 85,71% |
 
-Quais cuidados devo ter 004, 005, 006, 007, 015 com as despesas da 008,
-009\
-viagem?
+O Recall macro foi de 90,00% para documentos essenciais e 91,43% para o conjunto total.
 
-O que preciso fazer 012, 013 Nenhum quando sobra dinheiro\
-do adiantamento?
-
-**Total de **17\*\* **4** associações\*\*\
-\#### 4.3.2. Resultados do Retriever - Top 10
-[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
-
-  Categoria                       Encontrados   Esperados   Recall global
-  ----------------------------- ------------- ----------- ---------------
-  Essenciais                               14          17          82,35%
-  Essenciais + complementares              18          21          85,71%
-
-O Recall macro foi de 90,00% para documentos essenciais e 91,43% para o
-conjunto total.
-
-Na pergunta sobre cuidados com despesas da viagem, o Retriever encontrou
-somente três dos seis documentos essenciais entre os dez primeiros.
-`004_passagens_aereas.txt`, `005_hospedagem.txt` e
-`009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
+Na pergunta sobre cuidados com despesas da viagem, o Retriever encontrou somente três dos seis documentos essenciais entre os dez primeiros. `004_passagens_aereas.txt`, `005_hospedagem.txt` e `009_comprovacao_das_despesas.txt` ficaram fora do Top 10.
 
 #### 4.3.3. Resultados do Reranker - Top 3 e Top 5 [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 **Recall global**
 
-  Categoria                               Top 3            Top 5
-  ----------------------------- --------------- ----------------
-  Essenciais                      47,06% (8/17)   58,82% (10/17)
-  Essenciais + complementares     38,10% (8/21)   61,90% (13/21)
+| Categoria | Top 3 | Top 5 |
+|---|---:|---:|
+| Essenciais | 47,06% (8/17) | 58,82% (10/17) |
+| Essenciais + complementares | 38,10% (8/21) | 61,90% (13/21) |
 
 **Recall macro**
 
-  Categoria                        Top 3    Top 5
-  ----------------------------- -------- --------
-  Essenciais                      63,33%   73,33%
-  Essenciais + complementares     51,33%   74,86%
+| Categoria | Top 3 | Top 5 |
+|---|---:|---:|
+| Essenciais | 63,33% | 73,33% |
+| Essenciais + complementares | 51,33% | 74,86% |
 
-Neste conjunto, Top 5 aumentou o Recall macro em 10 pontos percentuais
-para documentos essenciais e 23,52 pontos percentuais para o conjunto
-total. Isso indica maior cobertura neste experimento, mas não prova que
-Top 5 sempre produzirá respostas melhores. A qualidade da resposta e a
-latência também precisam ser avaliadas.
+Neste conjunto, Top 5 aumentou o Recall macro em 10 pontos percentuais para documentos essenciais e 23,52 pontos percentuais para o conjunto total. Isso indica maior cobertura neste experimento, mas não prova que Top 5 sempre produzirá respostas melhores. A qualidade da resposta e a latência também precisam ser avaliadas.
 
 ## 5. Diagnóstico do Retriever e dos documentos [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -462,86 +433,47 @@ de 0/6 não deve ser interpretado como desempenho real da estratégia.
 
 ### 6.2. Teste 06 - Multi-Query com Reranker [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A comparação foi realizada sobre a pergunta composta relacionada a
-despesas de viagem, cujo gabarito continha seis documentos essenciais.
-\| Estratégia \| Recall dos essenciais no Top 10 \| Cobertura dos 6
-essenciais \| \|---\|---:\|---:\| \| Busca única + Reranker \| 3/6 \|
---- \| \| Multi-Query + Reranker usando a pergunta original \| 4/6 \|
-6/6 no Top 13 \| \| Multi-Query com agregação do maior score das
-subconsultas \| 4/6 \| 6/6 no Top 13 \| A agregação do maior score por
-documento melhorou a cobertura no Top 3 e Top 5 em relação à ordenação
-pela pergunta original, mas não alterou o resultado no Top 10:
+A comparação foi realizada sobre a pergunta composta relacionada a despesas de viagem, cujo gabarito continha seis documentos essenciais.
 
-  Método de ordenação                Top 3   Top 5   Top 10   Top 13
-  -------------------------------- ------- ------- -------- --------
-  Pergunta original                    0/6     1/6      4/6      6/6
-  Maior score entre subconsultas       2/6     3/6      4/6      6/6
+| Estratégia | Recall dos essenciais no Top 10 | Cobertura dos 6 essenciais |
+|---|---:|---:|
+| Busca única + Reranker | 3/6 | --- |
+| Multi-Query + Reranker usando a pergunta original | 4/6 | 6/6 no Top 13 |
+| Multi-Query com agregação do maior score das subconsultas | 4/6 | 6/6 no Top 13 |
 
-Uma distinção importante: na estratégia em que o Reranker recebe a
-pergunta original, ele ordena os candidatos com base nessa pergunta,
-mesmo que os candidatos tenham sido reunidos por subconsultas. No
-experimento com agregação, cada subconsulta foi avaliada e os maiores
-scores por documento foram utilizados na ordenação final.
+A agregação do maior score por documento melhorou a cobertura no Top 3 e Top 5 em relação à ordenação pela pergunta original, mas não alterou o resultado no Top 10:
+
+| Método de ordenação | Top 3 | Top 5 | Top 10 | Top 13 |
+|---|---:|---:|---:|---:|
+| Pergunta original | 0/6 | 1/6 | 4/6 | 6/6 |
+| Maior score entre subconsultas | 2/6 | 3/6 | 4/6 | 6/6 |
+
+Uma distinção importante: na estratégia em que o Reranker recebe a pergunta original, ele ordena os candidatos com base nessa pergunta, mesmo que os candidatos tenham sido reunidos por subconsultas. No experimento com agregação, cada subconsulta foi avaliada e os maiores scores por documento foram utilizados na ordenação final.
 
 ### 6.3. Observação sobre subconsultas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-As subconsultas ajudam a separar intenções distintas. Em um dos
-experimentos, os resultados mais relevantes por subconsulta foram:
+As subconsultas ajudam a separar intenções distintas. Em um dos experimentos, os resultados mais relevantes por subconsulta foram:
 
--   Subconsulta sobre passagens e hospedagem: `004_passagens_aereas.txt`
-    ficou em primeiro (score 0,6771) e `005_hospedagem.txt` em terceiro
-    (0,1135).
--   Subconsulta sobre alimentação, transporte e despesas não
-    reembolsáveis: `006_alimentacao.txt` ficou em primeiro (0,9704) e
-    `008_despesas_nao_reembolsaveis.txt` em segundo (0,7418).
--   Subconsulta sobre documentos, comprovantes e prestação de contas:
-    `010_prazo_para_prestacao_de_contas.txt` ficou em primeiro (0,7438)
-    e `009_comprovacao_das_despesas.txt` em quinto (0,0752).
+- Subconsulta sobre passagens e hospedagem: `004_passagens_aereas.txt` ficou em primeiro (score 0,6771) e `005_hospedagem.txt` em terceiro (0,1135).
+- Subconsulta sobre alimentação, transporte e despesas não reembolsáveis: `006_alimentacao.txt` ficou em primeiro (score 0,9704) e `008_despesas_nao_reembolsaveis.txt` em segundo (0,7418).
+- Subconsulta sobre documentos, comprovantes e prestação de contas: `010_prazo_para_prestacao_de_contas.txt` ficou em primeiro (score 0,7438) e `009_comprovacao_das_despesas.txt` em quinto (0,0752).
 
-A agregação simples pelo maior score apresentou melhora no Top 3 e Top 5
-nesse conjunto, mas ainda não resolveu toda a cobertura.
+A agregação simples pelo maior score apresentou melhora no Top 3 e Top 5 nesse conjunto, mas ainda não resolveu toda a cobertura.
 
 ## 7. Variações de formulação do Reranker [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 ### 7.1. Teste 07 - Variações para comprovação de despesas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-Foi investigado o comportamento do documento
-`009_comprovacao_das_despesas.txt` usando o mesmo conjunto de 13
-candidatos e diferentes formulações. Formulação Posição do Score
-Recall@5 do documento 009 gabarito de seis documentos ---------------
------------------ ----------------- ----------------- "Quais 5º 0,0752
-1/6 (16,67%) documentos e\
-comprovantes\
-são necessários\
-para prestar\
-contas das\
-despesas de uma\
-viagem\
-corporativa?"
+Foi investigado o comportamento do documento `009_comprovacao_das_despesas.txt` usando o mesmo conjunto de 13 candidatos e diferentes formulações.
 
-"Quais notas 1º 0,9918 3/6 (50%) fiscais,\
-recibos e\
-comprovantes\
-devem ser\
-apresentados\
-para solicitar\
-reembolso?"
+| Formulação | Posição do documento 009 | Score | Recall@5 do gabarito de seis documentos |
+|---|---:|---:|---:|
+| "Quais documentos e comprovantes são necessários para prestar contas das despesas de uma viagem corporativa?" | 5º | 0,0752 | 1/6 (16,67%) |
+| "Quais notas fiscais, recibos e comprovantes devem ser apresentados para solicitar reembolso?" | 1º | 0,9918 | 3/6 (50%) |
+| "Como comprovar os gastos realizados durante uma viagem corporativa?" | 8º | 0,0157 | 1/6 |
+| "Quais são os procedimentos e documentos exigidos para a prestação de contas de uma viagem?" | 8º | 0,0070 | 0/6 |
 
-"Como comprovar 8º 0,0157 1/6 os gastos\
-realizados\
-durante uma\
-viagem\
-corporativa?"
-
-"Quais são os 8º 0,0070 0/6 procedimentos e\
-documentos\
-exigidos para a\
-prestação de\
-contas de uma\
-viagem?"\
-A formulação com os termos "notas fiscais", "recibos", "comprovantes" e
-"solicitar reembolso" melhorou significativamente a posição do documento
-nesse experimento.
+A formulação com os termos "notas fiscais", "recibos", "comprovantes" e "solicitar reembolso" melhorou significativamente a posição do documento nesse experimento.
 
 ### 7.2. Análise do conteúdo documental [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -571,31 +503,12 @@ comparar quatro formulações da pergunta. A união das três consultas
 produziu 13 documentos únicos, incluindo os seis documentos definidos
 como essenciais para o cenário.
 
-**Resultados do Reranker:** Formulação Posição do Score do Recall@3
-Recall@5 Recall@10 Recall@13 documento documento\
-009 009\
--------------- ----------- ------------ ---------- ----------
------------- ----------- Original - 5º 0,0752 0/6 1/6 3/6 (50%) 6/6
-documentos e (16,67%)\
-comprovantes\
-para prestar\
-contas
-
-Alternativa 1 **1º** **0,9918** 2/6 **3/6 **5/6 6/6 - notas (33,33%)
-(50%)\*\* (83,33%)\*\* fiscais,\
-recibos e\
-comprovantes\
-para solicitar\
-reembolso
-
-Alternativa 2 8º 0,0157 0/6 1/6 3/6 (50%) 6/6 - comprovar (16,67%)\
-os gastos da\
-viagem
-
-Alternativa 3 8º 0,0070 0/6 0/6 3/6 (50%) 6/6 procedimentos e\
-documentos para\
-prestação de\
-contas\
+| Formulação | Posição do documento 009 | Score do documento 009 | Recall@3 | Recall@5 | Recall@10 | Recall@13 |
+|---|---:|---:|---:|---:|---:|---:|
+| Original — documentos e comprovantes para prestar contas | 5º | 0,0752 | 0/6 | 1/6 (16,67%) | 3/6 (50%) | 6/6 (100%) |
+| Alternativa 1 — notas fiscais, recibos e comprovantes para solicitar reembolso | **1º** | **0,9918** | 2/6 (33,33%) | **3/6 (50%)** | **5/6 (83,33%)** | 6/6 (100%) |
+| Alternativa 2 — comprovar os gastos da viagem | 8º | 0,0157 | 0/6 | 1/6 (16,67%) | 3/6 (50%) | 6/6 (100%) |
+| Alternativa 3 — procedimentos e documentos para prestação de contas | 8º | 0,0070 | 0/6 | 0/6 | 3/6 (50%) | 6/6 (100%) |
 A Alternativa 1 apresentou o melhor resultado. O documento
 `009_comprovacao_das_despesas` passou para a primeira posição, e a
 cobertura dos seis documentos essenciais chegou a 5/6 no Top 10. As
@@ -625,11 +538,11 @@ Comparar três modelos mantendo os mesmos 15 documentos e o mesmo
 conjunto inicial de 15 perguntas, utilizando coleções separadas para
 evitar mistura entre vetores de modelos diferentes.
 
-  Modelo                               Dimensão esperada Prefixos
-  ---------------------------------- ------------------- -----------------------
-  `intfloat/multilingual-e5-small`                   384 `passage:` e `query:`
-  `intfloat/multilingual-e5-base`                    768 `passage:` e `query:`
-  `BAAI/bge-m3`                                     1024 Sem os prefixos E5
+| Modelo | Dimensão esperada | Prefixos |
+|---|---:|---|
+| `intfloat/multilingual-e5-small` | 384 | `passage:` e `query:` |
+| `intfloat/multilingual-e5-base` | 768 | `passage:` e `query:` |
+| `BAAI/bge-m3` | 1024 | Sem os prefixos E5 |
 
 As métricas planejadas são Recall@5, Recall@10, MRR@10 e tempos de
 carregamento, indexação e consulta. O teste utiliza coleções em memória
@@ -708,53 +621,31 @@ qualidade ou velocidade do BGE-M3.
 
 ### 8.3. Resultados do teste 09 [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O experimento foi executado com os mesmos 15 documentos e 15 perguntas
-para os três modelos. Cada modelo foi avaliado em uma coleção temporária
-independente (`EphemeralClient`), sem alterar o banco vetorial
-persistente do projeto.
+O experimento foi executado com os mesmos 15 documentos e 15 perguntas para os três modelos. Cada modelo foi avaliado em uma coleção temporária independente (`EphemeralClient`), sem alterar o banco vetorial persistente do projeto.
 
-**Resultados consolidados da execução:** Modelo Dimensões Recall@5
-Recall@10 MRR@10 Geração dos Consulta embeddings / média indexação
-------------------------- ----------- ---------- -----------
------------- ------------ ---------- `multilingual-e5-small` 384 100%
-100% 0,8500 0,60 s **0,0581 s**
+**Resultados consolidados da execução:**
 
-`multilingual-e5-base` 768 100% 100% 0,9133 3,44 s 0,1920 s
+| Modelo | Dimensões | Recall@5 | Recall@10 | MRR@10 | Geração dos embeddings / média | Consulta / média |
+|---|---:|---:|---:|---:|---:|---:|
+| `multilingual-e5-small` | 384 | 100% | 100% | 0,8500 | 0,60 s | **0,0581 s** |
+| `multilingual-e5-base` | 768 | 100% | 100% | 0,9133 | 3,44 s | 0,1920 s |
+| `bge-m3` | 1024 | 100% | 100% | **0,9333** | 11,99 s | 0,5453 s |
 
-`bge-m3` 1024 100% 100% **0,9333** 11,99 s 0,5453 s Os três modelos
-encontraram o documento esperado entre os cinco primeiros resultados
-para todas as 15 perguntas. O MRR@10 diferenciou a posição dos
-documentos: o BGE-M3 apresentou o maior valor (0,9333), seguido pelo
-E5-base (0,9133) e pelo E5-small (0,8500).
+Os três modelos encontraram o documento esperado entre os cinco primeiros resultados para todas as 15 perguntas. O MRR@10 diferenciou a posição dos documentos: o BGE-M3 apresentou o maior valor (0,9333), seguido pelo E5-base (0,9133) e pelo E5-small (0,8500).
 
-O E5-small apresentou a menor latência média de consulta: 0,0581
-segundo, contra 0,1920 segundo do E5-base e 0,5453 segundo do BGE-M3.
-Nesta execução, o BGE-M3 levou aproximadamente 9,4 vezes o tempo médio
-de consulta do E5-small.
+O E5-small apresentou a menor latência média de consulta: 0,0581 segundo, contra 0,1920 segundo do E5-base e 0,5453 segundo do BGE-M3. Nesta execução, o BGE-M3 levou aproximadamente 9,4 vezes o tempo médio de consulta do E5-small.
 
-**Interpretação e decisão provisória:** considerando que os três modelos
-atingiram Recall@5 e Recall@10 de 100% neste conjunto, o ganho de MRR
-dos modelos maiores deve ser ponderado contra o aumento de tempo. Para a
-configuração atual, a decisão provisória é manter
-`intfloat/multilingual-e5-small`, pelo equilíbrio entre recuperação e
-velocidade. O E5-base permanece como alternativa intermediária; o BGE-M3
-só deverá ser preferido se avaliações mais amplas demonstrarem ganho
-relevante que justifique o custo adicional.
+**Interpretação e decisão provisória:** considerando que os três modelos atingiram Recall@5 e Recall@10 de 100% neste conjunto, o ganho de MRR dos modelos maiores deve ser ponderado contra o aumento de tempo. Para a configuração atual, a decisão provisória é manter `intfloat/multilingual-e5-small`, pelo equilíbrio entre recuperação e velocidade. O E5-base permanece como alternativa intermediária; o BGE-M3 só deverá ser preferido se avaliações mais amplas demonstrarem ganho relevante que justifique o custo adicional.
 
-**Limitação:** o conjunto contém 15 perguntas diretas, cada uma
-associada a um documento esperado. O experimento não mede, por si só, o
-comportamento dos modelos em perguntas complexas que exigem recuperar
-vários documentos. Os tempos também dependem do ambiente e das condições
-de execução.
+**Limitação:** o conjunto contém 15 perguntas diretas, cada uma associada a um documento esperado. O experimento não mede, por si só, o comportamento dos modelos em perguntas complexas que exigem recuperar vários documentos. Os tempos também dependem do ambiente e das condições de execução.
 
 O teste foi executado com:
 
-``` powershell
+```powershell
 python -m tests.test_09_embedding_comparison
 ```
 
-A mensagem final do script confirmou que o banco vetorial principal não
-foi alterado.
+A mensagem final do script confirmou que o banco vetorial principal não foi alterado.
 
 ## 9. Avaliação do Generator - Teste 10 [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -801,116 +692,50 @@ contexto recuperado e o conteúdo das respostas.
 
 ### 9.3. Comparação de tempo [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  Tempo médio por etapa      Top 3    Top 5
-  ----------------------- -------- --------
-  Retriever + Reranker      5,85 s   6,10 s
-  Generator                 1,31 s   1,25 s
-  Pipeline completo         7,16 s   7,35 s
 
-Nesta execução, o tempo médio total ficou próximo nas duas
-configurações. O Top 5 consumiu mais tokens, mas não apresentou aumento
-expressivo no tempo médio do pipeline. Os tempos são observações do
-ambiente de execução e não garantias de latência.
+| Tempo médio por etapa | Top 3 | Top 5 |
+|---|---:|---:|
+| Retriever + Reranker | 5,85 s | 6,10 s |
+| Generator | 1,31 s | 1,25 s |
+| Pipeline completo | 7,16 s | 7,35 s |
+
+Nesta execução, o tempo médio total ficou próximo nas duas configurações. O Top 5 consumiu mais tokens, mas não apresentou aumento expressivo no tempo médio do pipeline. Os tempos são observações do ambiente de execução e não garantias de latência.
 
 ### 9.4. Avaliação qualitativa das respostas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A análise foi feita comparando as respostas geradas com os pontos
-esperados definidos no gabarito de cada pergunta. Teste Categoria
-Observação - Top 3 Observação --- Top 5 (avaliação completa)
------------- ------------ ----------------------------- ----------------
-1 Resposta Resposta correta sobre a Resposta correta direta exceção para
-classe executiva
 
-2 Resposta Informou corretamente o prazo Resposta correta direta de 5
-dias úteis
+A análise foi feita comparando as respostas geradas com os pontos esperados definidos no gabarito de cada pergunta.
 
-3 Resposta Informou estabelecimento, Mesma omissão direta data e valor,
-mas omitiu a\
-possibilidade de rejeição de\
-comprovantes\
-ilegíveis/incompletos
+| Teste | Categoria | Observação - Top 3 | Observação - Top 5 (avaliação completa) |
+|---|---|---|---|
+| 1 | Resposta direta | Resposta correta sobre a exceção para classe executiva. | Resposta correta. |
+| 2 | Resposta direta | Informou corretamente o prazo de 5 dias úteis. | Resposta correta. |
+| 3 | Resposta direta | Informou estabelecimento, data e valor, mas omitiu a possibilidade de rejeição de comprovantes ilegíveis/incompletos. | Mesma omissão. |
+| 4 | Múltiplos documentos | Não recuperou o documento de solicitação; omitiu antecedência mínima e campos obrigatórios. | Recuperou o documento de solicitação e respondeu esses pontos. |
+| 5 | Múltiplos documentos | Abordou alimentação, transporte e comprovação, mas omitiu hospedagem, despesas não reembolsáveis e prazos de prestação/análise/pagamento. | Incluiu hospedagem e despesas não reembolsáveis, mas ainda omitiu os prazos. |
+| 6 | Múltiplos documentos | Respondeu passagens, hospedagem e alimentação; não recuperou o documento 007. | Resultado semelhante; também não recuperou o documento 007. |
+| 7 | Resposta direta | Resposta adequada sobre nota fiscal/recibo e declaração própria. | Resposta parcial adequada, incluindo rejeição de comprovantes incompletos. |
+| 8 | Resposta direta | Resposta completa sobre modalidades de transporte, autorização, valor por km e ausência de limite máximo de quilômetros. | Resposta parcial, sem todos os detalhes. |
+| 9 | Resposta direta | Informou alimentação e hospedagem e ausência de teto mensal; omitiu passagens e transporte. | Informou alimentação e hospedagem, mas também omitiu passagens e transporte. |
+| 10 | Informação ausente | Indicou hotéis conveniados e ausência de nome específico. | Indicou hotéis conveniados e ausência de nome específico. |
+| 11 e 12 | Informação ausente | Não inventou telefone ou sistema interno. | Mesmo comportamento. |
+| 13 a 15 | Fora de escopo | Recusou responder com base em conhecimento externo. | Mesmo comportamento. |
 
-4 Múltiplos Não recuperou o documento de Recuperou o documentos
-solicitação; omitiu documento de antecedência mínima e campos
-solicitação e obrigatórios respondeu esses pontos
+### 9.5. Reexecução seletiva - Top 5 nos casos 4, 5, 6 e 9 [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-5 Múltiplos Abordou alimentação, Incluiu documentos transporte e
-comprovação, mas hospedagem e omitiu hospedagem, despesas despesas não
-não reembolsáveis e prazos de reembolsáveis, prestação/análise/pagamento
-mas ainda omitiu os prazos
 
-6 Múltiplos Respondeu passagens, Resultado documentos hospedagem e
-alimentação; não semelhante; recuperou o documento 007 também não
-recuperou o documento 007
+Após a avaliação completa, os casos compostos 4, 5, 6 e 9 foram executados novamente com `reranker_top_k=5`, para examinar com mais detalhe as respostas e os documentos efetivamente recuperados.
 
-7 Resposta Resposta adequada sobre nota Resposta parcial fiscal/recibo e
-declaração adequada, própria incluindo rejeição de comprovantes
-incompletos
+| Teste | Documentos recuperados no Top 5 | Resultado da resposta |
+|---|---|---|
+| 4 | `014_viagens_emergenciais.txt`, `003_aprovacao_de_viagens.txt`, `012_adiantamento_de_despesas.txt`, `002_solicitacao_de_viagens.txt`, `001_objetivo_e_abrangencia.txt` | Resposta completa sobre antecedência de 7 dias corridos, dados necessários na solicitação, aprovação do gestor, aprovação da diretoria para valores acima de R$ 5.000 e exceção para viagens emergenciais. |
+| 5 | `007_transporte_terrestre.txt`, `006_alimentacao.txt`, `009_comprovacao_das_despesas.txt`, `008_despesas_nao_reembolsaveis.txt`, `005_hospedagem.txt` | Resposta ampliada: incluiu comprovação, despesas não reembolsáveis, alimentação, hospedagem e transporte. Ainda omitiu os prazos de prestação de contas, análise e pagamento, pois os documentos 010 e 011 não foram recuperados. |
+| 6 | `005_hospedagem.txt`, `006_alimentacao.txt`, `004_passagens_aereas.txt`, `003_aprovacao_de_viagens.txt`, `014_viagens_emergenciais.txt` | Respondeu corretamente sobre passagens, hospedagem e alimentação, mas informou não encontrar a regra de transporte. O documento `007_transporte_terrestre.txt` não apareceu no Top 10 inicial do Retriever e, por isso, não pôde ser selecionado pelo Reranker. |
+| 9 | `006_alimentacao.txt`, `008_despesas_nao_reembolsaveis.txt`, `005_hospedagem.txt`, `007_transporte_terrestre.txt`, `009_comprovacao_das_despesas.txt` | Informou os limites de alimentação e hospedagem, modalidades de transporte, regra para veículo particular e ausência de teto mensal. Apesar de o documento 008 estar no contexto, a resposta não detalhou as despesas não reembolsáveis. |
 
-8 Resposta Resposta completa sobre Resposta parcial modalidades de
-transporte, completa autorização, valor por km e\
-ausência de limite máximo de\
-quilômetros
+A reexecução confirmou que o Top 5 melhora a cobertura em alguns casos, mas não elimina as limitações do Retriever nem garante que o Generator utilize todos os dados relevantes presentes no contexto.
 
-9 Resposta Informou alimentação e Informou parcial hospedagem e ausência
-de teto alimentação e mensal; omitiu passagens e hospedagem, mas
-transporte também omitiu passagens e transporte
-
-10 Informação Indicou hotéis conveniados e Indicou hotéis ausente
-ausência de nome específico conveniados e ausência de nome específico
-
-11 e 12 Informação Não inventou telefone ou Mesmo ausente sistema
-interno comportamento
-
-13 a 15 Fora de Recusou responder com base em Mesmo escopo conhecimento
-externo comportamento \### 9.5. Reexecução seletiva - Top 5 nos casos 4,
-5, 6 e 9
-[📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
-
-Após a avaliação completa, os casos compostos 4, 5, 6 e 9 foram
-executados novamente com `reranker_top_k=5`, para examinar com mais
-detalhe as respostas e os documentos efetivamente recuperados. Teste
-Documentos recuperados no Top 5 Resultado da resposta --------
---------------------------------------- --------------------------------
-4 `014_viagens_emergenciais.txt`, Resposta completa sobre
-`003_aprovacao_de_viagens.txt`, antecedência de 7 dias corridos,
-`012_adiantamento_de_despesas.txt`, dados necessários na
-`002_solicitacao_de_viagens.txt`, solicitação, aprovação do
-`001_objetivo_e_abrangencia.txt` gestor, aprovação da diretoria para
-valores acima de R\$ 5.000 e exceção para viagens emergenciais.
-
-5 `007_transporte_terrestre.txt`, Resposta ampliada: incluiu
-`006_alimentacao.txt`, comprovação, despesas não
-`009_comprovacao_das_despesas.txt`, reembolsáveis, alimentação,
-`008_despesas_nao_reembolsaveis.txt`, hospedagem e transporte. Ainda
-`005_hospedagem.txt` omitiu os prazos de prestação de contas, análise e
-pagamento, pois os documentos 010 e 011 não foram recuperados.
-
-6 `005_hospedagem.txt`, Respondeu corretamente sobre
-`006_alimentacao.txt`, passagens, hospedagem e
-`004_passagens_aereas.txt`, alimentação, mas informou não
-`003_aprovacao_de_viagens.txt`, encontrar a regra de transporte.
-`014_viagens_emergenciais.txt` O documento
-`007_transporte_terrestre.txt` não apareceu no Top 10 inicial do
-Retriever e, por isso, não pôde ser selecionado pelo Reranker.
-
-9 `006_alimentacao.txt`, Informou os limites de
-`008_despesas_nao_reembolsaveis.txt`, alimentação e hospedagem,
-`005_hospedagem.txt`, modalidades de transporte, regra
-`007_transporte_terrestre.txt`, para veículo particular e
-`009_comprovacao_das_despesas.txt` ausência de teto mensal. Apesar de o
-documento 008 estar no contexto, a resposta não detalhou as despesas não
-reembolsáveis. A reexecução confirmou que o Top 5 melhora a cobertura em
-alguns casos, mas não elimina as limitações do Retriever nem garante que
-o Generator utilize todos os dados relevantes presentes no contexto.
-
-No Teste 6, a falha ocorreu antes do Reranker: o documento 007 não
-apareceu entre os dez candidatos iniciais. Portanto, aumentar apenas a
-quantidade selecionada pelo Reranker não resolveria esse caso. Será
-realizado um teste adicional alterando a formulação da pergunta para
-usar "transporte", sem "terrestre", pois essa expressão corresponde
-melhor ao vocabulário encontrado no corpo do documento. O resultado
-desse teste será registrado somente após a execução.
+No Teste 6, a falha ocorreu antes do Reranker: o documento 007 não apareceu entre os dez candidatos iniciais. Portanto, aumentar apenas a quantidade selecionada pelo Reranker não resolveria esse caso. Será realizado um teste adicional alterando a formulação da pergunta para usar "transporte", sem "terrestre", pois essa expressão corresponde melhor ao vocabulário encontrado no corpo do documento. O resultado desse teste será registrado somente após a execução.
 
 ### 9.6. Teste adicional de formulação - uso do termo "transporte" [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -923,7 +748,7 @@ A expressão "transporte terrestre" foi substituída por "transporte".
 Mesmo assim, os cinco documentos selecionados pelo Reranker foram:
 
     Posição Documento                           Score
-  --------- -------------------------------- --------
+
           1 `005_hospedagem.txt`               0,5675
           2 `006_alimentacao.txt`              0,3265
           3 `004_passagens_aereas.txt`         0,1640
@@ -1373,31 +1198,19 @@ funcionais com sessões autenticadas permanecem pendentes.
 
 ### 14.2. Políticas RLS [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-O banco possui 12 políticas distribuídas entre as sete tabelas: Tabela
-Políticas identificadas Regra resumida ------------------------
------------------------------------------- ----------------- `profiles`
-`profiles_admin_update`, Usuário consulta `profiles_select_own_or_admin`
-o próprio perfil; admin consulta todos e atualiza perfis
+O banco possui 12 políticas distribuídas entre as sete tabelas:
 
-`conversations` `conversations_select`, Admin opera sobre
-`conversations_insert`, todas; `conversations_update`, colaborador opera
-`conversations_delete` somente sobre as próprias
+| Tabela | Políticas identificadas | Regra resumida |
+|---|---|---|
+| `profiles` | `profiles_admin_update`, `profiles_select_own_or_admin` | Usuário consulta o próprio perfil; admin consulta todos e atualiza perfis. |
+| `conversations` | `conversations_select`, `conversations_insert`, `conversations_update`, `conversations_delete` | Admin opera sobre todas; colaborador opera somente sobre as próprias. |
+| `messages` | `messages_select`, `messages_insert` | Admin consulta; colaborador consulta e insere mensagens vinculadas às próprias conversas. |
+| `activity_logs` | `activity_logs_admin_select` | Somente admin consulta. |
+| `rag_execution_owners` | `rag_execution_owners_admin_select` | Somente admin consulta a associação de identidade. |
+| `rag_executions` | `rag_executions_admin_support_select` | Admin e support consultam métricas de execução. |
+| `rag_stage_metrics` | `rag_stage_metrics_admin_support_select` | Admin e support consultam métricas por etapa. |
 
-`messages` `messages_select`, `messages_insert` Admin consulta;
-colaborador consulta/insere mensagens vinculadas às próprias conversas
-
-`activity_logs` `activity_logs_admin_select` Somente admin consulta
-
-`rag_execution_owners` `rag_execution_owners_admin_select` Somente admin
-consulta a associação de identidade
-
-`rag_executions` `rag_executions_admin_support_select` Admin e support
-consultam métricas de execução
-
-`rag_stage_metrics` `rag_stage_metrics_admin_support_select` Admin e
-support consultam métricas por etapa A inspeção confirma a definição das
-políticas no catálogo. Ainda é necessário testar o comportamento com
-tokens/sessões reais de cada papel.
+A inspeção confirma a definição das políticas no catálogo. Ainda é necessário testar o comportamento com tokens/sessões reais de cada papel.
 
 ### 14.3. RLS e privilégios das tabelas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -1475,42 +1288,19 @@ de autorização com contas distintas.
 
 ### 15.1. Cenários executados [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  -----------------------------------------------------------------------
-  Cenário                             Resultado observado
-  ----------------------------------- -----------------------------------
-  Abrir a aplicação sem sessão        A tela de login foi apresentada.
-  autenticada                         
-
-  Entrar com credenciais válidas      O acesso foi liberado e a
-                                      identificação da conta foi exibida.
-
-  Enviar perguntas ao assistente      As perguntas foram processadas e as
-                                      respostas foram apresentadas.
-
-  Criar novas conversas               A criação ocorreu sem interromper o
-                                      fluxo.
-
-  Alternar entre conversas da sessão  A navegação entre conversas
-                                      funcionou.
-
-  Selecionar uma pergunta recente     A pergunta foi recuperada para nova
-                                      consulta.
-
-  Verificar rolagem da conversa       A rolagem automática continuou
-                                      funcionando nos cenários
-                                      observados.
-
-  Executar o RAG após o login         O fluxo de recuperação, reranking e
-                                      geração continuou operacional.
-
-  Encerrar a sessão pelo botão de     O usuário retornou à tela de login.
-  logout                              
-
-  Permanecer na aplicação até o       A sessão expirou e a aplicação
-  limite de dez minutos               retornou à tela de login.
-
-  Entrar novamente após a expiração   Foi possível autenticar novamente.
-  -----------------------------------------------------------------------
+| Cenário | Resultado observado |
+|---|---|
+| Abrir a aplicação sem sessão autenticada | A tela de login foi apresentada. |
+| Entrar com credenciais válidas | O acesso foi liberado e a identificação da conta foi exibida. |
+| Enviar perguntas ao assistente | As perguntas foram processadas e as respostas foram apresentadas. |
+| Criar novas conversas | A criação ocorreu sem interromper o fluxo. |
+| Alternar entre conversas da sessão | A navegação entre conversas funcionou. |
+| Selecionar uma pergunta recente | A pergunta foi recuperada para nova consulta. |
+| Verificar rolagem da conversa | A rolagem automática continuou funcionando nos cenários observados. |
+| Executar o RAG após o login | O fluxo de recuperação, reranking e geração continuou operacional. |
+| Encerrar a sessão pelo botão de logout | O usuário retornou à tela de login. |
+| Permanecer na aplicação até o limite de dez minutos | A sessão expirou e a aplicação retornou à tela de login. |
+| Entrar novamente após a expiração | Foi possível autenticar novamente. |
 
 ### 15.2. Regra de duração da sessão [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
@@ -2084,25 +1874,28 @@ total de documentos únicos não pode exceder a quantidade de documentos
 distintos existente no corpus (15 arquivos na base utilizada nesta
 rodada), mesmo que as quatro buscas produzam até 40 ocorrências brutas.
 O Reranker recebe todos os documentos únicos consolidados e retorna até
-cinco, sempre comparando-os com a pergunta original. Em resumo: Top 10
-por consulta → até 40 ocorrências brutas → deduplicação → conjunto de
-documentos únicos → Reranker Top 5.
+cinco. Na implementação final, cada documento é comparado com a consulta
+que efetivamente o recuperou (`matched_query`), e não obrigatoriamente
+com a pergunta original. Em resumo: Top 10 por consulta → até 40
+ocorrências brutas → deduplicação com preservação da consulta de origem
+→ conjunto de documentos únicos → Reranker Top 5.
 
-Seis das oito execuções seguiram para a geração. Em duas, o fluxo foi
-direcionado para `no_documents`: os melhores scores observados foram
-0,0290 e 0,0839, ambos abaixo do threshold `0.10`. O comportamento
-confirma que a existência de candidatos no Retriever não garante a
-chamada ao Generator; o roteamento continua condicionado ao score do
-Reranker. O threshold não foi alterado com base somente nessa amostra.
+Na avaliação inicial, seis das oito execuções seguiram para a geração.
+Em duas, o fluxo foi direcionado para `no_documents`, com scores máximos
+de 0,0290 e 0,0839, abaixo do threshold `0.10`. Esses resultados foram
+obtidos antes da alteração final do pareamento. Na validação posterior,
+o Reranker passou a utilizar `matched_query` em cada par pergunta-documento;
+os resultados dessa mudança estão detalhados no capítulo 22. O threshold
+foi mantido em `0.10`.
 
 ### 19.3. Latências observadas [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  Etapa                                    Intervalo observado
-  -------------------------------------- ---------------------
-  Geração das reformulações MultiQuery            0,91--8,87 s
-  Quatro buscas no ChromaDB                       0,33--1,70 s
-  Reranker                                        0,60--2,36 s
-  Geração Gemini                                  1,25--9,00 s
+| Etapa | Intervalo observado |
+|---|---:|
+| Geração das reformulações MultiQuery | 0,91–8,87 s |
+| Quatro buscas no ChromaDB | 0,33–1,70 s |
+| Reranker | 0,60–2,36 s |
+| Geração Gemini | 1,25–9,00 s |
 
 A primeira execução incluiu o carregamento inicial dos modelos, por isso
 não deve ser comparada diretamente às execuções seguintes como medida de
@@ -2179,8 +1972,10 @@ relevantes e aos critérios esperados para a resposta.
 ### 19.7. Decisão técnica [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 O MultiQuery permanece integrado ao pipeline. A união das consultas
-amplia a quantidade de candidatos disponíveis ao Reranker, sem alterar a
-pergunta original utilizada na ordenação e na geração. O `top_k=10` é
+amplia a variedade de candidatos disponíveis ao Reranker. Na versão
+final, cada documento é avaliado com a consulta de origem (`matched_query`);
+a pergunta original permanece como entrada do Generator para orientar
+a resposta final. O `top_k=10` é
 aplicado individualmente a cada consulta; depois da consolidação, o
 Reranker seleciona até cinco documentos.
 
@@ -2296,23 +2091,11 @@ e execução RAG.
 
 ### 21.5. Matriz de configuração a manter [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  -------------------------------------------------------------------------
-  Cenário           `APP_RUNTIME`     Configurações     Resultado esperado
-                                      Supabase          
-  ----------------- ----------------- ----------------- -------------------
-  Demonstração      `local_demo`      Podem estar       `local_demo`, sem
-  local                               ausentes; a       Auth/Supabase
-                                      seleção explícita 
-                                      prevalece         
-
-  Desenvolvimento   Ausente           As três           `local_supabase`,
-  local integrado                     configurações     com Auth/Supabase
-                                      presentes         
-
-  Streamlit         `cloud`           As três           `cloud`, com
-  Community Cloud                     configurações nos Auth/Supabase
-                                      Secrets           
-  -------------------------------------------------------------------------
+| Cenário | `APP_RUNTIME` | Configurações Supabase | Resultado esperado |
+|---|---|---|---|
+| Demonstração local | `local_demo` | Podem estar ausentes; a seleção explícita prevalece. | `local_demo`, sem Auth/Supabase. |
+| Desenvolvimento local integrado | Ausente | As três configurações presentes. | `local_supabase`, com Auth/Supabase. |
+| Streamlit Community Cloud | `cloud` | As três configurações nos Secrets. | `cloud`, com Auth/Supabase. |
 
 A validação registrada comprova a identificação `cloud` no log
 observado. Ela não substitui testes independentes de autenticação,
@@ -2321,7 +2104,7 @@ avaliados pelos respectivos cenários funcionais.
 
 ## 22. Validação final do Reranker com a consulta de origem do MultiQuery [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-### 22.1. Objetivo
+### 22.1. Objetivo [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 Validar a alteração final do Reranker, que passou a utilizar, em cada
 par do Cross-Encoder, a consulta que efetivamente recuperou o documento
@@ -2337,7 +2120,7 @@ documento somente com a formulação original. Perguntas com termos como
 indicou uma desconexão entre a consulta que recuperava o documento e a
 consulta usada para avaliá-lo.
 
-### 22.2. Diferença entre a implementação anterior e a final
+### 22.2. Diferença entre a implementação anterior e a final [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 **Implementação anterior:**
 
@@ -2360,35 +2143,18 @@ Assim, para um conjunto com 14 documentos únicos, o Cross-Encoder
 continua avaliando 14 pares. A mudança está na formulação da pergunta de
 cada par, não na quantidade de comparações.
 
-### 22.3. Cenários e resultados observados
+### 22.3. Cenários e resultados observados [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-A validação local foi executada com quatro perguntas sobre a política
-corporativa:
+A validação local inicial foi executada com quatro perguntas sobre a
+política corporativa. Posteriormente, foi realizado um teste adicional
+focado no caso de devolução de saldo de adiantamento:
 
-  ------------------------------------------------------------------------
-  Cenário                     Documentos únicos após Resultado observado
-                                        consolidação 
-  --------------------- ---------------------------- ---------------------
-  Uso de veículo                                  12 Documento pertinente
-  corporativo                                        priorizado; geração
-                                                     concluída com fonte
-
-  Uso de acompanhante                             13 O Generator não
-  em viagem                                          utilizou fontes na
-                                                     resposta; o caso foi
-                                                     interpretado
-                                                     separadamente da
-                                                     qualidade do
-                                                     pareamento
-
-  Compra de passagem em                           13 Documento específico
-  classe executiva                                   priorizado; geração
-                                                     concluída com fonte
-
-  Viagem emergencial                              14 Documento pertinente
-  sem antecedência                                   priorizado; geração
-                                                     concluída com fonte
-  ------------------------------------------------------------------------
+| Cenário | Documentos únicos após consolidação | Resultado observado |
+|---|---:|---|
+| Uso de veículo corporativo | 12 | Documento pertinente priorizado; geração concluída com fonte. |
+| Uso de acompanhante em viagem | 13 | O Generator não utilizou fontes na resposta; o caso foi interpretado separadamente da qualidade do pareamento. |
+| Compra de passagem em classe executiva | 13 | Documento específico priorizado; geração concluída com fonte. |
+| Viagem emergencial sem antecedência | 14 | Documento pertinente sem antecedência priorizado; geração concluída com fonte. |
 
 Os logs exibiram a consulta de origem associada aos documentos e os
 respectivos scores do Cross-Encoder, confirmando que o novo pareamento
@@ -2409,7 +2175,39 @@ automaticamente como falha do Reranker: a seleção de candidatos, a
 suficiência do contexto e a utilização das fontes na geração são
 aspectos relacionados, mas distintos.
 
-### 22.4. Desempenho e validação no Cloud
+#### Teste adicional — devolução de saldo de adiantamento
+
+**Pergunta:** "O que preciso fazer quando sobra dinheiro do
+adiantamento?"
+
+O caso havia apresentado dificuldade na implementação anterior. O
+Retriever localizava o documento de devolução, mas o Reranker atribuía
+score `0.0746` quando o comparava exclusivamente com a pergunta
+original, abaixo do threshold `0.10`. Com o pareamento por consulta de
+origem, o resultado foi:
+
+| Documento | Score anterior | Score atual |
+|---|---:|---:|
+| `013_devolucao_de_valores_nao_utilizados.txt` | 0,0746 | **0,6701** |
+| `012_adiantamento_de_despesas.txt` | 0,0208 | 0,0208 |
+
+No log `execucao_2026-12-28_13-43-46.txt`, a consulta que recuperou o
+documento 013 foi "Procedimentos para devolução de saldo remanescente
+de adiantamento". O MultiQuery executou quatro consultas, a
+consolidação produziu 13 documentos únicos e o Reranker avaliou 13
+pares. O documento 013 atingiu `0.6701`, ultrapassando o threshold.
+Embora o documento 012 tenha permanecido abaixo do limite, o documento
+013 continha contexto suficiente: o Generator utilizou uma fonte e a
+execução terminou com status `success`. O tempo do Reranker registrado
+foi de `0.57 s`.
+
+Esse resultado demonstra a correção do problema que motivou a mudança:
+o documento já era recuperado, mas a pergunta original não era a melhor
+formulação para avaliar sua relevância. A consulta de origem passou a
+ser utilizada no par do Cross-Encoder e permitiu que o documento
+pertinente fosse selecionado.
+
+### 22.4. Desempenho e validação no Cloud [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 A alteração foi testada primeiro localmente e, em seguida, no Streamlit
 Community Cloud. Em ambos os ambientes, os tempos permaneceram próximos
@@ -2427,7 +2225,7 @@ de inicialização; as execuções seguintes foram mais rápidas. Por esse
 motivo, a comparação deve considerar principalmente as execuções
 aquecidas e não interpretar uma única medição como SLA.
 
-### 22.5. Conclusão e decisão
+### 22.5. Conclusão e decisão [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
 A alteração foi considerada validada para a V1 nos ambientes local e
 Cloud. O novo pareamento resolveu o cenário que motivou a mudança e

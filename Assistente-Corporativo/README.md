@@ -9,17 +9,10 @@ técnica.
 
 ## Navegação pela documentação
 
-> **Documentação detalhada:**
-> [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) --- histórico
-> técnico completo, decisões de arquitetura e evolução da
-> implementação.\
-> **Documentação de testes:**
-> [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) --- metodologia,
-> experimentos, métricas, diagnósticos e resultados de validação.\
-> **Documentação original do desafio:**
-> [README_DESAFIO.md](README_DESAFIO.md) --- enunciado, requisitos e
-> exemplos fornecidos para o desafio.\
-> ---
+> **Documentação detalhada:** [DOCUMENTACAO_DETALHADA.md](DOCUMENTACAO_DETALHADA.md) — histórico técnico completo, decisões de arquitetura e evolução da implementação.  
+> **Documentação de testes:** [DOCUMENTACAO_TESTES.md](DOCUMENTACAO_TESTES.md) — metodologia, experimentos, métricas, diagnósticos e resultados de validação.  
+> **Documentação original do desafio:** [README_DESAFIO.md](README_DESAFIO.md) — enunciado, requisitos e exemplos fornecidos para o desafio.  
+---
 
 ## 🧭 Visão geral da arquitetura
 
@@ -31,45 +24,24 @@ histórico e registros de execução.
 ## Arquitetura completa do Assistente Corporativo RAG
 
 ![alt
-text](Arquitetura%20Neon%20do%20Assistente%20RAG%20Corporativo.png) \##
-🚀 Acesso à aplicação
+text](Arquitetura%20Neon%20do%20Assistente%20RAG%20Corporativo.png) 
+## 🚀 Acesso à aplicação
 
 O **Assistente Corporativo RAG** também está disponível em uma versão de
 demonstração publicada no Streamlit Community Cloud. Você pode acessar a
 aplicação e experimentar o funcionamento do assistente diretamente pelo
 navegador.
 
-**Acesse a aplicação:** [Abrir Assistente Corporativo
-RAG](https://assistente-corporativo-rag-dinizjr.streamlit.app/)
+**Acesse a aplicação:** [Abrir Assistente Corporativo RAG](https://assistente-corporativo-rag-dinizjr.streamlit.app/)
 
 ### Credenciais para teste
 
-As contas abaixo são destinadas à avaliação das funcionalidades
-disponíveis em cada perfil:
+As contas abaixo são destinadas à avaliação das funcionalidades disponíveis em cada perfil:
 
-  ------------------------------------------------------------------------
-  Perfil            Usuário           Senha              O que é possível
-                                                         testar
-  ----------------- ----------------- ------------------ -----------------
-  **Suporte**       `suporte_teste`   `senha_de_teste`   Utilizar o
-                                                         assistente,
-                                                         consultar o
-                                                         próprio histórico
-                                                         e acessar o
-                                                         painel de
-                                                         métricas e
-                                                         indicadores de
-                                                         utilização.
-
-  **Colaborador**   `usuario_teste`   `senha_de_teste`   Fazer perguntas
-                                                         ao assistente e
-                                                         consultar as
-                                                         respostas geradas
-                                                         com base na
-                                                         documentação da
-                                                         base de
-                                                         conhecimento.
-  ------------------------------------------------------------------------
+| Perfil | Usuário | Senha | O que é possível testar |
+|---|---|---|---|
+| **Suporte** | `suporte_teste` | `senha_de_teste` | Utilizar o assistente, consultar o próprio histórico e acessar o painel de métricas e indicadores de utilização. |
+| **Colaborador** | `usuario_teste` | `senha_de_teste` | Fazer perguntas ao assistente e consultar as respostas geradas com base na documentação da base de conhecimento. |
 
 ### ⚠️ Sobre o ambiente de demonstração
 
@@ -234,8 +206,9 @@ flowchart TD
     C -->|Não| E[Continuar somente com a pergunta original]
     D --> F[Unir resultados e remover duplicados]
     E --> F
-    F --> G[Reordenar documentos com Cross-Encoder]
-    G --> H{Maior score ≥ 0,10?}
+    F --> G[Associar cada documento à consulta que o recuperou]
+    G --> RR[Reranker<br/>Cross-Encoder · Top 5 · matched_query]
+    RR --> H{Maior score ≥ 0,10?}
     H -->|Sim| I[Gemini gera resposta com fontes]
     H -->|Não| J[Informar ausência de contexto suficiente]
     I --> K([Registrar execução e apresentar resposta])
@@ -275,9 +248,9 @@ No fluxo principal com MultiQuery:
     ocorrências antes da deduplicação;
 -   os resultados são consolidados e os documentos duplicados são
     removidos;
--   o Reranker avalia cada documento com a consulta do MultiQuery que
-    efetivamente o recuperou (`matched_query`) e mantém até 5
-    documentos;
+-   cada documento preserva a consulta que efetivamente o recuperou
+    (`matched_query`); o Reranker utiliza essa consulta para formar o par
+    com o respectivo documento e mantém até 5 documentos;
 -   a geração só ocorre se pelo menos um documento atingir o score
     mínimo configurado.
 
@@ -298,6 +271,25 @@ orientar a resposta final.
 
 O Reranker tenta usar CUDA quando disponível e recorre à CPU caso o
 carregamento na GPU falhe ou quando o ambiente não oferece GPU.
+
+#### Validação do pareamento por consulta de origem
+
+A alteração foi motivada por perguntas como "Posso viajar com meu carro
+próprio em viagens corporativas?". O Retriever encontrava documentos
+pertinentes por meio de reformulações do MultiQuery, mas o Reranker
+podia atribuir scores inferiores ao threshold quando comparava esses
+documentos somente com a pergunta original. Na implementação final,
+cada documento é avaliado com a consulta que o recuperou
+(`matched_query`).
+
+A quantidade de comparações não aumentou: para 13 documentos únicos,
+o Cross-Encoder continua avaliando 13 pares, um por documento. Mudou
+somente a consulta utilizada em cada par. A validação também contemplou
+a pergunta "O que preciso fazer quando sobra dinheiro do adiantamento?".
+No log de 28/12/2026, o documento
+`013_devolucao_de_valores_nao_utilizados.txt` recebeu score `0.6701`,
+contra `0.0746` na avaliação anterior com a pergunta original. O
+Generator utilizou uma fonte e a execução terminou com status `success`.
 
 ### 3.6. Geração [📖](#índice)
 
@@ -399,55 +391,37 @@ fila externa durável.
 
 Foram indexados 15 chunks:
 
-  -----------------------------------------------------------------------------------
-  Documento                                       Assunto
-  ----------------------------------------------- -----------------------------------
-  `001_objetivo_e_abrangencia.txt`                objetivo da política e abrangência
-
-  `002_solicitacao_de_viagens.txt`                solicitação e dados obrigatórios
-
-  `003_aprovacao_de_viagens.txt`                  aprovação antes da contratação
-
-  `004_passagens_aereas.txt`                      classe econômica e exceção
-                                                  excepcional
-
-  `005_hospedagem.txt`                            limite diário de hospedagem
-
-  `006_alimentacao.txt`                           limite diário de alimentação
-
-  `007_transporte_terrestre.txt`                  transporte terrestre e veículo
-                                                  particular
-
-  `008_despesas_nao_reembolsaveis.txt`            despesas excluídas
-
-  `009_comprovacao_das_despesas.txt`              comprovantes exigidos
-
-  `010_prazo_para_prestacao_de_contas.txt`        prazo após o retorno
-
-  `011_analise_e_pagamento_dos_reembolsos.txt`    prazos do setor financeiro
-
-  `012_adiantamento_de_despesas.txt`              limite do adiantamento
-
-  `013_devolucao_de_valores_nao_utilizados.txt`   devolução de saldo
-
-  `014_viagens_emergenciais.txt`                  dispensa da antecedência
-
-  `015_responsabilidades_do_colaborador.txt`      responsabilidades gerais
-  -----------------------------------------------------------------------------------
+| Documento | Assunto |
+|---|---|
+| `001_objetivo_e_abrangencia.txt` | Objetivo da política e abrangência |
+| `002_solicitacao_de_viagens.txt` | Solicitação e dados obrigatórios |
+| `003_aprovacao_de_viagens.txt` | Aprovação antes da contratação |
+| `004_passagens_aereas.txt` | Classe econômica e exceção excepcional |
+| `005_hospedagem.txt` | Limite diário de hospedagem |
+| `006_alimentacao.txt` | Limite diário de alimentação |
+| `007_transporte_terrestre.txt` | Transporte terrestre e veículo particular |
+| `008_despesas_nao_reembolsaveis.txt` | Despesas excluídas |
+| `009_comprovacao_das_despesas.txt` | Comprovantes exigidos |
+| `010_prazo_para_prestacao_de_contas.txt` | Prazo após o retorno |
+| `011_analise_e_pagamento_dos_reembolsos.txt` | Prazos do setor financeiro |
+| `012_adiantamento_de_despesas.txt` | Limite do adiantamento |
+| `013_devolucao_de_valores_nao_utilizados.txt` | Devolução de saldo |
+| `014_viagens_emergenciais.txt` | Dispensa da antecedência |
+| `015_responsabilidades_do_colaborador.txt` | Responsabilidades gerais |
 
 A política é fictícia e foi criada para fins educacionais.
 
 ## 6. Modelos e tecnologias [📖](#índice)
 
-  Componente          Implementação
-  ------------------- ----------------------------------
-  Linguagem           Python
-  Interface           Streamlit
-  Fluxo RAG           LangGraph
-  Banco vetorial      ChromaDB persistente
-  Embeddings          `intfloat/multilingual-e5-small`
-  Reranking           `BAAI/bge-reranker-v2-m3`
-  Geração             Gemini `gemini-3.5-flash-lite`
+| Componente | Implementação |
+|---|---|
+| Linguagem | Python |
+| Interface | Streamlit |
+| Fluxo RAG | LangGraph |
+| Banco vetorial | ChromaDB persistente |
+| Embeddings | `intfloat/multilingual-e5-small` |
+| Reranking | `BAAI/bge-reranker-v2-m3` |
+| Geração | Gemini `gemini-3.5-flash-lite` |
   Backend integrado   Supabase Auth e PostgreSQL
   Backend local       SQLite
   Métricas visuais    Plotly
@@ -822,8 +796,8 @@ A evolução do projeto está planejada de forma incremental:
     eventual migração;
 9.  estudar melhorias no threshold e na quantidade de documentos;
 10. ampliar os testes automatizados e de falhas operacionais;
-11. revisar continuamente o prompt e a documentação;`\n12`{=tex}.
-    aprimorar futuramente o diagnóstico centralizado de erros,
+11. revisar continuamente o prompt e a documentação;
+12. aprimorar futuramente o diagnóstico centralizado de erros,
     preservando mensagens técnicas originais e apresentando orientações
     legíveis no painel quando houver evidência suficiente, sem expor
     dados sensíveis.
