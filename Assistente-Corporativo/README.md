@@ -24,7 +24,7 @@ histórico e registros de execução.
 ## Arquitetura completa do Assistente Corporativo RAG
 
 ![alt
-text](Arquitetura%20Neon%20do%20Assistente%20RAG%20Corporativo.png) 
+text](Arquitetura%20Assistente%20RAG%20Corporativo.png) 
 ## 🚀 Acesso à aplicação
 
 O **Assistente Corporativo RAG** também está disponível em uma versão de
@@ -383,9 +383,9 @@ A política é fictícia e foi criada para fins educacionais.
 | Embeddings | `intfloat/multilingual-e5-small` |
 | Reranking | `BAAI/bge-reranker-v2-m3` |
 | Geração | Gemini `gemini-3.5-flash-lite` |
-  Backend integrado   Supabase Auth e PostgreSQL
-  Backend local       SQLite
-  Métricas visuais    Plotly
+  Backend integrado  | Supabase Auth e PostgreSQL
+  Backend local  |     SQLite
+  Métricas visuais  |  Plotly
 
 O ChromaDB foi escolhido por oferecer uma instalação simples e
 persistente. A comparação com PostgreSQL/pgvector permanece como
@@ -488,7 +488,6 @@ recursos diferentes.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m src.ingest
 streamlit run app.py
 ```
 
@@ -549,7 +548,7 @@ Após acessar a plataforma:
 
 A documentação oficial do Google também apresenta esse procedimento:
 
-[Gemini API --- Guia de
+[Gemini API - Guia de
 início](https://ai.google.dev/gemini-api/docs/get-started?hl=pt-br).
 
 #### 8.1.3. Configurar a chave no projeto [📖](#índice)
@@ -585,7 +584,7 @@ seja carregada.
 
 Documentação sobre utilização e faturamento:
 
-[Gemini API --- Preços e
+[Gemini API - Preços e
 faturamento](https://ai.google.dev/gemini-api/docs/billing?hl=pt-br).
 
 ## 9. Segurança e privacidade [📖](#índice)

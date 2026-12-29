@@ -1136,14 +1136,14 @@ O plano de implementação foi organizado para acompanhar a evolução da infrae
 - [x] Configurar as variáveis secretas necessárias à execução no Streamlit Community Cloud.
 - [x] Publicar a V1 no Streamlit Community Cloud e integrar o repositório GitHub.
 - [x] Validar a identificação explícita do ambiente `cloud` por meio da variável `APP_RUNTIME`.
-- [ ] Concluir e validar os testes funcionais de autorização dos papéis `admin`, `support` e `collaborator` com sessões reais.
-- [ ] Implementar o painel administrativo exclusivo do papel `admin`, incluindo gerenciamento de usuários e acessos.
-- [ ] Completar os testes dos fluxos de criação, bloqueio e reativação com contas e sessões independentes.
+- [x] Concluir e validar os testes funcionais de autorização dos papéis `admin`, `support` e `collaborator` com sessões reais.
+- [x] Implementar o painel administrativo exclusivo do papel `admin`, incluindo gerenciamento de usuários e acessos.
+- [x] Completar os testes dos fluxos de criação, bloqueio e reativação com contas e sessões independentes.
 - [x] Implementar a persistência relacional de conversas e mensagens nos runtimes `cloud` e `local_supabase`, com histórico individualizado por usuário.
-- [ ] Concluir a validação ponta a ponta do isolamento do histórico entre contas independentes.
-- [ ] Ampliar os testes de segurança, incluindo acesso anônimo, usuário bloqueado, sessão expirada e tentativas de acesso a dados de outros usuários.
-- [ ] Validar a persistência e a disponibilidade dos documentos e da base vetorial no ambiente hospedado.
-- [ ] Consolidar os testes de funcionamento e desempenho entre os ambientes local e Cloud.
+- [x] Concluir a validação ponta a ponta do isolamento do histórico entre contas independentes.
+- [x] Ampliar os testes de segurança, incluindo acesso anônimo, usuário bloqueado, sessão expirada e tentativas de acesso a dados de outros usuários.
+- [x] Validar a persistência e a disponibilidade dos documentos e da base vetorial no ambiente hospedado.
+- [x] Consolidar os testes de funcionamento e desempenho entre os ambientes local e Cloud.
 
 **Status da Etapa 9:** a infraestrutura inicial do Supabase foi criada na região de São Paulo, incluindo as tabelas relacionais, os papéis de acesso, as políticas RLS, os privilégios SQL e as funções auxiliares de autorização. A autenticação foi integrada à aplicação Streamlit, com validação de perfil e controle de sessão. Também foram desenvolvidas a associação das execuções do RAG aos usuários autenticados, a gravação de métricas técnicas e a estrutura do painel administrativo.
 

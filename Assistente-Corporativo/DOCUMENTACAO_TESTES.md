@@ -509,6 +509,7 @@ como essenciais para o cenário.
 | Alternativa 1 — notas fiscais, recibos e comprovantes para solicitar reembolso | **1º** | **0,9918** | 2/6 (33,33%) | **3/6 (50%)** | **5/6 (83,33%)** | 6/6 (100%) |
 | Alternativa 2 — comprovar os gastos da viagem | 8º | 0,0157 | 0/6 | 1/6 (16,67%) | 3/6 (50%) | 6/6 (100%) |
 | Alternativa 3 — procedimentos e documentos para prestação de contas | 8º | 0,0070 | 0/6 | 0/6 | 3/6 (50%) | 6/6 (100%) |
+
 A Alternativa 1 apresentou o melhor resultado. O documento
 `009_comprovacao_das_despesas` passou para a primeira posição, e a
 cobertura dos seis documentos essenciais chegou a 5/6 no Top 10. As
@@ -674,21 +675,16 @@ retornado pela API do Gemini.
 
 ### 9.2. Comparação de consumo de tokens [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
-  Indicador                        Top 3        Top 5    Diferença
-  -------------------------- ----------- ------------ ------------
-  Tokens de entrada                7.874       11.222       +42,5%
-  Tokens de saída                  1.600        1.872       +17,0%
-  **Total de tokens**          **9.474**   **13.094**   **+38,2%**
-  Média total por pergunta         631,6        872,9       +241,3
+| Indicador | Top 3 | Top 5 | Diferença |
+|---|---:|---:|---:|
+| Tokens de entrada | 7.874 | 11.222 | +42,5% |
+| Tokens de saída | 1.600 | 1.872 | +17,0% |
+| **Total de tokens** | **9.474** | **13.094** | **+38,2%** |
+| Média total por pergunta | 631,6 | 872,9 | +241,3 |
 
-O aumento do consumo está concentrado nos tokens de entrada, pois a
-seleção Top 5 disponibiliza mais documentos ao Generator. Os tokens de
-saída também aumentaram, mas em proporção menor, refletindo diferenças
-no tamanho das respostas geradas.
+O aumento do consumo está concentrado nos tokens de entrada, pois a seleção Top 5 disponibiliza mais documentos ao Generator. Os tokens de saída também aumentaram, mas em proporção menor, refletindo diferenças no tamanho das respostas geradas.
 
-Os valores são referentes às 15 perguntas executadas em cada
-configuração. O consumo pode variar em outras execuções conforme o
-contexto recuperado e o conteúdo das respostas.
+Os valores são referentes às 15 perguntas executadas em cada configuração. O consumo pode variar em outras execuções conforme o contexto recuperado e o conteúdo das respostas.
 
 ### 9.3. Comparação de tempo [📖](#índice-hierárquico-dos-capítulos-e-subseções-com-acesso-direto-aos-títulos-correspondentes)
 
