@@ -40,14 +40,14 @@ As contas abaixo são destinadas à avaliação das funcionalidades disponíveis
 
 | Perfil | Usuário | Senha | O que é possível testar |
 |---|---|---|---|
-| **Suporte** | `suporte_teste` | `senha_de_teste` | Utilizar o assistente, consultar o próprio histórico e acessar o painel de métricas e indicadores de utilização. |
-| **Colaborador** | `usuario_teste` | `senha_de_teste` | Fazer perguntas ao assistente e consultar as respostas geradas com base na documentação da base de conhecimento. |
+| **Suporte** | `suporte01@example.com` | `Sup@rte01` | Utilizar o assistente, consultar o próprio histórico e acessar o painel de métricas e indicadores de utilização. |
+| **Colaborador** | `colaborador01@example.com` | `C@laborador01` | Fazer perguntas ao assistente e consultar as respostas geradas com base na documentação da base de conhecimento. |
 
 ### ⚠️ Sobre o ambiente de demonstração
 
 Este projeto está em fase de desenvolvimento e experimentação. A
 aplicação foi publicada para demonstrar a solução, permitir testes
-técnicos e apresentar as funcionalidades implementadas. Por isso, vale
+técnicos e apresentar as funcionalidades implementadas, por isso vale
 considerar alguns pontos:
 
 -   **Base de conhecimento fictícia:** os documentos foram elaborados
