@@ -32,7 +32,7 @@ demonstração publicada no Streamlit Community Cloud. Você pode acessar a
 aplicação e experimentar o funcionamento do assistente diretamente pelo
 navegador.
 
-**Acesse a aplicação:** [Abrir Assistente Corporativo RAG](https://assistente-corporativo-rag-dinizjr.streamlit.app/)
+**Acesse a aplicação:** [Abrir Assistente Corporativo RAG](https://assistente-corporativo-rag-dinizjr.streamlit.app/)   
 
 ### Credenciais para teste
 
@@ -484,6 +484,12 @@ e configurar as variáveis de ambiente de acordo com o cenário de
 execução. O ambiente virtual (`.venv`) guarda as bibliotecas Python; o
 arquivo `.env` guarda as configurações e credenciais locais. São
 recursos diferentes.
+
+``` powershell
+#Copiar o Repo sem sincronizar
+npx degit dinizjr/Trilha-IA/Assistente-Corporativo Assistente-Corporativo 
+#Só precisará ter Node.js/npm instalado para executar o comando.
+```
 
 ``` powershell
 python -m venv .venv
