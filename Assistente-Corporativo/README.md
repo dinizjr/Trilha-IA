@@ -33,7 +33,7 @@ aplicação e experimentar o funcionamento do assistente diretamente pelo
 navegador.
 
 **Acesse a aplicação:** [Abrir Assistente Corporativo RAG](<a href="https://assistente-corporativo-rag-dinizjr.streamlit.app/" target="_blank" rel="noopener noreferrer">
-    Acessar Assistente Corporativo
+    Abrir Assistente Corporativo RAG
 </a>)
 
 ### Credenciais para teste
