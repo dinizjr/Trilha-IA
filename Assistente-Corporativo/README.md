@@ -517,8 +517,8 @@ SUPABASE_PUBLISHABLE_KEY=chave-publica
 SUPABASE_SERVICE_ROLE_KEY=chave-de-servidor
 ```
 
-No Streamlit Community Cloud, cadastre as mesmas credenciais em
-**Settings → Secrets** e inclua `APP_RUNTIME = "cloud"` para que o log
+No Streamlit Community Cloud, já está cadastrado as mesmas credenciais em
+**Settings → Secrets** e também `APP_RUNTIME = "cloud"` para que o log
 identifique explicitamente o runtime hospedado. Não crie nem envie um
 arquivo `.env` para o Cloud. Chaves reais não devem ser incluídas na
 documentação ou no repositório. O arquivo `.env` deve permanecer fora do
