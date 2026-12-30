@@ -32,7 +32,9 @@ demonstração publicada no Streamlit Community Cloud. Você pode acessar a
 aplicação e experimentar o funcionamento do assistente diretamente pelo
 navegador.
 
-**Acesse a aplicação:** [Abrir Assistente Corporativo RAG](https://assistente-corporativo-rag-dinizjr.streamlit.app/)
+**Acesse a aplicação:** [Abrir Assistente Corporativo RAG](<a href="https://assistente-corporativo-rag-dinizjr.streamlit.app/" target="_blank" rel="noopener noreferrer">
+    Acessar Assistente Corporativo
+</a>)
 
 ### Credenciais para teste
 
